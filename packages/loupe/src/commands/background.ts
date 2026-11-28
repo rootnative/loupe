@@ -4,8 +4,12 @@ import { appField, deviceField } from '../core/device'
 import { LoupeError } from '../core/errors'
 import { waitedSchema, waitFields, withWaited } from '../core/wait'
 import { backgroundAndroid } from '../drivers/android/app-switch'
-import { selectAndroidOnly } from '../drivers/select'
 import { waitAfterAction } from '../drivers/android/wait'
+import { backgroundIos } from '../drivers/ios/app-switch'
+import { requireIosApp } from '../drivers/ios/display'
+import { withRunner } from '../drivers/ios/runner'
+import { waitAfterActionIos } from '../drivers/ios/wait'
+import { selectDevice } from '../drivers/select'
 import { backSchema, describeBack } from './foreground'
 
 export const backgroundCommand = defineCommand({
@@ -45,21 +49,29 @@ export const backgroundCommand = defineCommand({
         'The wait options need --for: with no --for, the app stays in the background, and there is nothing to wait for.',
       )
     }
-    const target = await selectAndroidOnly(context, input.device)
-    const result = await backgroundAndroid(target, input.app, input.for)
-    const waited = result.back
-      ? await waitAfterAction(
-          target,
-          result.app,
-          {
-            waitStill: input.waitStill,
-            waitText: input.waitText,
-            waitTimeout: input.waitTimeout,
-          },
-          'background',
-        )
-      : undefined
-    return { ...result, waited }
+    const waitInput = {
+      waitStill: input.waitStill,
+      waitText: input.waitText,
+      waitTimeout: input.waitTimeout,
+    }
+    const selected = await selectDevice(context, input.device)
+    if (selected.platform === 'android') {
+      const { target } = selected
+      const result = await backgroundAndroid(target, input.app, input.for)
+      const waited = result.back
+        ? await waitAfterAction(target, result.app, waitInput, 'background')
+        : undefined
+      return { ...result, waited }
+    }
+    const { target } = selected
+    const app = requireIosApp(target, input.app)
+    return withRunner(context, target, async (runner) => {
+      const result = await backgroundIos(runner, target, app, input.for)
+      const waited = result.back
+        ? await waitAfterActionIos(runner, target, app, waitInput, 'background')
+        : undefined
+      return { ...result, waited }
+    })
   },
   format: ({ app, away, back, waited }) => {
     const sent = `Sent ${app} to the background`

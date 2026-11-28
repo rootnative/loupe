@@ -1,0 +1,116 @@
+import { setTimeout as sleep } from 'node:timers/promises'
+import { LoupeError } from '../../core/errors'
+import { type IosTarget } from '../select'
+import { readIosDisplay, SPRINGBOARD } from './display'
+import { type RunnerClient } from './runner-client'
+
+/**
+ * The ways back to the front on iOS. activate: XCUITest's `activate()`,
+ * which brings the running app back as it was, as the app switcher does.
+ * home: the home button, for the home screen.
+ */
+export const IOS_WAYS_BACK = ['activate', 'home'] as const
+
+export type IosWayBack = (typeof IOS_WAYS_BACK)[number]
+
+export interface IosBack {
+  way: IosWayBack | 'in-front'
+  tried: IosWayBack[]
+  /** Milliseconds from the request until the app ran in front. */
+  ms: number
+}
+
+export interface IosBackground {
+  app: string
+  away?: number
+  back?: IosBack
+}
+
+/** How long an app takes to leave the front, or to come back. */
+const SWITCH_TIMEOUT_MS = 10_000
+const POLL_MS = 250
+/** XCUITest waits until the app is idle before it answers. */
+const REQUEST_TIMEOUT_MS = 60_000
+
+async function inFront(runner: RunnerClient, app: string): Promise<boolean> {
+  if (app === SPRINGBOARD) {
+    const { home } = await runner.request({ cmd: 'display', app })
+    return home === true
+  }
+  const { state } = await runner.request({ cmd: 'state', app })
+  return state === 'runningForeground'
+}
+
+/** Reads until `inFront` gives `wanted`, for `SWITCH_TIMEOUT_MS` at most. */
+async function until(
+  runner: RunnerClient,
+  app: string,
+  wanted: boolean,
+): Promise<boolean> {
+  const deadline = Date.now() + SWITCH_TIMEOUT_MS
+  for (;;) {
+    if ((await inFront(runner, app)) === wanted) return true
+    if (Date.now() >= deadline) return false
+    await sleep(POLL_MS)
+  }
+}
+
+/**
+ * Brings `app` to the front: with `activate`, or the home button for the
+ * home screen. An app in front already stays as it is.
+ */
+export async function foregroundIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+): Promise<IosBack> {
+  if (await inFront(runner, app)) return { way: 'in-front', tried: [], ms: 0 }
+  const way: IosWayBack = app === SPRINGBOARD ? 'home' : 'activate'
+  const start = Date.now()
+  await runner.request(
+    way === 'home' ? { cmd: 'home' } : { cmd: 'activate', app },
+    {
+      timeout: REQUEST_TIMEOUT_MS,
+    },
+  )
+  if (!(await until(runner, app, true))) {
+    throw new LoupeError(
+      'app_not_in_front',
+      `${app} didn't come to the front of ${target.name} in ${SWITCH_TIMEOUT_MS / 1000} s after loupe asked XCUITest for it.`,
+    )
+  }
+  return { way, tried: [way], ms: Date.now() - start }
+}
+
+/**
+ * Sends `app` to the background with the home button, after a check that
+ * it's in front, and waits until it leaves. With `forMs`, brings it back
+ * after that time (see `foregroundIos`).
+ */
+export async function backgroundIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  forMs?: number,
+): Promise<IosBackground> {
+  if (app === SPRINGBOARD) {
+    throw new LoupeError(
+      'invalid_input',
+      'The home screen has no background to go to: give the bundle id of an app in "app".',
+    )
+  }
+  await readIosDisplay(runner, target, app)
+  await runner.request({ cmd: 'home' }, { timeout: REQUEST_TIMEOUT_MS })
+  const home = Date.now()
+  if (!(await until(runner, app, false))) {
+    throw new LoupeError(
+      'timeout',
+      `${app} stayed in front of ${target.name} for ${SWITCH_TIMEOUT_MS / 1000} s after the home button.`,
+    )
+  }
+  if (forMs === undefined) return { app }
+
+  await sleep(Math.max(0, forMs - (Date.now() - home)))
+  const away = Date.now() - home
+  return { app, away, back: await foregroundIos(runner, target, app) }
+}

@@ -9,10 +9,12 @@ with a guess from a screenshot.
 
 > loupe is in alpha, and it drives Android only for now. On an iOS
 > simulator, only `devices`, `screenshot`, `rotate`, `ui`, `insets`, `wait`,
-> `tap`, `double-tap`, `hold`, `swipe`, `drag`, `type` and `key` work, and
-> each of them but `devices` needs `--app` (the bundle id of the app in
-> front, or `com.apple.springboard` for the home screen). A new version can
-> change the commands, their options, and their JSON.
+> `tap`, `double-tap`, `hold`, `swipe`, `drag`, `type`, `key`, `open-url`,
+> `background` and `foreground` work, and each of them but `devices` needs
+> `--app` (the bundle id of the app in front, or `com.apple.springboard` for
+> the home screen). A new version can change the commands, their options,
+> and their JSON.
+
 
 
 
@@ -147,7 +149,7 @@ Each finding gives the element and its numbers in dp.
 | Command | What it does |
 | --- | --- |
 | `devices` | List the Android emulators and devices, the AVDs that don't run, and on a Mac the iOS simulators. |
-| `open-url` | Open a link (a deep link or a web page), and wait until it opens. |
+| `open-url` | Open a link (a deep link or a web page), and wait until it opens. On an iOS simulator, with `--app`: loupe waits until that app is in front, and answers iOS's "Open in …?" for it. |
 | `check` | Check the screen for layout defects with the rules above. |
 | `sweep` | Open each link in each orientation and theme, check each screen, and write a report, the screenshots, and a contact sheet of each variant. |
 | `screenshot` | Save the screen as a PNG file, upright in each orientation. It works on an iOS simulator too, with `--app`. |
@@ -167,8 +169,8 @@ Each finding gives the element and its numbers in dp.
 | `type` | Type text into the field that has the focus. It works on an iOS simulator too, with `--app`, and takes any text there. |
 | `key` | Press one key, for example `back`, `home`, or `enter`. On an iOS simulator, with `--app`: only home, enter, tab, space and delete. |
 | `dismiss` | Close the top layer over the app: the keyboard, a dialog, a menu or a sheet of the app, a system sheet, or the notification shade. |
-| `background` | Send the app in front to the background. With `--for`, bring it back after that time. |
-| `foreground` | Bring an app back to the front, as a person does from Recents. |
+| `background` | Send the app in front to the background. With `--for`, bring it back after that time. It works on an iOS simulator too, with `--app`. |
+| `foreground` | Bring an app back to the front, as a person does from Recents. On an iOS simulator, XCUITest brings the app back as it was. |
 | `expo-open` | Open the app in Expo Go at a route, close Expo Go's onboarding sheet and developer menu, and wait until the app shows. |
 | `expo-reload` | Stop Expo Go and open the app again, so its JavaScript starts again. Keep the route when the app has the probe. |
 | `expo-rtl` | Turn RTL on or off in the app.json of the app, and open the app again in that direction. `off` puts app.json back as it was. |

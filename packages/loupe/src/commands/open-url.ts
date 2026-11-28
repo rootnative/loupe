@@ -2,9 +2,13 @@ import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { waitedSchema, waitFields, withWaited } from '../core/wait'
-import { selectAndroidOnly } from '../drivers/select'
 import { openUrlAndroid } from '../drivers/android/open-url'
 import { waitAfterAction } from '../drivers/android/wait'
+import { requireIosApp } from '../drivers/ios/display'
+import { openUrlIos } from '../drivers/ios/open-url'
+import { withRunner } from '../drivers/ios/runner'
+import { waitAfterActionIos } from '../drivers/ios/wait'
+import { selectDevice } from '../drivers/select'
 
 export const openUrlCommand = defineCommand({
   name: 'open-url',
@@ -17,7 +21,7 @@ export const openUrlCommand = defineCommand({
         'A URL starts with a scheme, for example https: or exp:, and has no spaces.',
       ),
     app: appField.describe(
-      'The package of the app under test. Then only that app opens the link. A real device needs it.',
+      'The package of the app under test. Then only that app opens the link. A real device needs it. On an iOS simulator, its bundle id, and loupe needs it: loupe waits until that app is in front, and answers the "Open in …?" of iOS for that app only.',
     ),
     ...waitFields,
     device: deviceField,
@@ -34,13 +38,35 @@ export const openUrlCommand = defineCommand({
       .number()
       .optional()
       .describe('Milliseconds, as Android measured the start.'),
+    alert: z
+      .string()
+      .optional()
+      .describe(
+        'On iOS, the question that iOS asked before the link opened the app, and that loupe answered with Open.',
+      ),
     waited: waitedSchema.optional(),
   }),
   run: async ({ url, app, device, ...wait }, context) => {
-    const target = await selectAndroidOnly(context, device)
-    const opened = await openUrlAndroid(target, url, app)
-    const waited = await waitAfterAction(target, app, wait, 'open-url')
-    return { ...opened, waited }
+    const selected = await selectDevice(context, device)
+    if (selected.platform === 'android') {
+      const { target } = selected
+      const opened = await openUrlAndroid(target, url, app)
+      const waited = await waitAfterAction(target, app, wait, 'open-url')
+      return { ...opened, waited }
+    }
+    const { target } = selected
+    const inFront = requireIosApp(target, app)
+    return withRunner(context, target, async (runner) => {
+      const opened = await openUrlIos(context, runner, target, inFront, url)
+      const waited = await waitAfterActionIos(
+        runner,
+        target,
+        inFront,
+        wait,
+        'open-url',
+      )
+      return { ...opened, waited }
+    })
   },
   format: ({ url, activity, launchState, totalTime, waited }) =>
     withWaited(

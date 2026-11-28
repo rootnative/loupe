@@ -201,6 +201,12 @@ final class Handler {
     case "home":
       XCUIDevice.shared.press(.home)
       return [:]
+    case "activate":
+      // Brings a running app to the front as it was, as the app switcher
+      // does; an app that doesn't run starts.
+      let app = app(request)
+      app.activate()
+      return ["state": name(of: app.state)]
     case "orientation":
       if let wanted = request["set"] as? String {
         guard let orientation = orientations[wanted] else {

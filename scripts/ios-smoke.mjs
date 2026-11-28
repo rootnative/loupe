@@ -16,9 +16,11 @@
 // `type` fills the address and `key delete` takes a character away; `hold`
 // opens the menu of the Safari icon; `double-tap` runs in Safari; `swipe`
 // and `drag` scroll the list of Settings, and `drag --shot` and `pinch` give
-// `unsupported`; `rotate` turns Safari to landscape-right and back, gives
-// `orientation_locked` for the home screen and turns the device back, and
-// needs `app`; a command with no iOS part gives `unsupported`.
+// `unsupported`; `background` and `foreground` switch Settings, and
+// `open-url` opens a page in Safari; `rotate` turns Safari to
+// landscape-right and back, gives `orientation_locked` for the home screen
+// and turns the device back, and needs `app`; a command with no iOS part
+// gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -666,6 +668,62 @@ try {
     'drag with a screenshot gives unsupported on iOS',
     shotDrag.ok === false && shotDrag.error.code === 'unsupported',
     shotDrag.error?.code,
+  )
+
+  // The Info.plist of an app, as simctl appinfo prints it: open-url reads
+  // the app's name there for the link alert.
+  writeFileSync(
+    path.join(out, 'appinfo-safari.txt'),
+    toolText('xcrun', ['simctl', 'appinfo', udid, SAFARI]),
+  )
+
+  const away = loupe(
+    'background',
+    '--for',
+    '1500',
+    '--device',
+    udid,
+    '--app',
+    SETTINGS,
+  )
+  check(
+    'background --for sends Settings away and brings it back',
+    away.ok &&
+      away.data.away >= 1500 &&
+      away.data.back?.way === 'activate' &&
+      (await untilInFront(record, SETTINGS)),
+    away.ok
+      ? `${away.data.away} ms away, back in ${away.data.back?.ms} ms`
+      : JSON.stringify(away.error),
+  )
+  const gone = loupe('background', '--device', udid, '--app', SETTINGS)
+  check(
+    'background with no --for leaves the home screen in front',
+    gone.ok && gone.data.back === undefined && (await untilHome(record)),
+    gone.ok ? '' : JSON.stringify(gone.error),
+  )
+  const returned = loupe('foreground', SETTINGS, '--device', udid)
+  const stays = loupe('foreground', SETTINGS, '--device', udid)
+  check(
+    'foreground brings Settings back, then finds it in front',
+    returned.ok &&
+      returned.data.way === 'activate' &&
+      stays.ok &&
+      stays.data.way === 'in-front',
+    returned.ok ? `${returned.data.ms} ms` : JSON.stringify(returned.error),
+  )
+  const link = loupe(
+    'open-url',
+    'https://example.com',
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
+  check(
+    'open-url opens a web page in Safari, and waits until Safari is in front',
+    link.ok && (await untilInFront(record, SAFARI)),
+    link.ok ? `${link.ms} ms` : JSON.stringify(link.error),
   )
 
   const pinch = loupe('pinch', '201', '437', '--scale', '2', '--device', udid)

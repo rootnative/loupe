@@ -1,0 +1,158 @@
+import { setTimeout as sleep } from 'node:timers/promises'
+import { type CommandContext } from '../../core/context'
+import { LoupeError, throwIfCancelled } from '../../core/errors'
+import { type IosTarget } from '../select'
+import { SPRINGBOARD } from './display'
+import { type RunnerClient } from './runner-client'
+import { createSimctl } from './simctl'
+
+/**
+ * `simctl openurl` of an `exp://` link can hang while the link opens all
+ * the same, so loupe stops it.
+ */
+const OPENURL_TIMEOUT_MS = 10_000
+
+/** A cold start of the app, Expo Go with a bundle among them. */
+const OPEN_TIMEOUT_MS = 30_000
+const POLL_MS = 500
+
+/** iOS's question before a link opens an app: `Open in “Expo Go”?` */
+const LINK_ALERT = /^Open in “(.+)”\?$/
+
+/** LSApplicationNotFound: no installed app opens the link. */
+const NO_HANDLER = /-10814\b/
+
+export interface OpenedUrlIos {
+  url: string
+  /** The link alert of iOS that loupe answered with Open. */
+  alert?: string
+}
+
+interface RawNode {
+  type?: unknown
+  label?: unknown
+  frame?: { x: number; y: number; width: number; height: number }
+  children?: RawNode[]
+}
+
+interface LinkAlert {
+  label: string
+  /** The app that iOS names in the alert. */
+  name: string
+  /** The centre of its Open button, in Springboard's pt. */
+  open: { x: number; y: number }
+}
+
+function everyNode(node: RawNode): RawNode[] {
+  return [node, ...(node.children ?? []).flatMap(everyNode)]
+}
+
+/** The link alert in Springboard's tree, with its Open button. */
+export function linkAlertOf(tree: unknown): LinkAlert | undefined {
+  if (typeof tree !== 'object' || tree === null) return undefined
+  for (const alert of everyNode(tree as RawNode)) {
+    const label = typeof alert.label === 'string' ? alert.label : ''
+    const match = alert.type === 'alert' ? LINK_ALERT.exec(label) : null
+    if (!match?.[1]) continue
+    const button = everyNode(alert).find(
+      (node) => node.type === 'button' && node.label === 'Open' && node.frame,
+    )
+    if (!button?.frame) continue
+    const { x, y, width, height } = button.frame
+    return {
+      label,
+      name: match[1],
+      open: { x: x + width / 2, y: y + height / 2 },
+    }
+  }
+  return undefined
+}
+
+/** The name that iOS shows for an app, from `simctl appinfo`. */
+export function displayNameOf(appinfo: string): string | undefined {
+  for (const key of ['CFBundleDisplayName', 'CFBundleName']) {
+    const match = new RegExp(`\\b${key} = (?:"([^"]*)"|([^;\\s]+));`).exec(
+      appinfo,
+    )
+    const name = match?.[1] ?? match?.[2]
+    if (name) return name
+  }
+  return undefined
+}
+
+async function openLink(
+  context: CommandContext,
+  target: IosTarget,
+  url: string,
+): Promise<void> {
+  try {
+    await createSimctl(context).text(['openurl', target.udid, url], {
+      timeout: OPENURL_TIMEOUT_MS,
+    })
+  } catch (error) {
+    if (error instanceof LoupeError && error.code === 'timeout') return
+    if (
+      error instanceof LoupeError &&
+      error.code === 'tool_failed' &&
+      NO_HANDLER.test(error.message)
+    ) {
+      throw new LoupeError(
+        'no_handler',
+        `No app on ${target.name} opens ${url}.`,
+        { cause: error },
+      )
+    }
+    throw error
+  }
+}
+
+/**
+ * Opens a link with `simctl openurl`, then waits until `app` runs in front.
+ * The first link of a scheme makes iOS ask "Open in “<app>”?" on
+ * Springboard: loupe answers Open only when the alert names `app`, by the
+ * name that `simctl appinfo` gives.
+ */
+export async function openUrlIos(
+  context: CommandContext,
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  url: string,
+): Promise<OpenedUrlIos> {
+  await openLink(context, target, url)
+
+  let answered: string | undefined
+  const deadline = Date.now() + OPEN_TIMEOUT_MS
+  for (;;) {
+    throwIfCancelled(target.signal)
+    const { state } = await runner.request({ cmd: 'state', app })
+    if (state === 'runningForeground') {
+      return answered ? { url, alert: answered } : { url }
+    }
+    if (!answered) {
+      const { tree } = await runner.request({ cmd: 'tree', app: SPRINGBOARD })
+      const alert = linkAlertOf(tree)
+      if (alert) {
+        const name = displayNameOf(
+          await createSimctl(context).text(['appinfo', target.udid, app]),
+        )
+        if (alert.name !== name) {
+          throw new LoupeError(
+            'app_not_in_front',
+            `iOS on ${target.name} asks "${alert.label}", but ${app} is ${name ? `"${name}"` : "an app whose name loupe can't read"}, so loupe doesn't answer. Check the link, or answer the alert yourself.`,
+          )
+        }
+        await runner.request({ cmd: 'tap', app: SPRINGBOARD, ...alert.open })
+        answered = alert.label
+        continue
+      }
+    }
+    if (Date.now() >= deadline) {
+      throw new LoupeError(
+        'timeout',
+        `${app} didn't come to the front of ${target.name} in ${OPEN_TIMEOUT_MS / 1000} s after loupe opened ${url}. Its state is ${String(state)}.`,
+      )
+    }
+    await sleep(POLL_MS)
+  }
+}
