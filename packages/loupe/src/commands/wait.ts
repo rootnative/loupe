@@ -7,19 +7,40 @@ import { round2 } from '../core/units'
 import {
   DEFAULT_WAIT_INTERVAL,
   DEFAULT_WAIT_TIMEOUT,
+  type ElementResult,
   noElement,
   notStill,
+  type StillResult,
   timeoutField,
+  type Waited,
   waitedSchema,
 } from '../core/wait'
-import { selectAndroidOnly } from '../drivers/select'
 import {
   waitForElementAndroid,
   waitStillAndroid,
 } from '../drivers/android/wait'
+import { requireIosApp } from '../drivers/ios/display'
+import { withRunner } from '../drivers/ios/runner'
+import { waitForElementIos, waitStillIos } from '../drivers/ios/wait'
+import { selectDevice } from '../drivers/select'
 
 function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+function stillWaited(result: StillResult): Waited {
+  if (!result.still) {
+    throw new LoupeError('timeout', sentence(notStill(result)))
+  }
+  return { ms: result.ms, frames: result.frames }
+}
+
+function elementWaited(selector: Selector, result: ElementResult): Waited {
+  if (!result.element) {
+    const what = `${selector.by} ${JSON.stringify(selector.value)}`
+    throw new LoupeError('timeout', sentence(noElement(what, result)))
+  }
+  return { ms: result.ms, reads: result.reads, element: result.element }
 }
 
 export const waitCommand = defineCommand({
@@ -32,7 +53,7 @@ export const waitCommand = defineCommand({
       .boolean()
       .optional()
       .describe(
-        'Wait until the screen keeps still: two equal screenshots in a row, with the system bars left out (the clock ticks there).',
+        'Wait until the screen keeps still: two equal screenshots in a row, with the system bars left out (the clock ticks there). On iOS, the whole screen.',
       ),
     text: selectorFields.text.describe(
       'Wait until an element with this text (the whole text) is on the screen.',
@@ -74,22 +95,27 @@ export const waitCommand = defineCommand({
       timeout: input.timeout ?? DEFAULT_WAIT_TIMEOUT,
       interval: input.interval ?? DEFAULT_WAIT_INTERVAL,
     }
-    const target = await selectAndroidOnly(context, device)
-
-    if (!selector) {
-      const result = await waitStillAndroid(target, app, options)
-      if (!result.still) {
-        throw new LoupeError('timeout', sentence(notStill(result)))
-      }
-      return { ms: result.ms, frames: result.frames }
+    const selected = await selectDevice(context, device)
+    if (selected.platform === 'android') {
+      const { target } = selected
+      return selector
+        ? elementWaited(
+            selector,
+            await waitForElementAndroid(target, app, selector, options),
+          )
+        : stillWaited(await waitStillAndroid(target, app, options))
     }
 
-    const result = await waitForElementAndroid(target, app, selector, options)
-    if (!result.element) {
-      const what = `${selector.by} ${JSON.stringify(selector.value)}`
-      throw new LoupeError('timeout', sentence(noElement(what, result)))
-    }
-    return { ms: result.ms, reads: result.reads, element: result.element }
+    const { target } = selected
+    const inFront = requireIosApp(target, app)
+    return withRunner(context, target, async (runner) =>
+      selector
+        ? elementWaited(
+            selector,
+            await waitForElementIos(runner, target, inFront, selector, options),
+          )
+        : stillWaited(await waitStillIos(runner, target, inFront, options)),
+    )
   },
   format: ({ ms, frames, reads, element }) => {
     const seconds = `${round2(ms / 1000)} s`

@@ -11,18 +11,23 @@ import { type RunnerClient } from './runner-client'
 /** A screenshot comes as base64 in one answer, so it gets more time. */
 const SHOT_TIMEOUT_MS = 60_000
 
+/** The runner's screenshot, as it gives it: in portrait order. */
+export async function requestScreenshot(runner: RunnerClient): Promise<Buffer> {
+  const shot = await runner.request(
+    { cmd: 'screenshot' },
+    { timeout: SHOT_TIMEOUT_MS },
+  )
+  return Buffer.from(typeof shot.png === 'string' ? shot.png : '', 'base64')
+}
+
 const isLandscape = ({ orientation }: DisplayState): boolean =>
   orientation === 'landscape-left' || orientation === 'landscape-right'
 
 function upright(
   target: IosTarget,
   display: DisplayState,
-  shot: Record<string, unknown>,
+  png: Buffer,
 ): Capture {
-  const png = Buffer.from(
-    typeof shot.png === 'string' ? shot.png : '',
-    'base64',
-  )
   const size = pngSize(png)
   const { width, height } = display.pixels
   const expected = isLandscape(display)
@@ -68,13 +73,13 @@ export async function captureIos(
   target: IosTarget,
   app: string,
 ): Promise<Capture> {
-  const { value: shot, display } = await whileIosInFront(
+  const { value: png, display } = await whileIosInFront(
     runner,
     target,
     app,
-    () => runner.request({ cmd: 'screenshot' }, { timeout: SHOT_TIMEOUT_MS }),
+    () => requestScreenshot(runner),
   )
-  return upright(target, display, shot)
+  return upright(target, display, png)
 }
 
 /** `screenshot` on a simulator: `app` first, then the runner. */

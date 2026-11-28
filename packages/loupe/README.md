@@ -8,10 +8,10 @@ edges, in dp. Your agent can then say "pass" or "fail" with evidence, not
 with a guess from a screenshot.
 
 > loupe is in alpha, and it drives Android only for now. On an iOS simulator,
-> only `devices`, `screenshot`, `rotate`, `ui` and `insets` work, and each of
-> them but `devices` needs `--app` (the bundle id of the app in front, or
-> `com.apple.springboard` for the home screen). A new version can change the
-> commands, their options, and their JSON.
+> only `devices`, `screenshot`, `rotate`, `ui`, `insets` and `wait` work,
+> and each of them but `devices` needs `--app` (the bundle id of the app in
+> front, or `com.apple.springboard` for the home screen). A new version can
+> change the commands, their options, and their JSON.
 
 ## What you need
 
@@ -151,7 +151,7 @@ Each finding gives the element and its numbers in dp.
 | `ui` | Read the accessibility tree of the screen, with frames in dp (pt on iOS). It works on an iOS simulator too, with `--app`. |
 | `insets` | Read the safe-area insets and the cutout of the current orientation. On an iOS simulator, with `--app`, it reads the safe area from the probe only. |
 | `measure` | Measure the colour runs along a row or a column, or where an element sits on the screen and in the safe area. |
-| `wait` | Wait until the screen keeps still, or until an element is on the screen. |
+| `wait` | Wait until the screen keeps still, or until an element is on the screen. It works on an iOS simulator too, with `--app`. |
 | `rotate` | Turn the screen, and wait until it has turned. It works on an iOS simulator too, with `--app`. |
 | `theme` | Set the system theme to light or dark, and wait until the app shows it. With no theme, read it. |
 | `tap` | Tap one point, or the element with a text, label, or id. |

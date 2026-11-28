@@ -10,7 +10,8 @@
 // takes no request with no token; on a turned device the home screen stays
 // in portrait, and Safari's screenshot is in landscape and upright; the home
 // screen isn't in front while Safari is; `ui` reads the home screen and
-// Safari in landscape; `insets` needs a probe; `rotate` turns Safari to
+// Safari in landscape; `insets` needs a probe; `wait` sees the home screen
+// keep still and finds Safari in the dock; `rotate` turns Safari to
 // landscape-right and back, gives `orientation_locked` for the home screen
 // and turns the device back, and needs `app`; a command with no iOS part
 // gives `unsupported`.
@@ -398,6 +399,30 @@ try {
 
   await ask(record.port, { id: 1, cmd: 'home', token: record.token })
   check('the home screen comes to the front', await untilHome(record))
+  const homeStill = loupe('wait', '--still', '--device', udid, '--app', HOME)
+  check(
+    'wait --still sees the home screen keep still',
+    homeStill.ok && homeStill.data.frames >= 2,
+    homeStill.ok
+      ? `${homeStill.data.frames} screenshots in ${homeStill.data.ms} ms`
+      : JSON.stringify(homeStill.error),
+  )
+  const dock = loupe(
+    'wait',
+    '--label',
+    'Safari',
+    '--device',
+    udid,
+    '--app',
+    HOME,
+  )
+  check(
+    'wait --label finds Safari in the dock',
+    dock.ok && dock.data.element?.label === 'Safari',
+    dock.ok
+      ? `${dock.data.reads} reads in ${dock.data.ms} ms`
+      : JSON.stringify(dock.error),
+  )
   const locked = loupe(
     'rotate',
     'landscape-left',

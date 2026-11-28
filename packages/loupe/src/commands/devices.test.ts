@@ -196,6 +196,7 @@ describe('a device command on a Mac', () => {
       ['screenshot', { out: 'shot.png' }],
       ['ui', {}],
       ['insets', {}],
+      ['wait', { still: true }],
     ] as const) {
       expect(
         await runCommand(
