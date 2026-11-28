@@ -66,6 +66,20 @@ describe('iosTreeOf', () => {
     })
   })
 
+  it('leaves out the echo of a static text, so a text names one element', () => {
+    const { nodes } = iosTreeOf(
+      recordedTree('screens/centred-defect/portrait.tree.json'),
+      TARGET,
+    )
+
+    expect(
+      flat(nodes).filter((node) => node.text === 'Centred title'),
+    ).toHaveLength(1)
+    expect(find(nodes, (node) => node.id === 'bar-title')?.children).toBe(
+      undefined,
+    )
+  })
+
   it('gives the frames of a screen in landscape', () => {
     const { nodes } = iosTreeOf(
       recordedTree('screens/centred-defect/landscapeLeft.tree.json'),

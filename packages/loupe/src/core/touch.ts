@@ -1,7 +1,8 @@
 import { z } from 'zod'
-import { ORIENTATIONS } from './display'
+import { type DisplayState, ORIENTATIONS } from './display'
 import { describeElement, type Element, elementSchema } from './element'
-import { type Point, round2 } from './units'
+import { LoupeError } from './errors'
+import { type Point, round2, type Unit } from './units'
 
 export const pointSchema = z.object({ x: z.number(), y: z.number() })
 
@@ -41,6 +42,33 @@ export const aimedTouchSchema = touchSchema.extend({
     .optional()
     .describe('The element that loupe touched, when the input named one.'),
 })
+
+/**
+ * The point in whole px of the current orientation. A point off the screen
+ * fails with `invalid_input`.
+ */
+export function pixelsOnScreen(
+  display: DisplayState,
+  point: Point,
+  unit: Unit,
+): Point {
+  const { width, height } = display.pixels
+  const x = point.x * display.scale
+  const y = point.y * display.scale
+  if (x < 0 || y < 0 || x >= width || y >= height) {
+    throw new LoupeError(
+      'invalid_input',
+      `(${point.x}, ${point.y}) is off the screen, which is ${round2(display.size.width)} × ${round2(display.size.height)} ${unit} in ${display.orientation}. Points are in ${unit}, not px.`,
+    )
+  }
+  // Whole px work with each version of Android's `input`. A point less than
+  // half a px from the edge rounds onto the edge, so the last px is the
+  // limit.
+  return {
+    x: Math.min(Math.round(x), width - 1),
+    y: Math.min(Math.round(y), height - 1),
+  }
+}
 
 export function describePoint({ x, y }: Point): string {
   return `(${round2(x)}, ${round2(y)})`

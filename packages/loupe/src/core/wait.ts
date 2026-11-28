@@ -1,6 +1,11 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { z } from 'zod'
-import { describeElement, type Element, elementSchema } from './element'
+import {
+  describeElement,
+  type Element,
+  elementSchema,
+  type Selector,
+} from './element'
 import { LoupeError, throwIfCancelled } from './errors'
 import { type Image, type PixelRect } from './png'
 import { round2 } from './units'
@@ -174,6 +179,56 @@ export async function waitForElement(
     if (ms >= timeout) return { reads, ms, lastError }
     await sleep(interval)
   }
+}
+
+/** The two waits of one platform, for `waitAfter`. */
+export interface Waiters {
+  element(selector: Selector, options: WaitOptions): Promise<ElementResult>
+  still(options: WaitOptions): Promise<StillResult>
+}
+
+/**
+ * The wait after an action: for the text first, then for a still screen,
+ * both inside one timeout. A wait that runs out gives `timeout`, and its
+ * message says that the action ran.
+ */
+export async function waitAfter(
+  waiters: Waiters,
+  { waitStill, waitText, waitTimeout = DEFAULT_WAIT_TIMEOUT }: WaitInput,
+  action: string,
+): Promise<Waited | undefined> {
+  if (!waitStill && waitText === undefined) return undefined
+
+  const start = Date.now()
+  const interval = DEFAULT_WAIT_INTERVAL
+  const waited: Waited = { ms: 0 }
+  if (waitText !== undefined) {
+    const found = await waiters.element(
+      { by: 'text', value: waitText },
+      { timeout: waitTimeout, interval },
+    )
+    if (!found.element) {
+      throw new LoupeError(
+        'timeout',
+        `The ${action} ran, but ${noElement(`text ${JSON.stringify(waitText)}`, found)}`,
+      )
+    }
+    waited.element = found.element
+    waited.reads = found.reads
+  }
+  if (waitStill) {
+    const timeout = Math.max(0, waitTimeout - (Date.now() - start))
+    const still = await waiters.still({ timeout, interval })
+    if (!still.still) {
+      throw new LoupeError(
+        'timeout',
+        `The ${action} ran, but ${notStill(still)}`,
+      )
+    }
+    waited.frames = still.frames
+  }
+  waited.ms = Date.now() - start
+  return waited
 }
 
 export function notStill({ frames, ms }: StillResult): string {

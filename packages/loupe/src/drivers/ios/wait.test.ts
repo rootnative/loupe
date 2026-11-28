@@ -11,7 +11,10 @@ const TARGET: IosTarget = {
   os: 'iOS 18.6',
 }
 const EXPO_GO = 'host.exp.Exponent'
-const FAST = { timeout: 50, interval: 1 }
+/** For a wait that must end well before its time runs out. */
+const AMPLE = { timeout: 5000, interval: 1 }
+/** For a wait that must run out. */
+const SHORT = { timeout: 50, interval: 1 }
 
 const DISPLAY = {
   orientation: 'portrait',
@@ -47,7 +50,7 @@ describe('waitStillIos', () => {
       screenshot: shot(200),
     })
 
-    expect(await waitStillIos(runner, TARGET, EXPO_GO, FAST)).toMatchObject({
+    expect(await waitStillIos(runner, TARGET, EXPO_GO, AMPLE)).toMatchObject({
       still: true,
       frames: 2,
     })
@@ -67,7 +70,7 @@ describe('waitStillIos', () => {
       screenshot: [shot(10), shot(20), shot(30), shot(30)],
     })
 
-    expect(await waitStillIos(runner, TARGET, EXPO_GO, FAST)).toMatchObject({
+    expect(await waitStillIos(runner, TARGET, EXPO_GO, AMPLE)).toMatchObject({
       still: true,
       frames: 4,
     })
@@ -82,7 +85,7 @@ describe('waitStillIos', () => {
         ? { ok: true, ...shot((grey += 1)) }
         : request(message, options)
 
-    const result = await waitStillIos(runner, TARGET, EXPO_GO, FAST)
+    const result = await waitStillIos(runner, TARGET, EXPO_GO, SHORT)
 
     expect(result.still).toBe(false)
     expect(result.frames).toBeGreaterThanOrEqual(2)
@@ -94,7 +97,7 @@ describe('waitStillIos', () => {
     })
 
     await expect(
-      waitStillIos(runner, TARGET, EXPO_GO, FAST),
+      waitStillIos(runner, TARGET, EXPO_GO, AMPLE),
     ).rejects.toMatchObject({ code: 'app_not_in_front' })
     expect(requests.map(({ cmd }) => cmd)).toEqual(['display'])
   })
@@ -111,7 +114,7 @@ describe('waitForElementIos', () => {
       TARGET,
       EXPO_GO,
       { by: 'text', value: 'Centred title' },
-      FAST,
+      AMPLE,
     )
 
     expect(result.reads).toBe(2)
@@ -134,7 +137,7 @@ describe('waitForElementIos', () => {
       TARGET,
       EXPO_GO,
       { by: 'id', value: 'back' },
-      FAST,
+      AMPLE,
     )
 
     expect(result.reads).toBe(2)
@@ -150,7 +153,7 @@ describe('waitForElementIos', () => {
       TARGET,
       EXPO_GO,
       { by: 'label', value: 'Nowhere' },
-      FAST,
+      SHORT,
     )
 
     expect(result.element).toBeUndefined()

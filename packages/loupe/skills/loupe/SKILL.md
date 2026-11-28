@@ -31,7 +31,7 @@ schema, so this skill doesn't repeat them. loupe works on Android 11
 2. When two or more devices are ready, give `device` in each call: the
    serial or the AVD name of an Android device. On an iOS simulator (its
    UDID or its name), only `devices`, `screenshot`, `rotate`, `ui`,
-   `insets` and `wait` work so far, and each other command gives
+   `insets`, `wait` and `tap` work so far, and each other command gives
    `unsupported`. The first of them on a simulator starts loupe's runner
    there, which can take more than 5 minutes on a busy Mac. loupe waits up
    to 10 minutes for it. `insets` on iOS reads only the app's probe. In the

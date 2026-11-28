@@ -46,6 +46,9 @@ const EDITABLE = new Set([
 const SCROLLING = new Set(['scrollView', 'table', 'collectionView', 'webView'])
 const SWITCHES = new Set(['switch', 'toggle'])
 
+/** Half a point: closer than that is the same frame. */
+const SAME_FRAME = 0.5
+
 const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined
 
@@ -68,6 +71,30 @@ function frameOf(raw: Record<string, unknown>, target: IosTarget): Rect {
   return { x, y, width, height }
 }
 
+function sameFrame(a: Rect, b: Rect): boolean {
+  return (
+    Math.abs(a.x - b.x) <= SAME_FRAME &&
+    Math.abs(a.y - b.y) <= SAME_FRAME &&
+    Math.abs(a.width - b.width) <= SAME_FRAME &&
+    Math.abs(a.height - b.height) <= SAME_FRAME
+  )
+}
+
+/**
+ * React Native's text view shows its words twice in the XCUITest tree: as
+ * its own label, and as a child static text with the same frame. The child
+ * is left out, so one text names one element.
+ */
+function isEcho(child: UiNode, parent: UiNode): boolean {
+  return (
+    parent.type === 'staticText' &&
+    child.type === 'staticText' &&
+    child.text === parent.text &&
+    child.children === undefined &&
+    sameFrame(child.frame, parent.frame)
+  )
+}
+
 /**
  * One node of the runner's tree, in loupe's form. XCUITest gives the words
  * of a static text as its label, so they go to `text`, as on Android. A
@@ -84,8 +111,7 @@ function toNode(
   const placeholder = text(raw.placeholder)
   const value = text(raw.value)
   const editable = EDITABLE.has(type)
-  const children = toNodes(raw.children, target, probeLabels)
-  return {
+  const node: UiNode = {
     type,
     text:
       type === 'staticText'
@@ -104,8 +130,11 @@ function toNode(
     selected: flag(raw.selected === true),
     password: flag(type === 'secureTextField'),
     disabled: flag(raw.disabled === true),
-    children: children.length > 0 ? children : undefined,
   }
+  const children = toNodes(raw.children, target, probeLabels).filter(
+    (child) => !isEcho(child, node),
+  )
+  return children.length > 0 ? { ...node, children } : node
 }
 
 /** The nodes, with no probe node: its label goes into `probeLabels`. */

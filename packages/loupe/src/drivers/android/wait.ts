@@ -1,14 +1,10 @@
 import { elementsOnScreen, type Selector } from '../../core/element'
-import { LoupeError } from '../../core/errors'
 import { type Image, type PixelRect } from '../../core/png'
 import { decodeCapture } from '../../core/screenshot'
 import {
-  DEFAULT_WAIT_INTERVAL,
-  DEFAULT_WAIT_TIMEOUT,
   type ElementResult,
-  noElement,
-  notStill,
   type StillResult,
+  waitAfter,
   type WaitInput,
   type Waited,
   waitForElement,
@@ -81,49 +77,20 @@ export function waitForElementAndroid(
   )
 }
 
-/**
- * The wait after an action: for the text first, then for a still screen,
- * both inside one timeout. A wait that runs out gives `timeout`, and its
- * message says that the action ran.
- */
-export async function waitAfterAction(
+/** The wait after an action on Android (see `waitAfter`). */
+export function waitAfterAction(
   target: AndroidTarget,
   app: string | undefined,
-  { waitStill, waitText, waitTimeout = DEFAULT_WAIT_TIMEOUT }: WaitInput,
+  input: WaitInput,
   action: string,
 ): Promise<Waited | undefined> {
-  if (!waitStill && waitText === undefined) return undefined
-
-  const start = Date.now()
-  const interval = DEFAULT_WAIT_INTERVAL
-  const waited: Waited = { ms: 0 }
-  if (waitText !== undefined) {
-    const found = await waitForElementAndroid(
-      target,
-      app,
-      { by: 'text', value: waitText },
-      { timeout: waitTimeout, interval },
-    )
-    if (!found.element) {
-      throw new LoupeError(
-        'timeout',
-        `The ${action} ran, but ${noElement(`text ${JSON.stringify(waitText)}`, found)}`,
-      )
-    }
-    waited.element = found.element
-    waited.reads = found.reads
-  }
-  if (waitStill) {
-    const timeout = Math.max(0, waitTimeout - (Date.now() - start))
-    const still = await waitStillAndroid(target, app, { timeout, interval })
-    if (!still.still) {
-      throw new LoupeError(
-        'timeout',
-        `The ${action} ran, but ${notStill(still)}`,
-      )
-    }
-    waited.frames = still.frames
-  }
-  waited.ms = Date.now() - start
-  return waited
+  return waitAfter(
+    {
+      element: (selector, options) =>
+        waitForElementAndroid(target, app, selector, options),
+      still: (options) => waitStillAndroid(target, app, options),
+    },
+    input,
+    action,
+  )
 }

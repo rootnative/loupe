@@ -1,8 +1,7 @@
 import { type DisplayState } from '../../core/display'
-import { LoupeError } from '../../core/errors'
 import { DEFAULT_TIMEOUT_MS } from '../../core/exec'
-import { type Touch } from '../../core/touch'
-import { type Point, round2 } from '../../core/units'
+import { pixelsOnScreen, type Touch } from '../../core/touch'
+import { type Point } from '../../core/units'
 import { type AndroidTarget } from './devices'
 import { toDisplayState } from './display'
 import { readInFront } from './foreground'
@@ -17,21 +16,7 @@ export async function screenInFront(
 
 /** The point in px of the current orientation. A point off the screen fails. */
 export function onScreen(display: DisplayState, point: Point): Point {
-  const { width, height } = display.pixels
-  const x = point.x * display.scale
-  const y = point.y * display.scale
-  if (x < 0 || y < 0 || x >= width || y >= height) {
-    throw new LoupeError(
-      'invalid_input',
-      `(${point.x}, ${point.y}) is off the screen, which is ${round2(display.size.width)} × ${round2(display.size.height)} dp in ${display.orientation}. Points are in dp, not px.`,
-    )
-  }
-  // Whole px work with each version of `input`. A point less than half a
-  // px from the edge rounds onto the edge, so the last px is the limit.
-  return {
-    x: Math.min(Math.round(x), width - 1),
-    y: Math.min(Math.round(y), height - 1),
-  }
+  return pixelsOnScreen(display, point, 'dp')
 }
 
 /**

@@ -11,10 +11,11 @@
 // in portrait, and Safari's screenshot is in landscape and upright; the home
 // screen isn't in front while Safari is; `ui` reads the home screen and
 // Safari in landscape; `insets` needs a probe; `wait` sees the home screen
-// keep still and finds Safari in the dock; `rotate` turns Safari to
-// landscape-right and back, gives `orientation_locked` for the home screen
-// and turns the device back, and needs `app`; a command with no iOS part
-// gives `unsupported`.
+// keep still and finds Safari in the dock; `tap` by label reaches Safari's
+// address field in landscape, ends the edit with `--wait-still`, and opens
+// Safari from the home screen; `rotate` turns Safari to landscape-right and
+// back, gives `orientation_locked` for the home screen and turns the device
+// back, and needs `app`; a command with no iOS part gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -338,6 +339,47 @@ try {
       ? `${flat(safariUi.data.nodes).length} nodes, the first window ${safariUi.data.nodes[0]?.frame.width} × ${safariUi.data.nodes[0]?.frame.height} pt`
       : JSON.stringify(safariUi.error),
   )
+
+  const address = loupe(
+    'tap',
+    '--label',
+    'Address',
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
+  const editing = loupe('ui', '--device', udid, '--app', SAFARI)
+  const editNodes = editing.ok ? flat(editing.data.nodes) : []
+  check(
+    "tap by label in landscape reaches Safari's address field",
+    address.ok &&
+      address.data.orientation === 'landscape-left' &&
+      address.data.points[0].x > portrait.size.width &&
+      editNodes.some(
+        (node) => node.label === 'Cancel' || node.type === 'keyboard',
+      ),
+    address.ok
+      ? `at (${address.data.points[0].x}, ${address.data.points[0].y}) pt; ${editNodes.some((node) => node.label === 'Cancel') ? 'Cancel' : 'no Cancel'}, ${editNodes.some((node) => node.type === 'keyboard') ? 'a keyboard' : 'no keyboard'}`
+      : JSON.stringify(address.error),
+  )
+  const cancel = loupe(
+    'tap',
+    '--label',
+    'Cancel',
+    '--wait-still',
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
+  check(
+    'tap --wait-still on Cancel ends the edit, and the screen keeps still',
+    cancel.ok && cancel.data.waited?.frames >= 2,
+    cancel.ok
+      ? `${cancel.data.waited.frames} screenshots in ${cancel.data.waited.ms} ms`
+      : JSON.stringify(cancel.error),
+  )
   const notHome = loupe(
     'screenshot',
     path.join(out, 'not-home.png'),
@@ -450,11 +492,28 @@ try {
     noAppRotate.error?.code,
   )
 
-  const tap = loupe('tap', '10', '10', '--device', udid, '--app', HOME)
+  const icon = loupe(
+    'tap',
+    '--label',
+    'Safari',
+    '--device',
+    udid,
+    '--app',
+    HOME,
+  )
+  check(
+    'tap on the Safari icon of the home screen opens Safari',
+    icon.ok && (await untilInFront(record, SAFARI)),
+    icon.ok
+      ? `at (${icon.data.points[0].x}, ${icon.data.points[0].y}) pt`
+      : JSON.stringify(icon.error),
+  )
+
+  const key = loupe('key', 'back', '--device', udid, '--app', SAFARI)
   check(
     'a command with no iOS part gives unsupported',
-    tap.ok === false && tap.error.code === 'unsupported',
-    tap.error?.code,
+    key.ok === false && key.error.code === 'unsupported',
+    key.error?.code,
   )
 
   const quit = await ask(record.port, {

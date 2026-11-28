@@ -11,6 +11,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 - **`ui` works on an iOS simulator**, with `app`. It gives the windows of the app, with frames in pt: an alert and the share sheet are in them. A static text has its words in `text`, and the testID of a view is its `id`. Buttons, cells, switches and fields are `clickable`, but a touchable view with no role isn't: the iOS tree doesn't tell. The probe's report is in `probe`, as on Android.
 - **`insets` works on an iOS simulator**, with `app`, and reads the safe area only from the app's probe: iOS gives loupe no system numbers. With no probe, or a probe with no SafeAreaProvider above it, it gives `unsupported`.
 - **`wait` works on an iOS simulator**, with `app`: `--text`, `--label` and `--id` read the iOS tree, and `--still` compares the whole screen (the clock in the status bar ticks once a minute, which costs one more screenshot).
+- **`tap` works on an iOS simulator**, with `app`: at a point in pt, or on the element with a text, label or id, with `--wait-text` and `--wait-still`. XCUITest makes the touch on the simulator, so it never moves the pointer of your Mac or reaches another window, and `tap` returns after the app has taken it.
 - `rotate` takes `app` on Android too. With it, loupe rotates only while that app is in front.
 - The runner listens on 127.0.0.1 only, and takes only requests with a token that loupe makes at each start. loupe keeps the port and the token, and the log of `xcodebuild`, in `~/Library/Caches/loupe`.
 

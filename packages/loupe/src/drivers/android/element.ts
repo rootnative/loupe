@@ -1,14 +1,6 @@
-import { type Element, findElement, type TouchTarget } from '../../core/element'
-import { type Point } from '../../core/units'
+import { type Aim, findElement, type TouchTarget } from '../../core/element'
 import { type AndroidTarget } from './devices'
 import { readAndroidUi } from './ui'
-
-export interface Aim {
-  /** In dp. */
-  point: Point
-  /** The element that the point is on, when the input named one. */
-  element?: Element
-}
 
 /**
  * The point to touch: the one in the input, or the centre of the element

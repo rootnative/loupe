@@ -144,6 +144,13 @@ function notFound(all: readonly UiNode[], selector: Selector): LoupeError {
   )
 }
 
+/** Where a touch goes: a point, and the element it's on when the input named one. */
+export interface Aim {
+  /** In dp (pt on iOS). */
+  point: Point
+  element?: Element
+}
+
 export interface FoundElement {
   element: Element
   /** The centre of the part of the element that is on the screen, in dp. */

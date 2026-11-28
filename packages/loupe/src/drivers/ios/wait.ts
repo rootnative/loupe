@@ -3,6 +3,9 @@ import { decodeCapture } from '../../core/screenshot'
 import {
   type ElementResult,
   type StillResult,
+  waitAfter,
+  type WaitInput,
+  type Waited,
   waitForElement,
   waitForStill,
   type WaitOptions,
@@ -54,5 +57,24 @@ export function waitForElementIos(
       return elementsOnScreen(ui.nodes, selector, ui.display.size)[0]
     },
     { ...options, signal: target.signal },
+  )
+}
+
+/** The wait after an action on a simulator (see `waitAfter`). */
+export function waitAfterActionIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  input: WaitInput,
+  action: string,
+): Promise<Waited | undefined> {
+  return waitAfter(
+    {
+      element: (selector, options) =>
+        waitForElementIos(runner, target, app, selector, options),
+      still: (options) => waitStillIos(runner, target, app, options),
+    },
+    input,
+    action,
   )
 }

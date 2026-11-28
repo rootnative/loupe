@@ -157,8 +157,8 @@ describe('a device command on a Mac', () => {
     )
 
     for (const [name, input] of [
-      ['tap', { x: 10, y: 10 }],
       ['key', { key: 'back' }],
+      ['type', { text: 'hello' }],
     ] as const) {
       expect(
         await runCommand(
@@ -197,6 +197,7 @@ describe('a device command on a Mac', () => {
       ['ui', {}],
       ['insets', {}],
       ['wait', { still: true }],
+      ['tap', { x: 10, y: 10 }],
     ] as const) {
       expect(
         await runCommand(
