@@ -14,14 +14,28 @@ const state = z.literal(true).optional()
 export const uiNodeSchema = z.object({
   type: z
     .string()
-    .describe('The class of the view, for example android.widget.TextView.'),
-  text: z.string().optional(),
+    .describe(
+      'The class of the view, for example android.widget.TextView. On iOS, the XCUITest element type, for example staticText or button.',
+    ),
+  text: z
+    .string()
+    .optional()
+    .describe(
+      'The text of a text view or a field. On iOS, the words of a static text, or what a field holds.',
+    ),
   label: z
     .string()
     .optional()
-    .describe('The accessibility label: content-desc on Android.'),
-  id: z.string().optional().describe('The resource-id on Android.'),
-  hint: z.string().optional(),
+    .describe(
+      'The accessibility label: content-desc on Android. On iOS, the label of an element that is not a static text.',
+    ),
+  id: z
+    .string()
+    .optional()
+    .describe(
+      'The resource-id on Android, the accessibility identifier on iOS: testID in React Native.',
+    ),
+  hint: z.string().optional().describe('The hint or placeholder of a field.'),
   frame: rectSchema.describe(
     'In dp (pt on iOS), from the top-left corner of the screen.',
   ),

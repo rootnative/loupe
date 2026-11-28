@@ -148,7 +148,7 @@ describe('captureIos', () => {
     await expect(captureIos(runner, TARGET, APP)).rejects.toMatchObject({
       code: 'not_idle',
       message:
-        'The screen of iPhone 16 Pro turned while loupe took it, 3 times. Wait until it keeps still, then try again.',
+        'The screen of iPhone 16 Pro turned while loupe read it, 3 times. Wait until it keeps still, then try again.',
     })
     expect(requests.filter(({ cmd }) => cmd === 'screenshot')).toHaveLength(3)
   })

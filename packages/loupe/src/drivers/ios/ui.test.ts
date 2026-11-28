@@ -1,0 +1,229 @@
+import { describe, expect, it } from 'vitest'
+import { type UiNode } from '../../core/ui'
+import { recordedIosText } from '../../testing/fixtures'
+import { fakeRunner } from '../../testing/ios-runner'
+import { type IosTarget } from '../select'
+import { iosTreeOf, readIosUi } from './ui'
+
+const TARGET: IosTarget = {
+  udid: 'AAAAAAAA-0000-4000-8000-000000000001',
+  name: 'iPhone 16 Pro',
+  os: 'iOS 18.6',
+}
+const EXPO_GO = 'host.exp.Exponent'
+
+/** The `tree` of a runner answer that round 11 recorded (job `intel`). */
+const recordedTree = (file: string): unknown =>
+  (JSON.parse(recordedIosText(`intel/b/${file}`)) as { tree: unknown }).tree
+
+function flat(nodes: readonly UiNode[]): UiNode[] {
+  return nodes.flatMap((node) => [node, ...flat(node.children ?? [])])
+}
+
+const find = (nodes: readonly UiNode[], test: (node: UiNode) => boolean) =>
+  flat(nodes).find(test)
+
+describe('iosTreeOf', () => {
+  it('gives the windows of the app, with the probe out of the tree', () => {
+    const { nodes, probe } = iosTreeOf(
+      recordedTree('screens/centred-defect/portrait.tree.json'),
+      TARGET,
+    )
+
+    expect(nodes.map(({ type, frame }) => [type, frame])).toEqual([
+      ['window', { x: 0, y: 0, width: 402, height: 874 }],
+      ['window', { x: 0, y: 0, width: 402, height: 874 }],
+      ['window', { x: 0, y: 0, width: 402, height: 874 }],
+    ])
+    expect(probe?.report).toMatchObject({
+      insets: { top: 62, right: 0, bottom: 34, left: 0 },
+      window: { width: 402, height: 874 },
+      route: '/centred/defect',
+    })
+    expect(
+      find(nodes, (node) => node.label?.startsWith('loupe:') ?? false),
+    ).toBeUndefined()
+  })
+
+  it('gives the words of a static text as text, and a testID as id', () => {
+    const { nodes } = iosTreeOf(
+      recordedTree('screens/centred-defect/portrait.tree.json'),
+      TARGET,
+    )
+
+    expect(find(nodes, (node) => node.id === 'bar-title')).toMatchObject({
+      type: 'staticText',
+      text: 'Centred title',
+      frame: { x: 48, y: 82, width: 210, height: 24 },
+    })
+    // A Pressable with no role is an "other" with its label: the tree
+    // doesn't tell that a person can touch it.
+    expect(find(nodes, (node) => node.id === 'back')).toEqual({
+      type: 'other',
+      label: 'Back',
+      id: 'back',
+      frame: { x: 0, y: 70, width: 48, height: 48 },
+    })
+  })
+
+  it('gives the frames of a screen in landscape', () => {
+    const { nodes } = iosTreeOf(
+      recordedTree('screens/centred-defect/landscapeLeft.tree.json'),
+      TARGET,
+    )
+
+    expect(nodes[0]?.frame).toEqual({ x: 0, y: 0, width: 874, height: 402 })
+  })
+
+  it('gives an alert in a window of its own, with its buttons', () => {
+    const { nodes } = iosTreeOf(recordedTree('touch/alert.tree.json'), TARGET)
+    const alert = nodes.at(-1)
+
+    expect(nodes).toHaveLength(4)
+    expect(find([alert!], (node) => node.type === 'alert')).toMatchObject({
+      label: 'Probe alert',
+    })
+    expect(
+      flat([alert!])
+        .filter((node) => node.clickable)
+        .map(({ type, label }) => [type, label]),
+    ).toEqual([
+      ['button', 'Cancel'],
+      ['button', 'OK'],
+    ])
+    expect(
+      find(nodes, (node) => node.text === 'Close this alert.'),
+    ).toMatchObject({ type: 'staticText' })
+  })
+
+  it('gives a text field with its placeholder as hint', () => {
+    const { nodes } = iosTreeOf(recordedTree('touch/alert.tree.json'), TARGET)
+
+    expect(find(nodes, (node) => node.id === 'field')).toEqual({
+      type: 'textField',
+      id: 'field',
+      hint: 'Field',
+      frame: { x: 17, y: 661, width: 368, height: 46 },
+      clickable: true,
+    })
+  })
+
+  // The recorder named the file for the close it tried, but the share
+  // sheet has no "Close" that it found by label then, so it's still open.
+  it('gives the share sheet in the tree of the app', () => {
+    const { nodes } = iosTreeOf(
+      recordedTree('screens/sheets/share-closed.tree.json'),
+      TARGET,
+    )
+
+    expect(
+      find(nodes, (node) => node.id === 'header.closeButton'),
+    ).toMatchObject({ type: 'button', label: 'Close', clickable: true })
+    expect(
+      find(nodes, (node) => node.id === 'activityCollectionView'),
+    ).toMatchObject({ type: 'collectionView', scrollable: true })
+    expect(
+      flat(nodes)
+        .filter((node) => node.type === 'cell')
+        .map(({ label, clickable }) => [label, clickable]),
+    ).toEqual([
+      ['Reminders', true],
+      ['More', true],
+      ['Copy', true],
+      ['Save to Files', true],
+    ])
+  })
+
+  it('gives a switch with its state', () => {
+    const { nodes } = iosTreeOf(
+      {
+        type: 'application',
+        children: [
+          {
+            type: 'switch',
+            label: 'Wi-Fi',
+            value: '1',
+            frame: { x: 0, y: 0, width: 51, height: 31 },
+          },
+          {
+            type: 'switch',
+            label: 'Bluetooth',
+            value: '0',
+            disabled: true,
+            frame: { x: 0, y: 40, width: 51, height: 31 },
+          },
+        ],
+      },
+      TARGET,
+    )
+
+    expect(nodes).toEqual([
+      {
+        type: 'switch',
+        label: 'Wi-Fi',
+        frame: { x: 0, y: 0, width: 51, height: 31 },
+        clickable: true,
+        checkable: true,
+        checked: true,
+      },
+      {
+        type: 'switch',
+        label: 'Bluetooth',
+        frame: { x: 0, y: 40, width: 51, height: 31 },
+        clickable: true,
+        checkable: true,
+        disabled: true,
+      },
+    ])
+  })
+
+  it('gives tool_failed with no tree, or a node with no frame', () => {
+    expect(() => iosTreeOf(undefined, TARGET)).toThrow(
+      expect.objectContaining({ code: 'tool_failed' }),
+    )
+    expect(() =>
+      iosTreeOf(
+        { type: 'application', children: [{ type: 'window' }] },
+        TARGET,
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'tool_failed',
+        message: 'The iOS runner on iPhone 16 Pro gave a node with no frame.',
+      }),
+    )
+  })
+})
+
+describe('readIosUi', () => {
+  it('reads the tree between two display reads of the app in front', async () => {
+    const display = {
+      orientation: 'portrait',
+      state: 'runningForeground',
+      frame: { x: 0, y: 0, width: 402, height: 874 },
+      scale: 3,
+    }
+    const { runner, requests } = fakeRunner({
+      display,
+      tree: {
+        tree: recordedTree('screens/centred-defect/portrait.tree.json'),
+      },
+    })
+    const ui = await readIosUi(runner, TARGET, EXPO_GO)
+
+    expect(ui.display).toEqual({
+      orientation: 'portrait',
+      size: { width: 402, height: 874 },
+      pixels: { width: 1206, height: 2622 },
+      scale: 3,
+    })
+    expect(ui.app).toBe(EXPO_GO)
+    expect(ui.nodes).toHaveLength(3)
+    expect(ui.probe?.report?.route).toBe('/centred/defect')
+    expect(requests).toEqual([
+      { cmd: 'display', app: EXPO_GO },
+      { cmd: 'tree', app: EXPO_GO },
+      { cmd: 'display', app: EXPO_GO },
+    ])
+  })
+})

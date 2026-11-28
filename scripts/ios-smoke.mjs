@@ -9,10 +9,10 @@
 // runner and keeps its record; the second one uses that runner; the runner
 // takes no request with no token; on a turned device the home screen stays
 // in portrait, and Safari's screenshot is in landscape and upright; the home
-// screen isn't in front while Safari is; `rotate` turns Safari to
-// landscape-right and back, gives `orientation_locked` for the home screen
-// and turns the device back, and needs `app`; a command with no iOS part
-// gives `unsupported`.
+// screen isn't in front while Safari is; `ui` reads the home screen and
+// Safari in landscape; `rotate` turns Safari to landscape-right and back,
+// gives `orientation_locked` for the home screen and turns the device back,
+// and needs `app`; a command with no iOS part gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -144,6 +144,9 @@ function pngSize(file) {
 
 const sameSize = (a, b) => a.width === b.width && a.height === b.height
 
+const flat = (nodes) =>
+  nodes.flatMap((node) => [node, ...flat(node.children ?? [])])
+
 // The package of a release has the runner here.
 const packaged = path.resolve('packages/loupe', RUNNER_DIR)
 rmSync(packaged, { recursive: true, force: true })
@@ -250,6 +253,22 @@ try {
     `${second.ms} ms (the first: ${first.ms} ms)`,
   )
 
+  const homeUi = loupe('ui', '--device', udid, '--app', HOME)
+  const icons = homeUi.ok
+    ? flat(homeUi.data.nodes).filter((node) => node.type === 'icon')
+    : []
+  check(
+    'ui reads the home screen, with its icons, in pt',
+    homeUi.ok &&
+      homeUi.data.orientation === 'portrait' &&
+      homeUi.data.app === HOME &&
+      homeUi.data.nodes[0]?.frame.width === portrait.size.width &&
+      icons.length > 0,
+    homeUi.ok
+      ? `${flat(homeUi.data.nodes).length} nodes, ${icons.length} icons, ${homeUi.ms} ms`
+      : JSON.stringify(homeUi.error),
+  )
+
   const noToken = await ask(record.port, { id: 1, cmd: 'ping' })
   const wrongToken = await ask(record.port, { id: 1, cmd: 'ping', token: 'x' })
   check(
@@ -299,6 +318,17 @@ try {
     ok
       ? `${landscape.pixels.width} × ${landscape.pixels.height} px`
       : JSON.stringify(error),
+  )
+  const safariUi = loupe('ui', '--device', udid, '--app', SAFARI)
+  check(
+    'ui reads Safari in landscape, with frames of the turned screen',
+    safariUi.ok &&
+      safariUi.data.orientation === 'landscape-left' &&
+      safariUi.data.nodes[0]?.frame.width === landscape.size.width &&
+      safariUi.data.nodes[0]?.frame.height === landscape.size.height,
+    safariUi.ok
+      ? `${flat(safariUi.data.nodes).length} nodes, the first window ${safariUi.data.nodes[0]?.frame.width} × ${safariUi.data.nodes[0]?.frame.height} pt`
+      : JSON.stringify(safariUi.error),
   )
   const notHome = loupe(
     'screenshot',
@@ -388,11 +418,11 @@ try {
     noAppRotate.error?.code,
   )
 
-  const ui = loupe('ui', '--device', udid)
+  const tap = loupe('tap', '10', '10', '--device', udid, '--app', HOME)
   check(
     'a command with no iOS part gives unsupported',
-    ui.ok === false && ui.error.code === 'unsupported',
-    ui.error?.code,
+    tap.ok === false && tap.error.code === 'unsupported',
+    tap.error?.code,
   )
 
   const quit = await ask(record.port, {

@@ -5,12 +5,14 @@ import { describeDisplay, displaySchema } from '../core/display'
 import { writeOutputFile } from '../core/output-file'
 import { describeProbe, probeReportSchema } from '../core/probe'
 import { describeUiTree, uiNodeSchema } from '../core/ui'
-import { selectAndroidOnly } from '../drivers/select'
 import { readAndroidUi } from '../drivers/android/ui'
+import { uiIos } from '../drivers/ios/ui'
+import { selectDevice } from '../drivers/select'
 
 export const uiCommand = defineCommand({
   name: 'ui',
-  summary: 'Read the accessibility tree of the screen, with frames in dp',
+  summary:
+    'Read the accessibility tree of the screen, with frames in dp (pt on iOS)',
   readOnly: true,
   input: z.object({
     out: z
@@ -27,11 +29,13 @@ export const uiCommand = defineCommand({
     app: z
       .string()
       .optional()
-      .describe('The package of the window in the tree.'),
+      .describe(
+        'The package of the window in the tree, or the bundle id of the app on iOS.',
+      ),
     nodes: z
       .array(uiNodeSchema)
       .describe(
-        'The tree of the window in front. A system sheet, for example the share sheet, takes the place of the app below it.',
+        'The tree of the window in front. A system sheet, for example the share sheet, takes the place of the app below it. On iOS, the windows of the app: an alert and the share sheet are in them.',
       ),
     probe: probeReportSchema
       .optional()
@@ -44,10 +48,11 @@ export const uiCommand = defineCommand({
       .describe('The JSON file, as an absolute path. Left out with no out.'),
   }),
   run: async ({ out, app, device }, context) => {
-    const ui = await readAndroidUi(
-      await selectAndroidOnly(context, device),
-      app,
-    )
+    const selected = await selectDevice(context, device)
+    const ui =
+      selected.platform === 'android'
+        ? await readAndroidUi(selected.target, app)
+        : await uiIos(context, selected.target, app)
     const data = {
       ...ui.display,
       app: ui.app,

@@ -161,6 +161,39 @@ export async function readIosDisplay(
   return displayOf(target, app, await readIosScreen(runner, target, app))
 }
 
+/** Reads to make while the screen turns, before `not_idle`. */
+const TRIES = 3
+
+const sameDisplay = (a: DisplayState, b: DisplayState): boolean =>
+  a.orientation === b.orientation &&
+  a.size.width === b.size.width &&
+  a.size.height === b.size.height
+
+/**
+ * Runs `take` while `app` is in front: the display is read before and
+ * after it, so a read can't hold the screen of another app. When the
+ * screen turned in between, `take` runs again; after 3 times, `not_idle`.
+ */
+export async function whileIosInFront<T>(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  take: () => Promise<T>,
+): Promise<{ value: T; display: DisplayState }> {
+  for (let attempt = 1; ; attempt++) {
+    const display = await readIosDisplay(runner, target, app)
+    const value = await take()
+    const after = await readIosDisplay(runner, target, app)
+    if (sameDisplay(display, after)) return { value, display }
+    if (attempt === TRIES) {
+      throw new LoupeError(
+        'not_idle',
+        `The screen of ${target.name} turned while loupe read it, ${TRIES} times. Wait until it keeps still, then try again.`,
+      )
+    }
+  }
+}
+
 function shows({ size, device }: IosScreen, wanted: Orientation): boolean {
   return wanted === 'portrait' || wanted === 'portrait-upside-down'
     ? !isLandscape(size)

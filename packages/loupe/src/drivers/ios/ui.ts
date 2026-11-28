@@ -1,0 +1,179 @@
+import { type CommandContext } from '../../core/context'
+import { type DisplayState } from '../../core/display'
+import { LoupeError } from '../../core/errors'
+import { isProbeLabel, type ProbeReading, readProbe } from '../../core/probe'
+import { type UiNode } from '../../core/ui'
+import { type Rect } from '../../core/units'
+import { type IosTarget } from '../select'
+import { requireIosApp, whileIosInFront } from './display'
+import { withRunner } from './runner'
+import { type RunnerClient } from './runner-client'
+
+export interface IosUi {
+  /** Read just before the tree. */
+  display: DisplayState
+  /** The bundle id of the app in the tree. */
+  app: string
+  /** The windows of the app, with no probe node. */
+  nodes: UiNode[]
+  /** Left out when the screen has no probe. */
+  probe?: ProbeReading
+}
+
+/** XCUITest element types that a person touches or types in. */
+const TOUCHABLE = new Set([
+  'button',
+  'link',
+  'cell',
+  'key',
+  'menuItem',
+  'switch',
+  'toggle',
+  'slider',
+  'segmentedControl',
+  'picker',
+  'textField',
+  'secureTextField',
+  'searchField',
+  'textView',
+])
+const EDITABLE = new Set([
+  'textField',
+  'secureTextField',
+  'searchField',
+  'textView',
+])
+const SCROLLING = new Set(['scrollView', 'table', 'collectionView', 'webView'])
+const SWITCHES = new Set(['switch', 'toggle'])
+
+const text = (value: unknown): string | undefined =>
+  typeof value === 'string' && value !== '' ? value : undefined
+
+const flag = (value: boolean): true | undefined => (value ? true : undefined)
+
+function frameOf(raw: Record<string, unknown>, target: IosTarget): Rect {
+  const frame = raw.frame as Record<string, unknown> | undefined
+  const { x, y, width, height } = frame ?? {}
+  if (
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    typeof width !== 'number' ||
+    typeof height !== 'number'
+  ) {
+    throw new LoupeError(
+      'tool_failed',
+      `The iOS runner on ${target.name} gave a node with no frame.`,
+    )
+  }
+  return { x, y, width, height }
+}
+
+/**
+ * One node of the runner's tree, in loupe's form. XCUITest gives the words
+ * of a static text as its label, so they go to `text`, as on Android. A
+ * text field gives what it holds as its value, and its placeholder as the
+ * value when it's empty.
+ */
+function toNode(
+  raw: Record<string, unknown>,
+  target: IosTarget,
+  probeLabels: string[],
+): UiNode {
+  const type = typeof raw.type === 'string' ? raw.type : ''
+  const label = text(raw.label) ?? text(raw.title)
+  const placeholder = text(raw.placeholder)
+  const value = text(raw.value)
+  const editable = EDITABLE.has(type)
+  const children = toNodes(raw.children, target, probeLabels)
+  return {
+    type,
+    text:
+      type === 'staticText'
+        ? label
+        : editable && value !== placeholder
+          ? value
+          : undefined,
+    label: type === 'staticText' ? undefined : label,
+    id: text(raw.identifier),
+    hint: placeholder,
+    frame: frameOf(raw, target),
+    clickable: flag(TOUCHABLE.has(type)),
+    checkable: flag(SWITCHES.has(type)),
+    checked: flag(SWITCHES.has(type) && value === '1'),
+    scrollable: flag(SCROLLING.has(type)),
+    selected: flag(raw.selected === true),
+    password: flag(type === 'secureTextField'),
+    disabled: flag(raw.disabled === true),
+    children: children.length > 0 ? children : undefined,
+  }
+}
+
+/** The nodes, with no probe node: its label goes into `probeLabels`. */
+function toNodes(
+  raws: unknown,
+  target: IosTarget,
+  probeLabels: string[],
+): UiNode[] {
+  if (!Array.isArray(raws)) return []
+  const nodes: UiNode[] = []
+  for (const raw of raws as Record<string, unknown>[]) {
+    const label = typeof raw.label === 'string' ? raw.label : undefined
+    if (isProbeLabel(label)) probeLabels.push(label)
+    else nodes.push(toNode(raw, target, probeLabels))
+  }
+  return nodes
+}
+
+/**
+ * The windows of the app in the runner's `tree` answer. The root is the
+ * application; an alert and the share sheet are in windows of the app.
+ */
+export function iosTreeOf(
+  tree: unknown,
+  target: IosTarget,
+): { nodes: UiNode[]; probe?: ProbeReading } {
+  if (typeof tree !== 'object' || tree === null) {
+    throw new LoupeError(
+      'tool_failed',
+      `The iOS runner on ${target.name} gave no tree.`,
+    )
+  }
+  const probeLabels: string[] = []
+  const nodes = toNodes(
+    (tree as Record<string, unknown>).children,
+    target,
+    probeLabels,
+  )
+  return { nodes, probe: readProbe(probeLabels) }
+}
+
+/**
+ * Reads the tree of `app` through the runner, while the app is in front
+ * (see `whileIosInFront`), with frames in pt. The probe's node isn't in the
+ * tree; its report is in `probe`.
+ */
+export async function readIosUi(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+): Promise<IosUi> {
+  const { value: answer, display } = await whileIosInFront(
+    runner,
+    target,
+    app,
+    () => runner.request({ cmd: 'tree', app }),
+  )
+  return { display, app, ...iosTreeOf(answer.tree, target) }
+}
+
+/** `ui` on a simulator: `app` first, then the runner. */
+export async function uiIos(
+  context: CommandContext,
+  target: IosTarget,
+  app: string | undefined,
+): Promise<IosUi> {
+  const inFront = requireIosApp(target, app)
+  return withRunner(context, target, (runner) =>
+    readIosUi(runner, target, inFront),
+  )
+}

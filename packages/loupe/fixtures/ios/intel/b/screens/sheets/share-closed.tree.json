@@ -1,0 +1,858 @@
+{
+  "id": 43,
+  "ms": 343,
+  "tree": {
+    "children": [
+      {
+        "frame": {
+          "x": 0,
+          "width": 402,
+          "height": 874,
+          "y": 0
+        },
+        "type": "window",
+        "children": [
+          {
+            "type": "other",
+            "children": [
+              {
+                "children": [
+                  {
+                    "type": "other",
+                    "frame": {
+                      "height": 2622,
+                      "width": 1206,
+                      "y": -874,
+                      "x": -402
+                    },
+                    "identifier": "PopoverDismissRegion",
+                    "label": "dismiss popup"
+                  }
+                ],
+                "frame": {
+                  "height": 874,
+                  "y": 0,
+                  "width": 402,
+                  "x": 0
+                },
+                "type": "other"
+              }
+            ],
+            "frame": {
+              "width": 402,
+              "height": 874,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "width": 402,
+              "height": 874
+            },
+            "children": [
+              {
+                "frame": {
+                  "y": -874,
+                  "width": 1206,
+                  "height": 2622,
+                  "x": -402
+                },
+                "type": "other",
+                "identifier": "PopoverDismissRegion",
+                "label": "dismiss popup"
+              },
+              {
+                "type": "other",
+                "children": [
+                  {
+                    "frame": {
+                      "x": 0,
+                      "y": 0,
+                      "width": 402,
+                      "height": 874
+                    },
+                    "type": "other",
+                    "children": [
+                      {
+                        "children": [
+                          {
+                            "frame": {
+                              "x": 0,
+                              "width": 402,
+                              "height": 874,
+                              "y": 0
+                            },
+                            "children": [
+                              {
+                                "identifier": "ShareSheet.RemoteContainerView",
+                                "frame": {
+                                  "x": 0,
+                                  "height": 874,
+                                  "y": 0,
+                                  "width": 402
+                                },
+                                "children": [
+                                  {
+                                    "children": [
+                                      {
+                                        "frame": {
+                                          "height": 874,
+                                          "x": 0,
+                                          "width": 402,
+                                          "y": 0
+                                        },
+                                        "children": [
+                                          {
+                                            "type": "other",
+                                            "children": [
+                                              {
+                                                "frame": {
+                                                  "x": 0,
+                                                  "width": 402,
+                                                  "y": 0,
+                                                  "height": 874
+                                                },
+                                                "children": [
+                                                  {
+                                                    "type": "other",
+                                                    "frame": {
+                                                      "x": 0,
+                                                      "height": 464,
+                                                      "y": 410,
+                                                      "width": 402
+                                                    },
+                                                    "children": [
+                                                      {
+                                                        "type": "image",
+                                                        "frame": {
+                                                          "width": 702,
+                                                          "y": 260,
+                                                          "height": 764,
+                                                          "x": -150
+                                                        }
+                                                      },
+                                                      {
+                                                        "frame": {
+                                                          "x": 0,
+                                                          "y": 410,
+                                                          "width": 402,
+                                                          "height": 464
+                                                        },
+                                                        "type": "other",
+                                                        "children": [
+                                                          {
+                                                            "children": [
+                                                              {
+                                                                "type": "other",
+                                                                "children": [
+                                                                  {
+                                                                    "identifier": "UIActivityContentView",
+                                                                    "type": "navigationBar",
+                                                                    "frame": {
+                                                                      "x": 0,
+                                                                      "y": 410,
+                                                                      "width": 402,
+                                                                      "height": 72
+                                                                    },
+                                                                    "children": [
+                                                                      {
+                                                                        "identifier": "header.closeButton",
+                                                                        "frame": {
+                                                                          "width": 43,
+                                                                          "height": 44,
+                                                                          "y": 416,
+                                                                          "x": 351
+                                                                        },
+                                                                        "label": "Close",
+                                                                        "children": [
+                                                                          {
+                                                                            "identifier": "UICloseButtonBackground",
+                                                                            "frame": {
+                                                                              "height": 30,
+                                                                              "width": 30,
+                                                                              "x": 359,
+                                                                              "y": 423.6666666666667
+                                                                            },
+                                                                            "type": "image"
+                                                                          }
+                                                                        ],
+                                                                        "type": "button"
+                                                                      },
+                                                                      {
+                                                                        "label": "loupe probe",
+                                                                        "type": "other",
+                                                                        "frame": {
+                                                                          "width": 263,
+                                                                          "y": 436.5,
+                                                                          "x": 64,
+                                                                          "height": 18
+                                                                        }
+                                                                      }
+                                                                    ]
+                                                                  },
+                                                                  {
+                                                                    "type": "other",
+                                                                    "frame": {
+                                                                      "width": 402,
+                                                                      "x": 0,
+                                                                      "y": 410,
+                                                                      "height": 464
+                                                                    },
+                                                                    "children": [
+                                                                      {
+                                                                        "frame": {
+                                                                          "y": 410,
+                                                                          "width": 402,
+                                                                          "height": 464,
+                                                                          "x": 0
+                                                                        },
+                                                                        "children": [
+                                                                          {
+                                                                            "type": "other",
+                                                                            "children": [
+                                                                              {
+                                                                                "frame": {
+                                                                                  "y": 410,
+                                                                                  "height": 464,
+                                                                                  "width": 402,
+                                                                                  "x": 0
+                                                                                },
+                                                                                "children": [
+                                                                                  {
+                                                                                    "type": "other",
+                                                                                    "frame": {
+                                                                                      "height": 464,
+                                                                                      "width": 402,
+                                                                                      "x": 0,
+                                                                                      "y": 410
+                                                                                    }
+                                                                                  }
+                                                                                ],
+                                                                                "type": "other"
+                                                                              },
+                                                                              {
+                                                                                "type": "collectionView",
+                                                                                "identifier": "activityCollectionView",
+                                                                                "children": [
+                                                                                  {
+                                                                                    "type": "scrollView",
+                                                                                    "children": [
+                                                                                      {
+                                                                                        "children": [
+                                                                                          {
+                                                                                            "children": [
+                                                                                              {
+                                                                                                "frame": {
+                                                                                                  "width": 78,
+                                                                                                  "x": 6,
+                                                                                                  "y": 569,
+                                                                                                  "height": 13.333333333333371
+                                                                                                },
+                                                                                                "type": "other",
+                                                                                                "children": [
+                                                                                                  {
+                                                                                                    "frame": {
+                                                                                                      "x": 6,
+                                                                                                      "y": 569,
+                                                                                                      "height": 13.333333333333371,
+                                                                                                      "width": 78
+                                                                                                    },
+                                                                                                    "type": "other"
+                                                                                                  }
+                                                                                                ]
+                                                                                              },
+                                                                                              {
+                                                                                                "frame": {
+                                                                                                  "height": 13.333333333333371,
+                                                                                                  "width": 78,
+                                                                                                  "x": 6,
+                                                                                                  "y": 569
+                                                                                                },
+                                                                                                "identifier": "cellTitleLabel",
+                                                                                                "label": "Reminders",
+                                                                                                "type": "staticText"
+                                                                                              },
+                                                                                              {
+                                                                                                "type": "image",
+                                                                                                "identifier": "activityImageView",
+                                                                                                "frame": {
+                                                                                                  "height": 60,
+                                                                                                  "width": 60,
+                                                                                                  "x": 15,
+                                                                                                  "y": 504
+                                                                                                }
+                                                                                              }
+                                                                                            ],
+                                                                                            "type": "other",
+                                                                                            "frame": {
+                                                                                              "y": 482,
+                                                                                              "height": 128,
+                                                                                              "width": 78,
+                                                                                              "x": 6
+                                                                                            }
+                                                                                          }
+                                                                                        ],
+                                                                                        "type": "cell",
+                                                                                        "frame": {
+                                                                                          "x": 6,
+                                                                                          "y": 482,
+                                                                                          "width": 78,
+                                                                                          "height": 128
+                                                                                        },
+                                                                                        "identifier": "shareCell",
+                                                                                        "label": "Reminders"
+                                                                                      },
+                                                                                      {
+                                                                                        "type": "cell",
+                                                                                        "frame": {
+                                                                                          "y": 482,
+                                                                                          "height": 128,
+                                                                                          "width": 78,
+                                                                                          "x": 98.66666666666669
+                                                                                        },
+                                                                                        "label": "More",
+                                                                                        "identifier": "shareCell",
+                                                                                        "children": [
+                                                                                          {
+                                                                                            "type": "other",
+                                                                                            "frame": {
+                                                                                              "width": 78,
+                                                                                              "height": 128,
+                                                                                              "x": 98.66666666666669,
+                                                                                              "y": 482
+                                                                                            },
+                                                                                            "children": [
+                                                                                              {
+                                                                                                "children": [
+                                                                                                  {
+                                                                                                    "type": "other",
+                                                                                                    "frame": {
+                                                                                                      "x": 98.66666666666669,
+                                                                                                      "y": 569,
+                                                                                                      "width": 78,
+                                                                                                      "height": 13.333333333333371
+                                                                                                    }
+                                                                                                  }
+                                                                                                ],
+                                                                                                "frame": {
+                                                                                                  "height": 13.333333333333371,
+                                                                                                  "x": 98.66666666666669,
+                                                                                                  "y": 569,
+                                                                                                  "width": 78
+                                                                                                },
+                                                                                                "type": "other"
+                                                                                              },
+                                                                                              {
+                                                                                                "type": "staticText",
+                                                                                                "label": "More",
+                                                                                                "identifier": "cellTitleLabel",
+                                                                                                "frame": {
+                                                                                                  "x": 98.66666666666669,
+                                                                                                  "y": 569,
+                                                                                                  "width": 78,
+                                                                                                  "height": 13.333333333333371
+                                                                                                }
+                                                                                              },
+                                                                                              {
+                                                                                                "type": "image",
+                                                                                                "identifier": "activityImageView",
+                                                                                                "frame": {
+                                                                                                  "width": 60,
+                                                                                                  "y": 504,
+                                                                                                  "height": 60,
+                                                                                                  "x": 107.66666666666669
+                                                                                                }
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ],
+                                                                                    "frame": {
+                                                                                      "y": 482,
+                                                                                      "height": 128,
+                                                                                      "x": 6,
+                                                                                      "width": 390
+                                                                                    }
+                                                                                  },
+                                                                                  {
+                                                                                    "type": "cell",
+                                                                                    "label": "Copy",
+                                                                                    "identifier": "actionGroupCell",
+                                                                                    "frame": {
+                                                                                      "width": 370,
+                                                                                      "height": 50.33333333333337,
+                                                                                      "y": 610,
+                                                                                      "x": 16
+                                                                                    },
+                                                                                    "children": [
+                                                                                      {
+                                                                                        "children": [
+                                                                                          {
+                                                                                            "type": "other",
+                                                                                            "frame": {
+                                                                                              "height": 50.33333333333337,
+                                                                                              "width": 370,
+                                                                                              "x": 16,
+                                                                                              "y": 610
+                                                                                            }
+                                                                                          }
+                                                                                        ],
+                                                                                        "frame": {
+                                                                                          "x": 16,
+                                                                                          "width": 370,
+                                                                                          "y": 610,
+                                                                                          "height": 50.33333333333337
+                                                                                        },
+                                                                                        "type": "other"
+                                                                                      },
+                                                                                      {
+                                                                                        "type": "other",
+                                                                                        "children": [
+                                                                                          {
+                                                                                            "type": "other",
+                                                                                            "frame": {
+                                                                                              "width": 370,
+                                                                                              "x": 16,
+                                                                                              "y": 610,
+                                                                                              "height": 50.33333333333337
+                                                                                            },
+                                                                                            "children": [
+                                                                                              {
+                                                                                                "type": "other",
+                                                                                                "frame": {
+                                                                                                  "y": 610,
+                                                                                                  "width": 370,
+                                                                                                  "height": 50.33333333333337,
+                                                                                                  "x": 16
+                                                                                                }
+                                                                                              }
+                                                                                            ]
+                                                                                          },
+                                                                                          {
+                                                                                            "frame": {
+                                                                                              "width": 291.6666666666667,
+                                                                                              "x": 36,
+                                                                                              "height": 20.33333333333337,
+                                                                                              "y": 625
+                                                                                            },
+                                                                                            "type": "other",
+                                                                                            "identifier": "titleStackView",
+                                                                                            "children": [
+                                                                                              {
+                                                                                                "type": "staticText",
+                                                                                                "identifier": "titleLabel",
+                                                                                                "label": "Copy",
+                                                                                                "frame": {
+                                                                                                  "height": 20.33333333333337,
+                                                                                                  "width": 291.6666666666667,
+                                                                                                  "y": 625,
+                                                                                                  "x": 36
+                                                                                                }
+                                                                                              }
+                                                                                            ]
+                                                                                          },
+                                                                                          {
+                                                                                            "frame": {
+                                                                                              "x": 36,
+                                                                                              "y": 625,
+                                                                                              "width": 291.6666666666667,
+                                                                                              "height": 20.33333333333337
+                                                                                            },
+                                                                                            "type": "other"
+                                                                                          },
+                                                                                          {
+                                                                                            "identifier": "imageStackView",
+                                                                                            "frame": {
+                                                                                              "width": 32,
+                                                                                              "x": 343.6666666666667,
+                                                                                              "height": 32,
+                                                                                              "y": 619.3333333333333
+                                                                                            },
+                                                                                            "children": [
+                                                                                              {
+                                                                                                "identifier": "activityImageView",
+                                                                                                "frame": {
+                                                                                                  "height": 42.66666666666663,
+                                                                                                  "y": 614,
+                                                                                                  "x": 343.6666666666667,
+                                                                                                  "width": 32
+                                                                                                },
+                                                                                                "label": "copy",
+                                                                                                "type": "image"
+                                                                                              }
+                                                                                            ],
+                                                                                            "type": "other"
+                                                                                          }
+                                                                                        ],
+                                                                                        "frame": {
+                                                                                          "height": 50.33333333333337,
+                                                                                          "y": 610,
+                                                                                          "x": 16,
+                                                                                          "width": 370
+                                                                                        }
+                                                                                      }
+                                                                                    ]
+                                                                                  },
+                                                                                  {
+                                                                                    "type": "cell",
+                                                                                    "label": "Save to Files",
+                                                                                    "frame": {
+                                                                                      "x": 16,
+                                                                                      "height": 50.33333333333337,
+                                                                                      "width": 370,
+                                                                                      "y": 670.3333333333334
+                                                                                    },
+                                                                                    "children": [
+                                                                                      {
+                                                                                        "type": "other",
+                                                                                        "children": [
+                                                                                          {
+                                                                                            "frame": {
+                                                                                              "y": 670.3333333333334,
+                                                                                              "height": 50.33333333333337,
+                                                                                              "x": 16,
+                                                                                              "width": 370
+                                                                                            },
+                                                                                            "type": "other"
+                                                                                          }
+                                                                                        ],
+                                                                                        "frame": {
+                                                                                          "x": 16,
+                                                                                          "y": 670.3333333333334,
+                                                                                          "width": 370,
+                                                                                          "height": 50.33333333333337
+                                                                                        }
+                                                                                      },
+                                                                                      {
+                                                                                        "type": "other",
+                                                                                        "children": [
+                                                                                          {
+                                                                                            "children": [
+                                                                                              {
+                                                                                                "frame": {
+                                                                                                  "width": 370,
+                                                                                                  "height": 50.33333333333337,
+                                                                                                  "x": 16,
+                                                                                                  "y": 670.3333333333334
+                                                                                                },
+                                                                                                "type": "other"
+                                                                                              }
+                                                                                            ],
+                                                                                            "type": "other",
+                                                                                            "frame": {
+                                                                                              "x": 16,
+                                                                                              "height": 50.33333333333337,
+                                                                                              "y": 670.3333333333334,
+                                                                                              "width": 370
+                                                                                            }
+                                                                                          },
+                                                                                          {
+                                                                                            "identifier": "titleStackView",
+                                                                                            "children": [
+                                                                                              {
+                                                                                                "frame": {
+                                                                                                  "x": 36,
+                                                                                                  "y": 685.3333333333334,
+                                                                                                  "height": 20.33333333333337,
+                                                                                                  "width": 291.6666666666667
+                                                                                                },
+                                                                                                "type": "staticText",
+                                                                                                "identifier": "titleLabel",
+                                                                                                "label": "Save to Files"
+                                                                                              }
+                                                                                            ],
+                                                                                            "type": "other",
+                                                                                            "frame": {
+                                                                                              "width": 291.6666666666667,
+                                                                                              "y": 685.3333333333334,
+                                                                                              "height": 20.33333333333337,
+                                                                                              "x": 36
+                                                                                            }
+                                                                                          },
+                                                                                          {
+                                                                                            "frame": {
+                                                                                              "width": 291.6666666666667,
+                                                                                              "y": 685.3333333333334,
+                                                                                              "x": 36,
+                                                                                              "height": 20.33333333333337
+                                                                                            },
+                                                                                            "type": "other"
+                                                                                          },
+                                                                                          {
+                                                                                            "frame": {
+                                                                                              "width": 32,
+                                                                                              "y": 679.6666666666667,
+                                                                                              "height": 32,
+                                                                                              "x": 343.6666666666667
+                                                                                            },
+                                                                                            "type": "other",
+                                                                                            "children": [
+                                                                                              {
+                                                                                                "frame": {
+                                                                                                  "height": 32,
+                                                                                                  "x": 343.6666666666667,
+                                                                                                  "y": 679.6666666666667,
+                                                                                                  "width": 32
+                                                                                                },
+                                                                                                "identifier": "activityImageView",
+                                                                                                "type": "image"
+                                                                                              }
+                                                                                            ],
+                                                                                            "identifier": "imageStackView"
+                                                                                          }
+                                                                                        ],
+                                                                                        "frame": {
+                                                                                          "height": 50.33333333333337,
+                                                                                          "y": 670.3333333333334,
+                                                                                          "x": 16,
+                                                                                          "width": 370
+                                                                                        }
+                                                                                      }
+                                                                                    ],
+                                                                                    "identifier": "actionGroupCell"
+                                                                                  },
+                                                                                  {
+                                                                                    "identifier": "collectionView.footerEditView",
+                                                                                    "frame": {
+                                                                                      "height": 59,
+                                                                                      "x": 16,
+                                                                                      "y": 720.6666666666666,
+                                                                                      "width": 370
+                                                                                    },
+                                                                                    "type": "other",
+                                                                                    "children": [
+                                                                                      {
+                                                                                        "frame": {
+                                                                                          "x": 36,
+                                                                                          "y": 730.6666666666666,
+                                                                                          "width": 330,
+                                                                                          "height": 33
+                                                                                        },
+                                                                                        "children": [
+                                                                                          {
+                                                                                            "frame": {
+                                                                                              "height": 21,
+                                                                                              "y": 736.6666666666666,
+                                                                                              "x": 36,
+                                                                                              "width": 104
+                                                                                            },
+                                                                                            "label": "Edit Actions…",
+                                                                                            "type": "staticText"
+                                                                                          }
+                                                                                        ],
+                                                                                        "label": "Edit Actions…",
+                                                                                        "type": "button",
+                                                                                        "identifier": "editButton"
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ],
+                                                                                "frame": {
+                                                                                  "y": 410,
+                                                                                  "width": 402,
+                                                                                  "x": 0,
+                                                                                  "height": 464
+                                                                                }
+                                                                              }
+                                                                            ],
+                                                                            "identifier": "shareSheet.activity.contentView",
+                                                                            "frame": {
+                                                                              "y": 410,
+                                                                              "width": 402,
+                                                                              "x": 0,
+                                                                              "height": 464
+                                                                            }
+                                                                          }
+                                                                        ],
+                                                                        "type": "other"
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ],
+                                                                "frame": {
+                                                                  "height": 464,
+                                                                  "width": 402,
+                                                                  "y": 410,
+                                                                  "x": 0
+                                                                }
+                                                              }
+                                                            ],
+                                                            "type": "other",
+                                                            "frame": {
+                                                              "y": 410,
+                                                              "x": 0,
+                                                              "width": 402,
+                                                              "height": 464
+                                                            }
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ],
+                                                "type": "other"
+                                              }
+                                            ],
+                                            "frame": {
+                                              "width": 402,
+                                              "x": 0,
+                                              "y": 0,
+                                              "height": 874
+                                            }
+                                          }
+                                        ],
+                                        "type": "other"
+                                      }
+                                    ],
+                                    "frame": {
+                                      "y": 0,
+                                      "height": 874,
+                                      "width": 402,
+                                      "x": 0
+                                    },
+                                    "type": "other"
+                                  }
+                                ],
+                                "type": "other"
+                              }
+                            ],
+                            "identifier": "ActivityListView",
+                            "type": "other"
+                          }
+                        ],
+                        "type": "other",
+                        "frame": {
+                          "y": 0,
+                          "x": 0,
+                          "width": 402,
+                          "height": 874
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "frame": {
+                  "x": 0,
+                  "y": 0,
+                  "height": 874,
+                  "width": 402
+                }
+              }
+            ],
+            "type": "other"
+          }
+        ]
+      },
+      {
+        "frame": {
+          "width": 402,
+          "y": 0,
+          "height": 874,
+          "x": 0
+        },
+        "children": [
+          {
+            "frame": {
+              "x": 0,
+              "height": 874,
+              "y": 0,
+              "width": 402
+            },
+            "children": [
+              {
+                "frame": {
+                  "y": 0,
+                  "width": 402,
+                  "height": 874,
+                  "x": 0
+                },
+                "type": "other"
+              }
+            ],
+            "type": "other"
+          }
+        ],
+        "type": "window"
+      },
+      {
+        "frame": {
+          "x": 0,
+          "height": 874,
+          "width": 402,
+          "y": 0
+        },
+        "type": "window",
+        "children": [
+          {
+            "frame": {
+              "height": 874,
+              "width": 402,
+              "x": 0,
+              "y": 0
+            },
+            "children": [
+              {
+                "frame": {
+                  "width": 402,
+                  "y": 0,
+                  "x": 0,
+                  "height": 874
+                },
+                "children": [
+                  {
+                    "type": "other",
+                    "frame": {
+                      "height": 874,
+                      "width": 402,
+                      "x": 0,
+                      "y": 0
+                    },
+                    "children": [
+                      {
+                        "children": [
+                          {
+                            "identifier": "gearshape.fill",
+                            "label": "gearshape.fill",
+                            "frame": {
+                              "height": 26,
+                              "x": 75,
+                              "width": 26,
+                              "y": 75
+                            },
+                            "type": "image"
+                          }
+                        ],
+                        "type": "other",
+                        "frame": {
+                          "y": 0,
+                          "width": 402,
+                          "x": 0,
+                          "height": 874
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "type": "other"
+              }
+            ],
+            "type": "other"
+          }
+        ]
+      }
+    ],
+    "frame": {
+      "height": 874,
+      "y": 0,
+      "x": 0,
+      "width": 402
+    },
+    "label": "Expo Go",
+    "type": "application"
+  },
+  "ok": true
+}

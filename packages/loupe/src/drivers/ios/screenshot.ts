@@ -4,23 +4,15 @@ import { LoupeError } from '../../core/errors'
 import { encodePng, pngSize, turnQuarter } from '../../core/png'
 import { type Capture, decodeCapture } from '../../core/screenshot'
 import { type IosTarget } from '../select'
-import { readIosDisplay, requireIosApp } from './display'
+import { requireIosApp, whileIosInFront } from './display'
 import { withRunner } from './runner'
 import { type RunnerClient } from './runner-client'
 
 /** A screenshot comes as base64 in one answer, so it gets more time. */
 const SHOT_TIMEOUT_MS = 60_000
 
-/** Screenshots to take while the screen turns, before `not_idle`. */
-const TRIES = 3
-
 const isLandscape = ({ orientation }: DisplayState): boolean =>
   orientation === 'landscape-left' || orientation === 'landscape-right'
-
-const sameDisplay = (a: DisplayState, b: DisplayState): boolean =>
-  a.orientation === b.orientation &&
-  a.size.width === b.size.width &&
-  a.size.height === b.size.height
 
 function upright(
   target: IosTarget,
@@ -76,21 +68,13 @@ export async function captureIos(
   target: IosTarget,
   app: string,
 ): Promise<Capture> {
-  for (let attempt = 1; ; attempt++) {
-    const before = await readIosDisplay(runner, target, app)
-    const shot = await runner.request(
-      { cmd: 'screenshot' },
-      { timeout: SHOT_TIMEOUT_MS },
-    )
-    const after = await readIosDisplay(runner, target, app)
-    if (sameDisplay(before, after)) return upright(target, before, shot)
-    if (attempt === TRIES) {
-      throw new LoupeError(
-        'not_idle',
-        `The screen of ${target.name} turned while loupe took it, ${TRIES} times. Wait until it keeps still, then try again.`,
-      )
-    }
-  }
+  const { value: shot, display } = await whileIosInFront(
+    runner,
+    target,
+    app,
+    () => runner.request({ cmd: 'screenshot' }, { timeout: SHOT_TIMEOUT_MS }),
+  )
+  return upright(target, display, shot)
 }
 
 /** `screenshot` on a simulator: `app` first, then the runner. */
