@@ -7,8 +7,7 @@ import { changeShot, CROP_PATTERN, parseCrop } from '../core/screenshot'
 import { rectSchema } from '../core/ui'
 import { fromPixels, round2 } from '../core/units'
 import { captureAndroid } from '../drivers/android/screenshot'
-import { withRunner } from '../drivers/ios/runner'
-import { captureIos } from '../drivers/ios/screenshot'
+import { screenshotIos } from '../drivers/ios/screenshot'
 import { selectDevice } from '../drivers/select'
 
 export const screenshotCommand = defineCommand({
@@ -62,9 +61,7 @@ export const screenshotCommand = defineCommand({
     const capture =
       selected.platform === 'android'
         ? await captureAndroid(selected.target, app)
-        : await withRunner(context, selected.target, (runner) =>
-            captureIos(runner, selected.target, app),
-          )
+        : await screenshotIos(context, selected.target, app)
     const { pixels, display } = capture
     const changed =
       crop !== undefined || (scale !== undefined && scale < 1)

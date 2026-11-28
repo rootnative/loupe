@@ -1,0 +1,42 @@
+{
+  "set": {
+    "ok": true,
+    "orientation": "portrait",
+    "id": 26,
+    "ms": 902
+  },
+  "device": {
+    "ok": true,
+    "ms": 4,
+    "orientation": "portrait",
+    "id": 27
+  },
+  "state": {
+    "id": 28,
+    "state": "runningForeground",
+    "ok": true,
+    "ms": 1
+  },
+  "safari": {
+    "ok": true,
+    "frame": {
+      "height": 874,
+      "width": 402,
+      "y": 0,
+      "x": 0
+    },
+    "ms": 100,
+    "id": 29
+  },
+  "springboard": {
+    "ms": 77,
+    "frame": {
+      "x": 0,
+      "width": 402,
+      "height": 874,
+      "y": 0
+    },
+    "ok": true,
+    "id": 30
+  }
+}

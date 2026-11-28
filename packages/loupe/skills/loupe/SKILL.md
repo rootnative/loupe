@@ -35,7 +35,9 @@ schema, so this skill doesn't repeat them. loupe works on Android 11
    simulator starts loupe's runner there, which can take more than 5
    minutes on a busy Mac. loupe waits up to 10 minutes for it.
 3. Give `app` in each call that reads or touches the screen. For Expo Go,
-   it's `host.exp.exponent`.
+   it's `host.exp.exponent` on Android and `host.exp.Exponent` on iOS. On
+   an iOS simulator, loupe needs it, and `com.apple.springboard` is the
+   home screen: loupe reads the orientation of the screen from that app.
 4. Run one loupe call at a time on a device. Two touches at the same time
    lose events. The MCP server already runs its calls one after the other.
 

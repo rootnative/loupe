@@ -66,7 +66,7 @@ export const appField = z
   )
   .optional()
   .describe(
-    'The package of the app under test, for example host.exp.exponent for Expo Go. loupe then works only while that app is in front. A real device needs it.',
+    'The package of the app under test, or its bundle id on iOS: for example host.exp.exponent for Expo Go on Android, host.exp.Exponent on iOS, and com.apple.springboard for the home screen of iOS. loupe then works only while that app is in front. A real device and an iOS simulator need it.',
   )
 
 /** The input field of each command that works on one device. */

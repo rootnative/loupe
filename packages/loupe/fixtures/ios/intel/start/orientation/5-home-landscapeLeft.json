@@ -1,0 +1,42 @@
+{
+  "set": {
+    "ok": true,
+    "ms": 451,
+    "orientation": "landscapeLeft",
+    "id": 35
+  },
+  "device": {
+    "ok": true,
+    "ms": 3,
+    "orientation": "landscapeLeft",
+    "id": 36
+  },
+  "state": {
+    "ok": true,
+    "ms": 1,
+    "state": "runningBackground",
+    "id": 37
+  },
+  "safari": {
+    "ok": true,
+    "id": 38,
+    "frame": {
+      "y": 0,
+      "width": 402,
+      "x": 0,
+      "height": 874
+    },
+    "ms": 10107
+  },
+  "springboard": {
+    "frame": {
+      "y": 0,
+      "height": 874,
+      "width": 402,
+      "x": 0
+    },
+    "ok": true,
+    "id": 39,
+    "ms": 104
+  }
+}

@@ -4,10 +4,13 @@
 //
 // It puts the runner into packages/loupe/dist/ios-runner, as a release
 // does, so the CLI finds and starts the runner that the package ships. It
-// checks: `devices` lists the simulator; the first `screenshot` starts the
+// checks: `devices` lists the simulator; `screenshot` with no `app` gives
+// `invalid_input`; the first `screenshot` of the home screen starts the
 // runner and keeps its record; the second one uses that runner; the runner
-// takes no request with no token; a screenshot in landscape is upright; a
-// command with no iOS part gives `unsupported`.
+// takes no request with no token; on a turned device the home screen stays
+// in portrait, and Safari's screenshot is in landscape and upright; the home
+// screen isn't in front while Safari is; a command with no iOS part gives
+// `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -17,6 +20,7 @@
 
 import { spawnSync } from 'node:child_process'
 import {
+  existsSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -49,6 +53,8 @@ const out = path.resolve(outArg)
 const state = path.join(out, 'state')
 const BIN = path.resolve('packages/loupe/dist/bin.js')
 const SIMULATOR = 'loupe-ios-smoke'
+const HOME = 'com.apple.springboard'
+const SAFARI = 'com.apple.mobilesafari'
 mkdirSync(out, { recursive: true })
 
 function check(what, passed, detail = '') {
@@ -102,6 +108,17 @@ function ask(port, message) {
   })
 }
 
+/** True when `app` runs in front within 60 s, by the runner's `state`. */
+async function untilInFront({ port, token }, app) {
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline) {
+    const { state } = await ask(port, { id: 1, cmd: 'state', app, token })
+    if (state === 'runningForeground') return true
+    await sleep(1000)
+  }
+  return false
+}
+
 function pngSize(file) {
   const bytes = readFileSync(file)
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
@@ -147,8 +164,30 @@ try {
     JSON.stringify(listed),
   )
 
+  const recordFile = path.join(state, `runner-${udid}.json`)
+  const noApp = loupe(
+    'screenshot',
+    path.join(out, 'no-app.png'),
+    '--device',
+    udid,
+  )
+  check(
+    'a screenshot with no app gives invalid_input, and starts no runner',
+    noApp.ok === false &&
+      noApp.error.code === 'invalid_input' &&
+      !existsSync(recordFile),
+    noApp.error?.code,
+  )
+
   const portraitFile = path.join(out, 'portrait.png')
-  const first = loupe('screenshot', portraitFile, '--device', udid)
+  const first = loupe(
+    'screenshot',
+    portraitFile,
+    '--device',
+    udid,
+    '--app',
+    HOME,
+  )
   check(
     'the first screenshot starts the runner',
     first.ok,
@@ -169,7 +208,6 @@ try {
     sameSize(pngSize(portraitFile), portrait.pixels),
   )
 
-  const recordFile = path.join(state, `runner-${udid}.json`)
   record = JSON.parse(readFileSync(recordFile, 'utf8'))
   check(
     'the record has the port and the token, and only the user reads it',
@@ -184,6 +222,8 @@ try {
     path.join(out, 'again.png'),
     '--device',
     udid,
+    '--app',
+    HOME,
   )
   const after = JSON.parse(readFileSync(recordFile, 'utf8'))
   check(
@@ -207,16 +247,33 @@ try {
     token: record.token,
   })
   await sleep(2000)
+  const homeFile = path.join(out, 'home-turned.png')
+  const home = loupe('screenshot', homeFile, '--device', udid, '--app', HOME)
+  check(
+    'the home screen stays in portrait on a turned device',
+    home.ok &&
+      turned.orientation === 'landscapeLeft' &&
+      home.data.orientation === 'portrait' &&
+      sameSize(home.data.pixels, portrait.pixels) &&
+      sameSize(pngSize(homeFile), portrait.pixels),
+    home.ok
+      ? `${home.data.orientation}, ${home.data.pixels.width} × ${home.data.pixels.height} px`
+      : JSON.stringify(home.error),
+  )
+
+  spawnSync('xcrun', ['simctl', 'launch', udid, SAFARI])
+  const inFront = await untilInFront(record, SAFARI)
+  check('Safari comes to the front', inFront, `${SAFARI}`)
+  await sleep(2000)
   const landscapeFile = path.join(out, 'landscape-left.png')
   const {
     ok,
     data: landscape,
     error,
-  } = loupe('screenshot', landscapeFile, '--device', udid)
+  } = loupe('screenshot', landscapeFile, '--device', udid, '--app', SAFARI)
   check(
-    'a screenshot in landscape is upright',
+    'a screenshot of an app in landscape is upright',
     ok &&
-      turned.orientation === 'landscapeLeft' &&
       landscape.orientation === 'landscape-left' &&
       landscape.pixels.width === portrait.pixels.height &&
       landscape.pixels.height === portrait.pixels.width &&
@@ -224,6 +281,19 @@ try {
     ok
       ? `${landscape.pixels.width} × ${landscape.pixels.height} px`
       : JSON.stringify(error),
+  )
+  const notHome = loupe(
+    'screenshot',
+    path.join(out, 'not-home.png'),
+    '--device',
+    udid,
+    '--app',
+    HOME,
+  )
+  check(
+    'the home screen gives app_not_in_front while Safari is in front',
+    notHome.ok === false && notHome.error.code === 'app_not_in_front',
+    notHome.error?.code,
   )
   await ask(record.port, {
     id: 1,

@@ -179,6 +179,8 @@ final class Handler {
       return ["state": name(of: app(request).state)]
     case "frame":
       return ["frame": json(app(request).frame)]
+    case "display":
+      return display(request)
     case "tap":
       return try tap(request)
     case "drag":
@@ -214,6 +216,33 @@ final class Handler {
 
   private func app(_ request: [String: Any]) -> XCUIApplication {
     XCUIApplication(bundleIdentifier: request["app"] as? String ?? springboard)
+  }
+
+  /// What the display state needs, in one answer: the orientation of the
+  /// device, the state of the app, its frame, and the scale of the screen.
+  /// Only the frame of the app in front turns with the screen, so loupe
+  /// reads the orientation of the screen from it.
+  private func display(_ request: [String: Any]) -> [String: Any] {
+    let app = app(request)
+    let state = app.state
+    var reply: [String: Any] = [
+      "orientation": name(of: XCUIDevice.shared.orientation),
+      "state": name(of: state),
+      "scale": Double(UIScreen.main.scale),
+    ]
+    let bundle = request["app"] as? String ?? springboard
+    if bundle == springboard {
+      // Springboard's frame stays in portrait, and its state says nothing
+      // about the app in front. Its tree has this group only while the home
+      // screen shows (iOS 18.5, 18.6 and 26.2).
+      reply["home"] = app.otherElements["Home screen icons"].exists
+      reply["frame"] = json(app.frame)
+    } else if state == .runningForeground {
+      // For an app in the background, the frame takes up to 47 s, and it's
+      // in portrait.
+      reply["frame"] = json(app.frame)
+    }
+    return reply
   }
 
   private func tap(_ request: [String: Any]) throws -> [String: Any] {
