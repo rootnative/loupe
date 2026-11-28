@@ -10,9 +10,10 @@
 // takes no request with no token; on a turned device the home screen stays
 // in portrait, and Safari's screenshot is in landscape and upright; the home
 // screen isn't in front while Safari is; `ui` reads the home screen and
-// Safari in landscape; `rotate` turns Safari to landscape-right and back,
-// gives `orientation_locked` for the home screen and turns the device back,
-// and needs `app`; a command with no iOS part gives `unsupported`.
+// Safari in landscape; `insets` needs a probe; `rotate` turns Safari to
+// landscape-right and back, gives `orientation_locked` for the home screen
+// and turns the device back, and needs `app`; a command with no iOS part
+// gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -267,6 +268,12 @@ try {
     homeUi.ok
       ? `${flat(homeUi.data.nodes).length} nodes, ${icons.length} icons, ${homeUi.ms} ms`
       : JSON.stringify(homeUi.error),
+  )
+  const homeInsets = loupe('insets', '--device', udid, '--app', HOME)
+  check(
+    'insets gives unsupported for a screen with no probe',
+    homeInsets.ok === false && homeInsets.error.code === 'unsupported',
+    homeInsets.error?.code,
   )
 
   const noToken = await ask(record.port, { id: 1, cmd: 'ping' })

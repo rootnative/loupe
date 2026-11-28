@@ -14,18 +14,25 @@ export const insetsReadingSchema = displaySchema.extend({
   source: z
     .enum(['probe', 'dumpsys'])
     .describe(
-      'Where the safe area comes from: "probe" is the app\'s own numbers, from the <LoupeProbe /> on the screen; "dumpsys" is the system\'s. The system bars and the cutout always come from the system.',
+      'Where the safe area comes from: "probe" is the app\'s own numbers, from the <LoupeProbe /> on the screen; "dumpsys" is the system\'s, on Android only. On Android the system bars and the cutout always come from the system. On iOS loupe reads only the probe.',
     ),
   safeArea: insetsSchema.describe(
     "Per edge, in dp: what a safe-area view gets. From the app's probe, or else the system bars and the cutout together.",
   ),
-  systemBars: insetsSchema.describe(
-    'The status bar and the navigation bar, per edge, in dp.',
-  ),
-  cutout: insetsSchema.describe('The cutout, per edge, in dp.'),
+  systemBars: insetsSchema
+    .optional()
+    .describe(
+      'The status bar and the navigation bar, per edge, in dp. Left out on iOS.',
+    ),
+  cutout: insetsSchema
+    .optional()
+    .describe('The cutout, per edge, in dp. Left out on iOS.'),
   cutoutRects: z
     .array(rectSchema)
-    .describe('The cutout shapes as rectangles, in dp. Empty with no cutout.'),
+    .optional()
+    .describe(
+      'The cutout shapes as rectangles, in dp. Empty with no cutout. Left out on iOS.',
+    ),
   warnings: z.array(z.string()),
 })
 

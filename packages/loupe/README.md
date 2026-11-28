@@ -8,8 +8,8 @@ edges, in dp. Your agent can then say "pass" or "fail" with evidence, not
 with a guess from a screenshot.
 
 > loupe is in alpha, and it drives Android only for now. On an iOS simulator,
-> only `devices`, `screenshot`, `rotate` and `ui` work, and each of them but
-> `devices` needs `--app` (the bundle id of the app in front, or
+> only `devices`, `screenshot`, `rotate`, `ui` and `insets` work, and each of
+> them but `devices` needs `--app` (the bundle id of the app in front, or
 > `com.apple.springboard` for the home screen). A new version can change the
 > commands, their options, and their JSON.
 
@@ -149,7 +149,7 @@ Each finding gives the element and its numbers in dp.
 | `sweep` | Open each link in each orientation and theme, check each screen, and write a report, the screenshots, and a contact sheet of each variant. |
 | `screenshot` | Save the screen as a PNG file, upright in each orientation. It works on an iOS simulator too, with `--app`. |
 | `ui` | Read the accessibility tree of the screen, with frames in dp (pt on iOS). It works on an iOS simulator too, with `--app`. |
-| `insets` | Read the safe-area insets and the cutout of the current orientation. |
+| `insets` | Read the safe-area insets and the cutout of the current orientation. On an iOS simulator, with `--app`, it reads the safe area from the probe only. |
 | `measure` | Measure the colour runs along a row or a column, or where an element sits on the screen and in the safe area. |
 | `wait` | Wait until the screen keeps still, or until an element is on the screen. |
 | `rotate` | Turn the screen, and wait until it has turned. It works on an iOS simulator too, with `--app`. |
@@ -176,7 +176,8 @@ Each finding gives the element and its numbers in dp.
 
 With [`@rootnative/loupe-probe`](https://github.com/rootnative/loupe/tree/main/packages/probe#readme)
 in your app, `insets` and the rules use the app's own safe area. Without it,
-loupe takes the safe area from Android.
+loupe takes the safe area from Android. On an iOS simulator, `insets` reads
+only the probe.
 
 ## Privacy
 

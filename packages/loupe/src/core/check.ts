@@ -297,7 +297,7 @@ export function checkInset(screen: CheckedScreen): RuleResult {
       (edge) => reach[edge] > near && !scrollAxes.has(AXIS_OF[edge]),
     )
     if (edges.length === 0) return []
-    const overCutout = cutoutRects.some(
+    const overCutout = (cutoutRects ?? []).some(
       (rect) => intersection(node.frame, rect) !== null,
     )
     const parts = edges.map(

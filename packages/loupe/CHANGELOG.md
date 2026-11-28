@@ -9,11 +9,13 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 - **`screenshot` works on an iOS simulator.** The first call for a simulator starts loupe's test runner on it with `xcodebuild`, which takes from 10 seconds to more than 5 minutes on a busy Mac. loupe waits up to 10 minutes for it. The runner stays after the command, so the next call is fast. It stops by itself after 10 minutes with no call, and when the simulator stops. The image is upright in each orientation, and the JSON has the size of the screen in pt. On a simulator, `screenshot` needs `app`: the bundle id of the app in front, or `com.apple.springboard` for the home screen. loupe reads the orientation of the screen from that app, so the image is upright also when the app keeps its own orientation on a turned simulator. loupe takes the screenshot only while that app is in front.
 - **`rotate` works on an iOS simulator**, with `app`. loupe turns the simulator, and waits until the app in front has turned. An app that keeps its own orientation gives `orientation_locked`, and loupe turns the simulator back. The home screen of an iPhone stays in portrait, so it gives `orientation_locked` in landscape.
 - **`ui` works on an iOS simulator**, with `app`. It gives the windows of the app, with frames in pt: an alert and the share sheet are in them. A static text has its words in `text`, and the testID of a view is its `id`. Buttons, cells, switches and fields are `clickable`, but a touchable view with no role isn't: the iOS tree doesn't tell. The probe's report is in `probe`, as on Android.
+- **`insets` works on an iOS simulator**, with `app`, and reads the safe area only from the app's probe: iOS gives loupe no system numbers. With no probe, or a probe with no SafeAreaProvider above it, it gives `unsupported`.
 - `rotate` takes `app` on Android too. With it, loupe rotates only while that app is in front.
 - The runner listens on 127.0.0.1 only, and takes only requests with a token that loupe makes at each start. loupe keeps the port and the token, and the log of `xcodebuild`, in `~/Library/Caches/loupe`.
 
 ### Changed
 
+- In the JSON of `insets`, `systemBars`, `cutout` and `cutoutRects` are optional: iOS leaves them out. Android gives them as before.
 - `CommandContext` has `spawnDetached`, which starts a tool that stays after the command. `createContext()` sets it. A context that you build by hand needs it.
 
 ### Fixed

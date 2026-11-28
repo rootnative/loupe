@@ -3,8 +3,9 @@ import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { describeDisplay } from '../core/display'
 import { describeInsets, insetsReadingSchema } from '../core/insets'
-import { selectAndroidOnly } from '../drivers/select'
 import { readAndroidInsets } from '../drivers/android/insets'
+import { insetsIos } from '../drivers/ios/insets'
+import { selectDevice } from '../drivers/select'
 
 export const insetsCommand = defineCommand({
   name: 'insets',
@@ -13,19 +14,25 @@ export const insetsCommand = defineCommand({
   readOnly: true,
   input: z.object({
     app: appField.describe(
-      "The package of the app under test, for example host.exp.exponent for Expo Go. loupe then reads the app's probe only while that app is in front. On a real device, loupe reads the probe only with this option.",
+      "The package of the app under test, for example host.exp.exponent for Expo Go, or its bundle id on iOS. loupe then reads the app's probe only while that app is in front. On a real device, loupe reads the probe only with this option. An iOS simulator needs it.",
     ),
     device: deviceField,
   }),
   output: insetsReadingSchema,
-  run: async ({ app, device }, context) =>
-    readAndroidInsets(await selectAndroidOnly(context, device), app),
+  run: async ({ app, device }, context) => {
+    const selected = await selectDevice(context, device)
+    return selected.platform === 'android'
+      ? readAndroidInsets(selected.target, app)
+      : insetsIos(context, selected.target, app)
+  },
   format: (reading) =>
     [
       describeDisplay(reading),
       `Safe area, from ${reading.source === 'probe' ? "the app's probe" : 'dumpsys'}: ${describeInsets(reading.safeArea)}`,
-      `System bars: ${describeInsets(reading.systemBars)}`,
-      `Cutout: ${describeInsets(reading.cutout)}`,
+      ...(reading.systemBars
+        ? [`System bars: ${describeInsets(reading.systemBars)}`]
+        : []),
+      ...(reading.cutout ? [`Cutout: ${describeInsets(reading.cutout)}`] : []),
       ...reading.warnings.map((warning) => `Warning: ${warning}`),
     ].join('\n'),
 })

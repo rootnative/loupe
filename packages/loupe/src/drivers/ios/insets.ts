@@ -1,0 +1,75 @@
+import { type CommandContext } from '../../core/context'
+import { LoupeError } from '../../core/errors'
+import { type InsetsReading } from '../../core/insets'
+import { round2 } from '../../core/units'
+import { type IosTarget } from '../select'
+import { requireIosApp } from './display'
+import { withRunner } from './runner'
+import { type RunnerClient } from './runner-client'
+import { type IosUi, readIosUi } from './ui'
+
+/** Half a point: closer than that is rounding. */
+const TOLERANCE = 0.5
+
+const ADD_PROBE =
+  'Render <LoupeProbe /> of @rootnative/loupe-probe near the root of the app, inside its SafeAreaProvider, then try again.'
+
+/**
+ * The safe area of the screen that `ui` read, from the app's probe. iOS
+ * gives loupe no system numbers, so with no probe that has insets, it's
+ * `unsupported`. A probe window that isn't the screen gives a warning: the
+ * app can be a moment behind a rotate.
+ */
+export function insetsOfIosUi(target: IosTarget, ui: IosUi): InsetsReading {
+  const warnings = [...(ui.probe?.warnings ?? [])]
+  const report = ui.probe?.report
+  if (!report?.insets) {
+    const why = !ui.probe
+      ? `${ui.app} shows no probe`
+      : report
+        ? "the app's probe has no SafeAreaProvider above it, so it gives no insets"
+        : "loupe can't read the app's probe"
+    throw new LoupeError(
+      'unsupported',
+      `On an iOS simulator, loupe reads the safe area only from the app's probe, and on ${target.name} ${why}. ${ADD_PROBE}`,
+    )
+  }
+
+  const { size } = ui.display
+  const { window } = report
+  if (
+    Math.abs(window.width - size.width) > TOLERANCE ||
+    Math.abs(window.height - size.height) > TOLERANCE
+  ) {
+    warnings.push(
+      `The app's probe gives a window of ${round2(window.width)} × ${round2(window.height)} pt, but the screen is ${round2(size.width)} × ${round2(size.height)} pt. The app can be a moment behind a rotate: read again.`,
+    )
+  }
+  return {
+    ...ui.display,
+    source: 'probe',
+    safeArea: report.insets,
+    warnings,
+  }
+}
+
+/** Reads the tree of `app`, then its safe area (see `insetsOfIosUi`). */
+export async function readIosInsets(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+): Promise<InsetsReading> {
+  return insetsOfIosUi(target, await readIosUi(runner, target, app))
+}
+
+/** `insets` on a simulator: `app` first, then the runner. */
+export async function insetsIos(
+  context: CommandContext,
+  target: IosTarget,
+  app: string | undefined,
+): Promise<InsetsReading> {
+  const inFront = requireIosApp(target, app)
+  return withRunner(context, target, (runner) =>
+    readIosInsets(runner, target, inFront),
+  )
+}

@@ -158,7 +158,7 @@ describe('a device command on a Mac', () => {
 
     for (const [name, input] of [
       ['tap', { x: 10, y: 10 }],
-      ['insets', {}],
+      ['key', { key: 'back' }],
     ] as const) {
       expect(
         await runCommand(
@@ -195,6 +195,7 @@ describe('a device command on a Mac', () => {
       ['rotate', { to: 'portrait' }],
       ['screenshot', { out: 'shot.png' }],
       ['ui', {}],
+      ['insets', {}],
     ] as const) {
       expect(
         await runCommand(

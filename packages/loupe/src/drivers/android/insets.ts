@@ -75,7 +75,8 @@ function insetsInDp(insets: Insets, scale: number): Insets {
   }
 }
 
-export type SystemInsets = Omit<InsetsReading, 'source' | 'warnings'>
+/** What Android gives with no probe: on Android each part is there. */
+export type SystemInsets = Required<Omit<InsetsReading, 'source' | 'warnings'>>
 
 /**
  * The insets of the display in the current orientation, from `dumpsys
