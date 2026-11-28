@@ -198,6 +198,8 @@ describe('a device command on a Mac', () => {
       ['insets', {}],
       ['wait', { still: true }],
       ['tap', { x: 10, y: 10 }],
+      ['double-tap', { x: 10, y: 10 }],
+      ['hold', { x: 10, y: 10 }],
     ] as const) {
       expect(
         await runCommand(

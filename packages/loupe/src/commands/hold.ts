@@ -9,10 +9,11 @@ import {
   durationField,
 } from '../core/touch'
 import { waitedSchema, waitFields, withWaited } from '../core/wait'
-import { selectAndroidOnly } from '../drivers/select'
 import { aimAndroid } from '../drivers/android/element'
 import { holdAndroid } from '../drivers/android/touch'
 import { waitAfterAction } from '../drivers/android/wait'
+import { holdIos, touchCommandIos } from '../drivers/ios/touch'
+import { selectDevice } from '../drivers/select'
 
 export const holdCommand = defineCommand({
   name: 'hold',
@@ -33,16 +34,27 @@ export const holdCommand = defineCommand({
     { duration, app, device, waitStill, waitText, waitTimeout, ...input },
     context,
   ) => {
-    const target = await selectAndroidOnly(context, device)
-    const { point, element } = await aimAndroid(target, targetOf(input), app)
-    const touch = await holdAndroid(target, point, duration, app)
-    const waited = await waitAfterAction(
+    const touchTarget = targetOf(input)
+    const waitInput = { waitStill, waitText, waitTimeout }
+    const selected = await selectDevice(context, device)
+    if (selected.platform === 'android') {
+      const { target } = selected
+      const { point, element } = await aimAndroid(target, touchTarget, app)
+      const touch = await holdAndroid(target, point, duration, app)
+      const waited = await waitAfterAction(target, app, waitInput, 'hold')
+      return { ...touch, element, waited }
+    }
+    const { target } = selected
+    return touchCommandIos(
+      context,
       target,
       app,
-      { waitStill, waitText, waitTimeout },
+      touchTarget,
+      waitInput,
       'hold',
+      (runner, inFront, point) =>
+        holdIos(runner, target, inFront, point, duration),
     )
-    return { ...touch, element, waited }
   },
   format: (touch) =>
     withWaited(

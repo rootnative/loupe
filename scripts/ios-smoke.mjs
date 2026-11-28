@@ -13,7 +13,8 @@
 // Safari in landscape; `insets` needs a probe; `wait` sees the home screen
 // keep still and finds Safari in the dock; `tap` by label reaches Safari's
 // address field in landscape, ends the edit with `--wait-still`, and opens
-// Safari from the home screen; `rotate` turns Safari to landscape-right and
+// Safari from the home screen; `hold` opens the menu of the Safari icon;
+// `double-tap` runs in Safari; `rotate` turns Safari to landscape-right and
 // back, gives `orientation_locked` for the home screen and turns the device
 // back, and needs `app`; a command with no iOS part gives `unsupported`.
 //
@@ -492,6 +493,38 @@ try {
     noAppRotate.error?.code,
   )
 
+  const nodesOf = async (app) => {
+    const { tree } = await ask(record.port, {
+      id: 1,
+      cmd: 'tree',
+      app,
+      token: record.token,
+    })
+    return tree ? flat([tree]).length : 0
+  }
+  const beforeHold = await nodesOf(HOME)
+  const hold = loupe(
+    'hold',
+    '--label',
+    'Safari',
+    '--duration',
+    '1500',
+    '--device',
+    udid,
+    '--app',
+    HOME,
+  )
+  const afterHold = await nodesOf(HOME)
+  check(
+    "hold on the Safari icon opens the icon's menu",
+    hold.ok && hold.data.duration === 1500 && afterHold > beforeHold,
+    hold.ok
+      ? `Springboard's tree ${beforeHold} → ${afterHold} nodes`
+      : JSON.stringify(hold.error),
+  )
+  await ask(record.port, { id: 1, cmd: 'home', token: record.token })
+  check('the home screen comes back', await untilHome(record))
+
   const icon = loupe(
     'tap',
     '--label',
@@ -507,6 +540,23 @@ try {
     icon.ok
       ? `at (${icon.data.points[0].x}, ${icon.data.points[0].y}) pt`
       : JSON.stringify(icon.error),
+  )
+
+  const double = loupe(
+    'double-tap',
+    '201',
+    '437',
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
+  check(
+    'double-tap runs in Safari, with no gap of its own',
+    double.ok &&
+      double.data.orientation === 'portrait' &&
+      double.data.gap === undefined,
+    double.ok ? `${double.ms} ms` : JSON.stringify(double.error),
   )
 
   const key = loupe('key', 'back', '--device', udid, '--app', SAFARI)

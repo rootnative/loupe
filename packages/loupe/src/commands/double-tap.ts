@@ -8,10 +8,11 @@ import {
   describeTouched,
 } from '../core/touch'
 import { waitedSchema, waitFields, withWaited } from '../core/wait'
-import { selectAndroidOnly } from '../drivers/select'
 import { aimAndroid } from '../drivers/android/element'
 import { doubleTapAndroid } from '../drivers/android/gesture'
 import { waitAfterAction } from '../drivers/android/wait'
+import { doubleTapIos, touchCommandIos } from '../drivers/ios/touch'
+import { selectDevice } from '../drivers/select'
 
 export const doubleTapCommand = defineCommand({
   name: 'double-tap',
@@ -29,8 +30,9 @@ export const doubleTapCommand = defineCommand({
   output: aimedTouchSchema.extend({
     gap: z
       .number()
+      .optional()
       .describe(
-        'Milliseconds between the two taps: on an emulator, measured on the host through the emulator console; on a real device, measured on the device.',
+        "Milliseconds between the two taps: on an emulator, measured on the host through the emulator console; on a real device, measured on the device. Left out on iOS: XCUITest makes the double-tap with the system's time.",
       ),
     waited: waitedSchema.optional(),
   }),
@@ -38,20 +40,32 @@ export const doubleTapCommand = defineCommand({
     { app, device, waitStill, waitText, waitTimeout, ...input },
     context,
   ) => {
-    const target = await selectAndroidOnly(context, device)
-    const { point, element } = await aimAndroid(target, targetOf(input), app)
-    const touch = await doubleTapAndroid(target, point, app)
-    const waited = await waitAfterAction(
+    const touchTarget = targetOf(input)
+    const waitInput = { waitStill, waitText, waitTimeout }
+    const selected = await selectDevice(context, device)
+    if (selected.platform === 'android') {
+      const { target } = selected
+      const { point, element } = await aimAndroid(target, touchTarget, app)
+      const touch = await doubleTapAndroid(target, point, app)
+      const waited = await waitAfterAction(target, app, waitInput, 'double-tap')
+      return { ...touch, element, waited }
+    }
+    const { target } = selected
+    return touchCommandIos(
+      context,
       target,
       app,
-      { waitStill, waitText, waitTimeout },
+      touchTarget,
+      waitInput,
       'double-tap',
+      (runner, inFront, point) => doubleTapIos(runner, target, inFront, point),
     )
-    return { ...touch, element, waited }
   },
   format: (touch) =>
     withWaited(
-      `Double-tapped ${describeTouched(touch)} dp, ${touch.gap} ms between the taps`,
+      touch.gap === undefined
+        ? `Double-tapped ${describeTouched(touch)} dp`
+        : `Double-tapped ${describeTouched(touch)} dp, ${touch.gap} ms between the taps`,
       touch.waited,
     ),
 })

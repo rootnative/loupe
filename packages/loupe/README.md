@@ -8,10 +8,11 @@ edges, in dp. Your agent can then say "pass" or "fail" with evidence, not
 with a guess from a screenshot.
 
 > loupe is in alpha, and it drives Android only for now. On an iOS simulator,
-> only `devices`, `screenshot`, `rotate`, `ui`, `insets`, `wait` and `tap`
-> work, and each of them but `devices` needs `--app` (the bundle id of the
-> app in front, or `com.apple.springboard` for the home screen). A new
-> version can change the commands, their options, and their JSON.
+> only `devices`, `screenshot`, `rotate`, `ui`, `insets`, `wait`, `tap`,
+> `double-tap` and `hold` work, and each of them but `devices` needs `--app`
+> (the bundle id of the app in front, or `com.apple.springboard` for the
+> home screen). A new version can change the commands, their options, and
+> their JSON.
 
 ## What you need
 
@@ -155,8 +156,8 @@ Each finding gives the element and its numbers in dp.
 | `rotate` | Turn the screen, and wait until it has turned. It works on an iOS simulator too, with `--app`. |
 | `theme` | Set the system theme to light or dark, and wait until the app shows it. With no theme, read it. |
 | `tap` | Tap one point, or the element with a text, label, or id. It works on an iOS simulator too, with `--app`. |
-| `double-tap` | Tap one point or element twice. |
-| `hold` | Touch one point or element and hold it: a long press. |
+| `double-tap` | Tap one point or element twice. It works on an iOS simulator too, with `--app`. |
+| `hold` | Touch one point or element and hold it: a long press. It works on an iOS simulator too, with `--app`. |
 | `swipe` | Move one touch in a straight line from one point to another. |
 | `drag` | Touch, hold, move, hold, and lift, with a screenshot while the touch is down. |
 | `pinch` | Pinch or spread two fingers around a point or an element, and turn them. On an emulator only. |

@@ -12,11 +12,13 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 - **`insets` works on an iOS simulator**, with `app`, and reads the safe area only from the app's probe: iOS gives loupe no system numbers. With no probe, or a probe with no SafeAreaProvider above it, it gives `unsupported`.
 - **`wait` works on an iOS simulator**, with `app`: `--text`, `--label` and `--id` read the iOS tree, and `--still` compares the whole screen (the clock in the status bar ticks once a minute, which costs one more screenshot).
 - **`tap` works on an iOS simulator**, with `app`: at a point in pt, or on the element with a text, label or id, with `--wait-text` and `--wait-still`. XCUITest makes the touch on the simulator, so it never moves the pointer of your Mac or reaches another window, and `tap` returns after the app has taken it.
+- **`double-tap` and `hold` work on an iOS simulator**, with `app`, as `tap` does. XCUITest makes the double-tap with the system's time between the taps, so `gap` is left out on iOS.
 - `rotate` takes `app` on Android too. With it, loupe rotates only while that app is in front.
 - The runner listens on 127.0.0.1 only, and takes only requests with a token that loupe makes at each start. loupe keeps the port and the token, and the log of `xcodebuild`, in `~/Library/Caches/loupe`.
 
 ### Changed
 
+- In the JSON of `double-tap`, `gap` is optional: iOS leaves it out.
 - In the JSON of `insets`, `systemBars`, `cutout` and `cutoutRects` are optional: iOS leaves them out. Android gives them as before.
 - `CommandContext` has `spawnDetached`, which starts a tool that stays after the command. `createContext()` sets it. A context that you build by hand needs it.
 

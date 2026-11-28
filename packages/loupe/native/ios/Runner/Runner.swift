@@ -183,6 +183,15 @@ final class Handler {
       return display(request)
     case "tap":
       return try tap(request)
+    case "doubleTap":
+      coordinate(app(request), try point(request, "x", "y")).doubleTap()
+      return [:]
+    case "hold":
+      guard let ms = request["ms"] as? Double, ms >= 0 else {
+        throw Failure("hold needs \"ms\".")
+      }
+      coordinate(app(request), try point(request, "x", "y")).press(forDuration: ms / 1000)
+      return [:]
     case "drag":
       return try drag(request)
     case "type":

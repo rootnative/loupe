@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { recordedIosText } from '../../testing/fixtures'
 import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
-import { aimIos, tapIos } from './touch'
+import { aimIos, doubleTapIos, holdIos, tapIos } from './touch'
 
 const TARGET: IosTarget = {
   udid: 'AAAAAAAA-0000-4000-8000-000000000001',
@@ -76,6 +76,50 @@ describe('tapIos', () => {
     await expect(
       tapIos(runner, TARGET, EXPO_GO, { x: 10, y: 10 }),
     ).rejects.toMatchObject({ code: 'app_not_in_front' })
+    expect(requests.map(({ cmd }) => cmd)).toEqual(['display'])
+  })
+})
+
+describe('doubleTapIos and holdIos', () => {
+  it("double-taps with XCUITest's own timing, so the touch has no gap", async () => {
+    const { runner, requests } = fakeRunner({ display: PORTRAIT })
+
+    expect(
+      await doubleTapIos(runner, TARGET, EXPO_GO, { x: 201, y: 437 }),
+    ).toEqual({
+      orientation: 'portrait',
+      points: [{ x: 201, y: 437 }],
+      pixels: [{ x: 603, y: 1311 }],
+    })
+    expect(requests.at(-1)).toEqual({
+      cmd: 'doubleTap',
+      app: EXPO_GO,
+      x: 201,
+      y: 437,
+    })
+  })
+
+  it('holds the point for the duration', async () => {
+    const { runner, requests } = fakeRunner({ display: PORTRAIT })
+
+    expect(
+      await holdIos(runner, TARGET, EXPO_GO, { x: 201, y: 437 }, 1500),
+    ).toMatchObject({ points: [{ x: 201, y: 437 }], duration: 1500 })
+    expect(requests.at(-1)).toEqual({
+      cmd: 'hold',
+      ms: 1500,
+      app: EXPO_GO,
+      x: 201,
+      y: 437,
+    })
+  })
+
+  it('holds nothing off the screen', async () => {
+    const { runner, requests } = fakeRunner({ display: PORTRAIT })
+
+    await expect(
+      holdIos(runner, TARGET, EXPO_GO, { x: 10, y: 900 }, 1000),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
     expect(requests.map(({ cmd }) => cmd)).toEqual(['display'])
   })
 })
