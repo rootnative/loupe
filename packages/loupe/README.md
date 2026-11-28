@@ -7,12 +7,13 @@ gives your agent exact numbers: element frames, safe areas, cutouts, and
 edges, in dp. Your agent can then say "pass" or "fail" with evidence, not
 with a guess from a screenshot.
 
-> loupe is in alpha, and it drives Android only for now. On an iOS simulator,
-> only `devices`, `screenshot`, `rotate`, `ui`, `insets`, `wait`, `tap`,
-> `double-tap` and `hold` work, and each of them but `devices` needs `--app`
-> (the bundle id of the app in front, or `com.apple.springboard` for the
-> home screen). A new version can change the commands, their options, and
-> their JSON.
+> loupe is in alpha, and it drives Android only for now. On an iOS
+> simulator, only `devices`, `screenshot`, `rotate`, `ui`, `insets`, `wait`,
+> `tap`, `double-tap`, `hold`, `swipe` and `drag` work, and each of them but
+> `devices` needs `--app` (the bundle id of the app in front, or
+> `com.apple.springboard` for the home screen). A new version can change the
+> commands, their options, and their JSON.
+
 
 ## What you need
 
@@ -158,8 +159,8 @@ Each finding gives the element and its numbers in dp.
 | `tap` | Tap one point, or the element with a text, label, or id. It works on an iOS simulator too, with `--app`. |
 | `double-tap` | Tap one point or element twice. It works on an iOS simulator too, with `--app`. |
 | `hold` | Touch one point or element and hold it: a long press. It works on an iOS simulator too, with `--app`. |
-| `swipe` | Move one touch in a straight line from one point to another. |
-| `drag` | Touch, hold, move, hold, and lift, with a screenshot while the touch is down. |
+| `swipe` | Move one touch in a straight line from one point to another. It works on an iOS simulator too, with `--app`. |
+| `drag` | Touch, hold, move, hold, and lift, with a screenshot while the touch is down. It works on an iOS simulator too, with `--app`, but with no screenshot. |
 | `pinch` | Pinch or spread two fingers around a point or an element, and turn them. On an emulator only. |
 | `scroll-to` | Scroll until the element with a text, label, or id is in view, and give its frame. |
 | `type` | Type text into the field that has the focus. |

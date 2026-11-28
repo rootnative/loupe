@@ -8,9 +8,13 @@ import {
   touchSchema,
 } from '../core/touch'
 import { waitedSchema, waitFields, withWaited } from '../core/wait'
-import { selectAndroidOnly } from '../drivers/select'
 import { swipeAndroid } from '../drivers/android/touch'
 import { waitAfterAction } from '../drivers/android/wait'
+import { requireIosApp } from '../drivers/ios/display'
+import { withRunner } from '../drivers/ios/runner'
+import { swipeIos } from '../drivers/ios/touch'
+import { waitAfterActionIos } from '../drivers/ios/wait'
+import { selectDevice } from '../drivers/select'
 
 export const swipeCommand = defineCommand({
   name: 'swipe',
@@ -31,16 +35,28 @@ export const swipeCommand = defineCommand({
     { fromX, fromY, toX, toY, duration, app, device, ...wait },
     context,
   ) => {
-    const target = await selectAndroidOnly(context, device)
-    const touch = await swipeAndroid(
-      target,
-      { x: fromX, y: fromY },
-      { x: toX, y: toY },
-      duration,
-      app,
-    )
-    const waited = await waitAfterAction(target, app, wait, 'swipe')
-    return { ...touch, waited }
+    const from = { x: fromX, y: fromY }
+    const to = { x: toX, y: toY }
+    const selected = await selectDevice(context, device)
+    if (selected.platform === 'android') {
+      const { target } = selected
+      const touch = await swipeAndroid(target, from, to, duration, app)
+      const waited = await waitAfterAction(target, app, wait, 'swipe')
+      return { ...touch, waited }
+    }
+    const { target } = selected
+    const inFront = requireIosApp(target, app)
+    return withRunner(context, target, async (runner) => {
+      const touch = await swipeIos(runner, target, inFront, from, to, duration)
+      const waited = await waitAfterActionIos(
+        runner,
+        target,
+        inFront,
+        wait,
+        'swipe',
+      )
+      return { ...touch, waited }
+    })
   },
   format: ({ points, duration, waited }) =>
     withWaited(

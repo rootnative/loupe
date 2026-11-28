@@ -14,7 +14,8 @@
 // keep still and finds Safari in the dock; `tap` by label puts Safari's
 // address in edit mode in landscape, and opens Safari from the home screen;
 // `hold` opens the menu of the Safari icon; `double-tap` runs in Safari;
-// `rotate` turns Safari to landscape-right and back, gives
+// `swipe` and `drag` scroll the list of Settings, and `drag --shot` gives
+// `unsupported`; `rotate` turns Safari to landscape-right and back, gives
 // `orientation_locked` for the home screen and turns the device back, and
 // needs `app`; a command with no iOS part gives `unsupported`.
 //
@@ -61,6 +62,7 @@ const BIN = path.resolve('packages/loupe/dist/bin.js')
 const SIMULATOR = 'loupe-ios-smoke'
 const HOME = 'com.apple.springboard'
 const SAFARI = 'com.apple.mobilesafari'
+const SETTINGS = 'com.apple.Preferences'
 mkdirSync(out, { recursive: true })
 
 function check(what, passed, detail = '') {
@@ -548,6 +550,89 @@ try {
       double.data.orientation === 'portrait' &&
       double.data.gap === undefined,
     double.ok ? `${double.ms} ms` : JSON.stringify(double.error),
+  )
+
+  spawnSync('xcrun', ['simctl', 'launch', udid, SETTINGS])
+  check('Settings comes to the front', await untilInFront(record, SETTINGS))
+  await sleep(2000)
+  /** The y of the "General" row of Settings; undefined when it's gone. */
+  const generalY = () => {
+    const read = loupe('ui', '--device', udid, '--app', SETTINGS)
+    const row = read.ok
+      ? flat(read.data.nodes).find(
+          (node) => node.label === 'General' || node.text === 'General',
+        )
+      : undefined
+    return row?.frame.y
+  }
+  const top = generalY()
+  const swipe = loupe(
+    'swipe',
+    '201',
+    '700',
+    '201',
+    '300',
+    '--device',
+    udid,
+    '--app',
+    SETTINGS,
+  )
+  // A swipe flings the list: let it settle.
+  await sleep(1500)
+  const swiped = generalY()
+  check(
+    'swipe up scrolls the list of Settings',
+    swipe.ok &&
+      top !== undefined &&
+      (swiped === undefined || swiped < top - 100),
+    swipe.ok
+      ? `General at y ${top} → ${swiped ?? 'off the screen'}`
+      : JSON.stringify(swipe.error),
+  )
+  const drag = loupe(
+    'drag',
+    '201',
+    '300',
+    '201',
+    '700',
+    '--hold-end',
+    '300',
+    '--device',
+    udid,
+    '--app',
+    SETTINGS,
+  )
+  await sleep(1500)
+  const dragged = generalY()
+  check(
+    'drag down brings the row of Settings back, with the holds',
+    drag.ok &&
+      drag.data.holdStart === 50 &&
+      drag.data.holdEnd === 300 &&
+      drag.data.moveTime === undefined &&
+      dragged !== undefined &&
+      (swiped === undefined || dragged > swiped),
+    drag.ok
+      ? `General at y ${swiped ?? 'off the screen'} → ${dragged ?? 'off the screen'}`
+      : JSON.stringify(drag.error),
+  )
+  const shotDrag = loupe(
+    'drag',
+    '201',
+    '300',
+    '201',
+    '700',
+    '--shot',
+    path.join(out, 'mid-drag.png'),
+    '--device',
+    udid,
+    '--app',
+    SETTINGS,
+  )
+  check(
+    'drag with a screenshot gives unsupported on iOS',
+    shotDrag.ok === false && shotDrag.error.code === 'unsupported',
+    shotDrag.error?.code,
   )
 
   const key = loupe('key', 'back', '--device', udid, '--app', SAFARI)

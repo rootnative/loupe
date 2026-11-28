@@ -200,6 +200,8 @@ describe('a device command on a Mac', () => {
       ['tap', { x: 10, y: 10 }],
       ['double-tap', { x: 10, y: 10 }],
       ['hold', { x: 10, y: 10 }],
+      ['swipe', { fromX: 10, fromY: 10, toX: 20, toY: 20 }],
+      ['drag', { fromX: 10, fromY: 10, toX: 20, toY: 20 }],
     ] as const) {
       expect(
         await runCommand(
@@ -210,5 +212,43 @@ describe('a device command on a Mac', () => {
         ),
       ).toMatchObject({ ok: false, error: { code: 'invalid_input' } })
     }
+  })
+
+  it('gives unsupported for a drag with a screenshot on iOS', async () => {
+    const { context } = fakeContext(
+      byCommand({
+        'xcrun simctl list --json': {
+          stdout: JSON.stringify({
+            runtimes: [
+              { identifier: 'ios-18', name: 'iOS 18.6', platform: 'iOS' },
+            ],
+            devices: {
+              'ios-18': [
+                { udid: 'AAAA-1', name: 'iPhone 16', state: 'Booted' },
+              ],
+            },
+          }),
+        },
+      }),
+      {},
+      'darwin',
+    )
+
+    expect(
+      await runCommand(
+        registry,
+        'drag',
+        {
+          fromX: 10,
+          fromY: 10,
+          toX: 20,
+          toY: 20,
+          shot: 'mid.png',
+          app: 'com.example.app',
+          device: 'AAAA-1',
+        },
+        context,
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'unsupported' } })
   })
 })

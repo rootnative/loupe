@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { recordedIosText } from '../../testing/fixtures'
 import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
-import { aimIos, doubleTapIos, holdIos, tapIos } from './touch'
+import {
+  aimIos,
+  doubleTapIos,
+  dragIos,
+  holdIos,
+  swipeIos,
+  tapIos,
+} from './touch'
 
 const TARGET: IosTarget = {
   udid: 'AAAAAAAA-0000-4000-8000-000000000001',
@@ -119,6 +126,62 @@ describe('doubleTapIos and holdIos', () => {
 
     await expect(
       holdIos(runner, TARGET, EXPO_GO, { x: 10, y: 900 }, 1000),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(requests.map(({ cmd }) => cmd)).toEqual(['display'])
+  })
+})
+
+describe('swipeIos and dragIos', () => {
+  const FROM = { x: 201, y: 700 }
+  const TO = { x: 201, y: 300 }
+
+  it('swipes with the speed that takes the duration, and no hold', async () => {
+    const { runner, requests } = fakeRunner({ display: PORTRAIT })
+
+    expect(await swipeIos(runner, TARGET, EXPO_GO, FROM, TO, 400)).toEqual({
+      orientation: 'portrait',
+      points: [FROM, TO],
+      pixels: [
+        { x: 603, y: 2100 },
+        { x: 603, y: 900 },
+      ],
+      duration: 400,
+    })
+    expect(requests.at(-1)).toEqual({
+      cmd: 'drag',
+      app: EXPO_GO,
+      x: 201,
+      y: 700,
+      toX: 201,
+      toY: 300,
+      pressMs: 50,
+      velocity: 1000,
+      holdEndMs: 0,
+    })
+  })
+
+  it('drags with the holds, and presses at least 50 ms', async () => {
+    const { runner, requests } = fakeRunner({ display: PORTRAIT })
+    const drag = await dragIos(runner, TARGET, EXPO_GO, FROM, TO, {
+      duration: 800,
+      holdStart: 0,
+      holdEnd: 300,
+    })
+
+    expect(drag).toMatchObject({ holdStart: 50, holdEnd: 300, duration: 800 })
+    expect(requests.at(-1)).toMatchObject({
+      cmd: 'drag',
+      pressMs: 50,
+      velocity: 500,
+      holdEndMs: 300,
+    })
+  })
+
+  it('moves nothing when the end is off the screen', async () => {
+    const { runner, requests } = fakeRunner({ display: PORTRAIT })
+
+    await expect(
+      swipeIos(runner, TARGET, EXPO_GO, FROM, { x: 201, y: 900 }, 300),
     ).rejects.toMatchObject({ code: 'invalid_input' })
     expect(requests.map(({ cmd }) => cmd)).toEqual(['display'])
   })

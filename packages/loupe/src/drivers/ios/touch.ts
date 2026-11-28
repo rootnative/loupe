@@ -98,6 +98,102 @@ export function holdIos(
 }
 
 /**
+ * XCUITest presses at least this long before a move: round 11 proved it,
+ * and it's far from a long press.
+ */
+const MIN_PRESS_MS = 50
+
+/**
+ * One move from `from` to `to`, through the runner's `drag`: a press, a
+ * move at one speed in pt/s, then a hold before the lift. XCUITest knows a
+ * speed, not a time, so loupe gives it the speed that takes `moveMs`.
+ */
+async function moveIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  from: Point,
+  to: Point,
+  {
+    pressMs,
+    moveMs,
+    holdEndMs,
+  }: { pressMs: number; moveMs: number; holdEndMs: number },
+): Promise<Touch> {
+  const display = await readIosDisplay(runner, target, app)
+  const pixels = [from, to].map((point) => pixelsOnScreen(display, point, 'pt'))
+  const distance = Math.hypot(to.x - from.x, to.y - from.y)
+  await runner.request(
+    {
+      cmd: 'drag',
+      app,
+      x: from.x,
+      y: from.y,
+      toX: to.x,
+      toY: to.y,
+      pressMs,
+      velocity: (distance * 1000) / Math.max(moveMs, 1),
+      holdEndMs,
+    },
+    { timeout: pressMs + moveMs + holdEndMs + TOUCH_TIMEOUT_MS },
+  )
+  return {
+    orientation: display.orientation,
+    points: [from, to],
+    pixels,
+    duration: moveMs,
+  }
+}
+
+/** A move with no hold: the lift keeps the speed, so a list flings. */
+export function swipeIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  from: Point,
+  to: Point,
+  duration: number,
+): Promise<Touch> {
+  return moveIos(runner, target, app, from, to, {
+    pressMs: MIN_PRESS_MS,
+    moveMs: duration,
+    holdEndMs: 0,
+  })
+}
+
+export interface IosDrag extends Touch {
+  /** What XCUITest pressed: the input, or `MIN_PRESS_MS` when it's less. */
+  holdStart: number
+  holdEnd: number
+}
+
+/**
+ * A move with a hold at the start and at the end. On iOS a list can still
+ * fling after a hold at the end: in round 11 a drag of 349 pt with a
+ * 250 ms hold moved the list 579 pt.
+ */
+export async function dragIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  from: Point,
+  to: Point,
+  {
+    duration,
+    holdStart,
+    holdEnd,
+  }: { duration: number; holdStart: number; holdEnd: number },
+): Promise<IosDrag> {
+  const pressMs = Math.max(holdStart, MIN_PRESS_MS)
+  const touch = await moveIos(runner, target, app, from, to, {
+    pressMs,
+    moveMs: duration,
+    holdEndMs: holdEnd,
+  })
+  return { ...touch, holdStart: pressMs, holdEnd }
+}
+
+/**
  * A touch command on a simulator: `app` first, then in one connection to
  * the runner the aim, the touch, and the wait after it.
  */

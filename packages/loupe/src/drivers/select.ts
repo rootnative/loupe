@@ -180,6 +180,6 @@ export async function selectAndroidOnly(
   const { name, udid, os } = selected.target
   throw new LoupeError(
     'unsupported',
-    `This command doesn't work on an iOS simulator yet: only "devices", "screenshot", "rotate", "ui", "insets", "wait", "tap", "double-tap" and "hold" do. The device is ${name} (${udid}, ${os}). For an Android device, give its serial or its AVD name in the "device" option.`,
+    `This command doesn't work on an iOS simulator yet: only "devices", "screenshot", "rotate", "ui", "insets", "wait", "tap", "double-tap", "hold", "swipe" and "drag" do. The device is ${name} (${udid}, ${os}). For an Android device, give its serial or its AVD name in the "device" option.`,
   )
 }

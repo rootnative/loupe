@@ -9,9 +9,14 @@ import {
   touchSchema,
 } from '../core/touch'
 import { waitedSchema, waitFields, withWaited } from '../core/wait'
-import { selectAndroidOnly } from '../drivers/select'
+import { LoupeError } from '../core/errors'
 import { dragAndroid } from '../drivers/android/gesture'
 import { waitAfterAction } from '../drivers/android/wait'
+import { requireIosApp } from '../drivers/ios/display'
+import { withRunner } from '../drivers/ios/runner'
+import { dragIos } from '../drivers/ios/touch'
+import { waitAfterActionIos } from '../drivers/ios/wait'
+import { selectDevice } from '../drivers/select'
 
 export const dragCommand = defineCommand({
   name: 'drag',
@@ -33,7 +38,7 @@ export const dragCommand = defineCommand({
       .min(1)
       .optional()
       .describe(
-        'A PNG file. loupe takes a screenshot while the touch is down, and writes it there.',
+        'A PNG file. loupe takes a screenshot while the touch is down, and writes it there. Not on iOS yet: XCUITest runs the whole drag as one call.',
       ),
     shotAt: z
       .number()
@@ -53,8 +58,9 @@ export const dragCommand = defineCommand({
     holdEnd: z.number(),
     moveTime: z
       .number()
+      .optional()
       .describe(
-        'Milliseconds that the move took, with a screenshot in the move: on an emulator, measured on the host through the emulator console; on a real device, measured on the device.',
+        'Milliseconds that the move took, with a screenshot in the move: on an emulator, measured on the host through the emulator console; on a real device, measured on the device. Left out on iOS: XCUITest moves at one speed and measures nothing.',
       ),
     shot: z.string().optional().describe('The PNG file, as an absolute path.'),
     waited: waitedSchema.optional(),
@@ -76,27 +82,50 @@ export const dragCommand = defineCommand({
     },
     context,
   ) => {
-    const target = await selectAndroidOnly(context, device)
-    const { png, ...drag } = await dragAndroid(
-      target,
-      { x: fromX, y: fromY },
-      { x: toX, y: toY },
-      { ...timing, shotAt: shot ? shotAt : undefined },
-      app,
-    )
-    const file = shot && png ? await writeOutputFile(shot, png) : undefined
-    const waited = await waitAfterAction(
-      target,
-      app,
-      { waitStill, waitText, waitTimeout },
-      'drag',
-    )
-    return { ...drag, shot: file, waited }
+    const from = { x: fromX, y: fromY }
+    const to = { x: toX, y: toY }
+    const waitInput = { waitStill, waitText, waitTimeout }
+    const selected = await selectDevice(context, device)
+    if (selected.platform === 'android') {
+      const { target } = selected
+      const { png, ...drag } = await dragAndroid(
+        target,
+        from,
+        to,
+        { ...timing, shotAt: shot ? shotAt : undefined },
+        app,
+      )
+      const file = shot && png ? await writeOutputFile(shot, png) : undefined
+      const waited = await waitAfterAction(target, app, waitInput, 'drag')
+      return { ...drag, shot: file, waited }
+    }
+
+    const { target } = selected
+    if (shot !== undefined) {
+      throw new LoupeError(
+        'unsupported',
+        `On an iOS simulator, drag can't take a screenshot while the touch is down yet: XCUITest runs the whole drag as one call. Leave out "shot", and take a screenshot after the drag. The device is ${target.name}.`,
+      )
+    }
+    const inFront = requireIosApp(target, app)
+    return withRunner(context, target, async (runner) => {
+      const drag = await dragIos(runner, target, inFront, from, to, timing)
+      const waited = await waitAfterActionIos(
+        runner,
+        target,
+        inFront,
+        waitInput,
+        'drag',
+      )
+      return { ...drag, waited }
+    })
   },
   format: ({ points, moveTime, shot, waited }) =>
     withWaited(
       [
-        `Dragged ${points.map(describePoint).join(' → ')} dp; the move took ${moveTime} ms`,
+        moveTime === undefined
+          ? `Dragged ${points.map(describePoint).join(' → ')} dp`
+          : `Dragged ${points.map(describePoint).join(' → ')} dp; the move took ${moveTime} ms`,
         ...(shot ? [`Saved ${shot}`] : []),
       ].join('\n'),
       waited,
