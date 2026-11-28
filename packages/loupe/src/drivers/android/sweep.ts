@@ -12,13 +12,9 @@ import { readAndroidDisplay, rotateAndroid } from './display'
 import { showInExpoGo } from './expo'
 import { openUrlAndroid } from './open-url'
 import { captureAndroid } from './screenshot'
+import { type ThemeSetting } from '../../core/theme'
 import { flingToTopAndroid, scrollOnceAndroid } from './scroll'
-import {
-  readThemeAndroid,
-  restoreThemeAndroid,
-  setThemeAndroid,
-  type ThemeSetting,
-} from './theme'
+import { readThemeAndroid, restoreThemeAndroid, setThemeAndroid } from './theme'
 import { waitStillAndroid } from './wait'
 
 export interface SweepTiming {

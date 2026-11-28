@@ -17,10 +17,10 @@
 // opens the menu of the Safari icon; `double-tap` runs in Safari; `swipe`
 // and `drag` scroll the list of Settings, and `drag --shot` and `pinch` give
 // `unsupported`; `background` and `foreground` switch Settings, and
-// `open-url` opens a page in Safari; `rotate` turns Safari to
-// landscape-right and back, gives `orientation_locked` for the home screen
-// and turns the device back, and needs `app`; a command with no iOS part
-// gives `unsupported`.
+// `open-url` opens a page in Safari; `theme` sets dark and light; `rotate`
+// turns Safari to landscape-right and back, gives `orientation_locked` for
+// the home screen and turns the device back, and needs `app`; a command with
+// no iOS part gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -724,6 +724,26 @@ try {
     'open-url opens a web page in Safari, and waits until Safari is in front',
     link.ok && (await untilInFront(record, SAFARI)),
     link.ok ? `${link.ms} ms` : JSON.stringify(link.error),
+  )
+
+  const themeBefore = loupe('theme', '--device', udid)
+  const themeDark = loupe('theme', 'dark', '--device', udid, '--app', SAFARI)
+  const themeAfter = loupe('theme', '--device', udid)
+  const themeLight = loupe('theme', 'light', '--device', udid, '--app', SAFARI)
+  check(
+    'theme sets the appearance of the simulator and reads it back',
+    themeBefore.ok &&
+      themeDark.ok &&
+      themeDark.data.theme === 'dark' &&
+      themeDark.data.was === themeBefore.data.theme &&
+      themeDark.data.source === 'setting' &&
+      themeAfter.ok &&
+      themeAfter.data.theme === 'dark' &&
+      themeLight.ok &&
+      themeLight.data.theme === 'light',
+    themeDark.ok
+      ? `${themeBefore.data?.theme} → ${themeAfter.data?.theme} → ${themeLight.data?.theme}`
+      : JSON.stringify(themeDark.error),
   )
 
   const pinch = loupe('pinch', '201', '437', '--scale', '2', '--device', udid)

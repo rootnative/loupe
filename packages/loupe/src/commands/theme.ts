@@ -2,20 +2,19 @@ import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { waitedSchema, waitFields, withWaited } from '../core/wait'
-import { selectAndroidOnly } from '../drivers/select'
-import {
-  readThemeAndroid,
-  setThemeAndroid,
-  THEME_SETTINGS,
-  THEMES,
-  type ThemeSetting,
-} from '../drivers/android/theme'
+import { THEME_SETTINGS, THEMES, type ThemeSetting } from '../core/theme'
+import { readThemeAndroid, setThemeAndroid } from '../drivers/android/theme'
 import { waitAfterAction } from '../drivers/android/wait'
+import { requireIosApp } from '../drivers/ios/display'
+import { withRunner } from '../drivers/ios/runner'
+import { readThemeIos, setThemeIos } from '../drivers/ios/theme'
+import { waitAfterActionIos } from '../drivers/ios/wait'
+import { selectDevice } from '../drivers/select'
 
 const settingSchema = z
   .enum(THEME_SETTINGS)
   .describe(
-    'light or dark; auto: Android picks one by the time of day; custom: by a schedule.',
+    'light or dark; on Android also auto: Android picks one by the time of day; custom: by a schedule.',
   )
 
 function describeSetting(setting: ThemeSetting): string {
@@ -70,12 +69,40 @@ export const themeCommand = defineCommand({
     waited: waitedSchema.optional(),
   }),
   run: async ({ theme, timeout, app, device, ...wait }, context) => {
-    const target = await selectAndroidOnly(context, device)
-    if (!theme) return { theme: await readThemeAndroid(target), warnings: [] }
+    const selected = await selectDevice(context, device)
+    if (selected.platform === 'android') {
+      const { target } = selected
+      if (!theme) return { theme: await readThemeAndroid(target), warnings: [] }
+      const change = await setThemeAndroid(target, theme, app, { timeout })
+      const waited = await waitAfterAction(target, app, wait, 'theme')
+      return { ...change, waited }
+    }
 
-    const change = await setThemeAndroid(target, theme, app, { timeout })
-    const waited = await waitAfterAction(target, app, wait, 'theme')
-    return { ...change, waited }
+    const { target } = selected
+    if (!theme) {
+      return { theme: await readThemeIos(context, target), warnings: [] }
+    }
+    const inFront = requireIosApp(target, app)
+    return withRunner(context, target, async (runner) => {
+      const change = await setThemeIos(
+        context,
+        runner,
+        target,
+        inFront,
+        theme,
+        {
+          timeout,
+        },
+      )
+      const waited = await waitAfterActionIos(
+        runner,
+        target,
+        inFront,
+        wait,
+        'theme',
+      )
+      return { ...change, waited }
+    })
   },
   format: ({ theme, was, source, ms, warnings, waited }) => {
     let summary = `The theme is ${describeSetting(theme)}.`

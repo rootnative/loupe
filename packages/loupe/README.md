@@ -10,10 +10,11 @@ with a guess from a screenshot.
 > loupe is in alpha, and it drives Android only for now. On an iOS
 > simulator, only `devices`, `screenshot`, `rotate`, `ui`, `insets`, `wait`,
 > `tap`, `double-tap`, `hold`, `swipe`, `drag`, `type`, `key`, `open-url`,
-> `background` and `foreground` work, and each of them but `devices` needs
-> `--app` (the bundle id of the app in front, or `com.apple.springboard` for
-> the home screen). A new version can change the commands, their options,
-> and their JSON.
+> `background`, `foreground` and `theme` work, and each of them but
+> `devices` needs `--app` (the bundle id of the app in front, or
+> `com.apple.springboard` for the home screen). A new version can change the
+> commands, their options, and their JSON.
+
 
 
 
@@ -158,7 +159,7 @@ Each finding gives the element and its numbers in dp.
 | `measure` | Measure the colour runs along a row or a column, or where an element sits on the screen and in the safe area. |
 | `wait` | Wait until the screen keeps still, or until an element is on the screen. It works on an iOS simulator too, with `--app`. |
 | `rotate` | Turn the screen, and wait until it has turned. It works on an iOS simulator too, with `--app`. |
-| `theme` | Set the system theme to light or dark, and wait until the app shows it. With no theme, read it. |
+| `theme` | Set the system theme to light or dark, and wait until the app shows it. With no theme, read it. It works on an iOS simulator too: reading needs nothing, setting needs `--app`. |
 | `tap` | Tap one point, or the element with a text, label, or id. It works on an iOS simulator too, with `--app`. |
 | `double-tap` | Tap one point or element twice. It works on an iOS simulator too, with `--app`. |
 | `hold` | Touch one point or element and hold it: a long press. It works on an iOS simulator too, with `--app`. |

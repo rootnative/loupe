@@ -206,6 +206,7 @@ describe('a device command on a Mac', () => {
       ['key', { key: 'enter' }],
       ['open-url', { url: 'https://example.com' }],
       ['background', {}],
+      ['theme', { theme: 'dark' }],
     ] as const) {
       expect(
         await runCommand(
