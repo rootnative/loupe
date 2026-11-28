@@ -14,8 +14,8 @@ import { findRunner } from './runner-files'
 /** A runner with no request for this long stops by itself. */
 export const IDLE_SECONDS = 600
 
-/** The first start of a runner after a boot can take 3 minutes and more. */
-const START_TIMEOUT_MS = 300_000
+/** On a busy Mac, the first start after a boot can take more than 5 minutes. */
+const START_TIMEOUT_MS = 600_000
 const POLL_MS = 500
 
 /** What a later call needs to find the runner of one simulator again. */
@@ -29,7 +29,7 @@ interface RunnerRecord {
 }
 
 export interface RunnerOptions {
-  /** Milliseconds to wait for a new runner to answer. Default: 300 000. */
+  /** Milliseconds to wait for a new runner to answer. Default: 600 000. */
   startTimeout?: number
   /** Milliseconds between two tries to connect. Default: 500. */
   poll?: number
@@ -189,9 +189,9 @@ async function start(
 /**
  * A connection to the XCTest runner of the simulator. The first call for a
  * simulator starts the runner with `xcodebuild test-without-building`,
- * which takes from 10 seconds to 3 minutes, and keeps a record of it. The
- * runner stays after the command, and each later call connects to it
- * through the record. It stops by itself after `IDLE_SECONDS` with no
+ * which takes from 10 seconds to more than 5 minutes, and keeps a record of
+ * it. The runner stays after the command, and each later call connects to
+ * it through the record. It stops by itself after `IDLE_SECONDS` with no
  * request, and when the simulator stops. Close the client after the
  * command; the runner stays.
  */

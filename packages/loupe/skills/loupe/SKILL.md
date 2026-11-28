@@ -32,7 +32,8 @@ schema, so this skill doesn't repeat them. loupe works on Android 11
    serial or the AVD name of an Android device. On an iOS simulator (its
    UDID or its name), only `devices` and `screenshot` work so far, and
    each other command gives `unsupported`. The first `screenshot` on a
-   simulator starts loupe's runner there, which can take 3 minutes.
+   simulator starts loupe's runner there, which can take more than 5
+   minutes on a busy Mac. loupe waits up to 10 minutes for it.
 3. Give `app` in each call that reads or touches the screen. For Expo Go,
    it's `host.exp.exponent`.
 4. Run one loupe call at a time on a device. Two touches at the same time

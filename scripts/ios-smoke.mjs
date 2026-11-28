@@ -65,7 +65,7 @@ function loupe(...args) {
   const result = spawnSync('node', [BIN, ...args], {
     encoding: 'utf8',
     env: { ...process.env, LOUPE_STATE_DIR: state },
-    timeout: 400_000,
+    timeout: 700_000,
     maxBuffer: 64 * 1024 * 1024,
   })
   const ms = Date.now() - start
