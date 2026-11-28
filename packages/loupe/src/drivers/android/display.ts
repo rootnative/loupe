@@ -3,6 +3,7 @@ import {
   type DisplayState,
   type Orientation,
   orientationOf,
+  type RotateOptions,
   rotationOf,
 } from '../../core/display'
 import { LoupeError } from '../../core/errors'
@@ -18,13 +19,6 @@ const FOLLOWS_USER_ROTATION = new Set([
   'SCREEN_ORIENTATION_FULL_USER',
   'SCREEN_ORIENTATION_BEHIND',
 ])
-
-export interface RotateOptions {
-  /** Milliseconds to wait for the screen to turn. */
-  timeout: number
-  /** Milliseconds between two reads. Default: 250. */
-  interval?: number
-}
 
 export function dumpWindowDisplays(target: AndroidTarget): Promise<string> {
   return target.adb.text(['shell', 'dumpsys', 'window', 'displays'])

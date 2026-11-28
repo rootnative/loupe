@@ -7,6 +7,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 ### Added
 
 - **`screenshot` works on an iOS simulator.** The first call for a simulator starts loupe's test runner on it with `xcodebuild`, which takes from 10 seconds to more than 5 minutes on a busy Mac. loupe waits up to 10 minutes for it. The runner stays after the command, so the next call is fast. It stops by itself after 10 minutes with no call, and when the simulator stops. The image is upright in each orientation, and the JSON has the size of the screen in pt. On a simulator, `screenshot` needs `app`: the bundle id of the app in front, or `com.apple.springboard` for the home screen. loupe reads the orientation of the screen from that app, so the image is upright also when the app keeps its own orientation on a turned simulator. loupe takes the screenshot only while that app is in front.
+- **`rotate` works on an iOS simulator**, with `app`. loupe turns the simulator, and waits until the app in front has turned. An app that keeps its own orientation gives `orientation_locked`, and loupe turns the simulator back. The home screen of an iPhone stays in portrait, so it gives `orientation_locked` in landscape.
+- `rotate` takes `app` on Android too. With it, loupe rotates only while that app is in front.
 - The runner listens on 127.0.0.1 only, and takes only requests with a token that loupe makes at each start. loupe keeps the port and the token, and the log of `xcodebuild`, in `~/Library/Caches/loupe`.
 
 ### Changed

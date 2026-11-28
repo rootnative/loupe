@@ -49,6 +49,33 @@ describe('rotate', () => {
     ])
   })
 
+  it('with app, rotates while that app is in front', async () => {
+    const { context } = emulator36()
+
+    expect(
+      await runCommand(
+        registry,
+        'rotate',
+        { to: 'landscape-left', app: 'com.android.settings' },
+        context,
+      ),
+    ).toMatchObject({ ok: true, data: { orientation: 'landscape-left' } })
+  })
+
+  it('with app, writes nothing while another app is in front', async () => {
+    const { context, calls } = emulator36()
+
+    expect(
+      await runCommand(
+        registry,
+        'rotate',
+        { to: 'landscape-left', app: 'host.exp.exponent' },
+        context,
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'app_not_in_front' } })
+    expect(calls.some(({ args }) => args.includes('user-rotation'))).toBe(false)
+  })
+
   it('refuses an orientation it does not turn to', async () => {
     const { context, calls } = emulator36()
 

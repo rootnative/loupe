@@ -29,6 +29,13 @@ export function rotationOf(orientation: Orientation): number {
 export const orientationDescription =
   'landscape-left: the device is turned to the left (counter-clockwise), so its top edge is on the left. landscape-right is the other way.'
 
+export interface RotateOptions {
+  /** Milliseconds to wait for the screen to turn. */
+  timeout: number
+  /** Milliseconds between two reads. Default: 250. */
+  interval?: number
+}
+
 const sizeSchema = z.object({ width: z.number(), height: z.number() })
 
 export const displaySchema = z.object({

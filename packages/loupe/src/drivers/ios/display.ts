@@ -1,4 +1,9 @@
-import { type DisplayState, type Orientation } from '../../core/display'
+import { setTimeout as sleep } from 'node:timers/promises'
+import {
+  type DisplayState,
+  type Orientation,
+  type RotateOptions,
+} from '../../core/display'
 import { LoupeError } from '../../core/errors'
 import { type IosTarget } from '../select'
 import { type RunnerClient } from './runner-client'
@@ -6,10 +11,38 @@ import { type RunnerClient } from './runner-client'
 /** The bundle id of the home screen. */
 export const SPRINGBOARD = 'com.apple.springboard'
 
+/** XCUITest's name of each device orientation. */
+const DEVICE: Readonly<Record<Orientation, string>> = {
+  portrait: 'portrait',
+  'landscape-left': 'landscapeLeft',
+  'portrait-upside-down': 'portraitUpsideDown',
+  'landscape-right': 'landscapeRight',
+}
+
 /** The sides of a landscape screen, by the device orientation of XCUITest. */
 const LANDSCAPE: Readonly<Record<string, Orientation>> = {
   landscapeLeft: 'landscape-left',
   landscapeRight: 'landscape-right',
+}
+
+/**
+ * XCUITest waits until the app in front is idle before it answers a new
+ * orientation, and that wait was 13 s once after a cold start of Safari.
+ */
+const SET_TIMEOUT_MS = 60_000
+
+interface Size {
+  width: number
+  height: number
+}
+
+/** What the runner says about the screen, while the app is in front. */
+interface IosScreen {
+  /** The frame of the app in front, in pt. */
+  size: Size
+  scale: number
+  /** The device orientation, as XCUITest names it. */
+  device: unknown
 }
 
 /**
@@ -29,6 +62,9 @@ export function requireIosApp(
   }
   return app
 }
+
+const nameOf = (app: string): string =>
+  app === SPRINGBOARD ? 'The home screen' : app
 
 function requireInFront(
   target: IosTarget,
@@ -50,7 +86,7 @@ function requireInFront(
   }
 }
 
-function sizeOf(frame: unknown): { width: number; height: number } | undefined {
+function sizeOf(frame: unknown): Size | undefined {
   if (typeof frame !== 'object' || frame === null) return undefined
   const { width, height } = frame as Record<string, unknown>
   return typeof width === 'number' &&
@@ -61,24 +97,51 @@ function sizeOf(frame: unknown): { width: number; height: number } | undefined {
     : undefined
 }
 
+async function readIosScreen(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+): Promise<IosScreen> {
+  const answer = await runner.request({ cmd: 'display', app })
+  requireInFront(target, app, answer)
+  const size = sizeOf(answer.frame)
+  const scale = typeof answer.scale === 'number' ? answer.scale : 0
+  if (!size || scale <= 0) {
+    throw new LoupeError(
+      'tool_failed',
+      `The iOS runner on ${target.name} didn't give the frame of ${app} and the scale of the screen.`,
+    )
+  }
+  return { size, scale, device: answer.orientation }
+}
+
+const isLandscape = ({ width, height }: Size): boolean => width > height
+
 /**
  * The frame of the app in front tells portrait from landscape, and the
  * device tells which side is up. A frame in portrait is upright: an iPhone
  * with Face ID never shows a screen upside down.
  */
-function orientationOf(
+function displayOf(
   target: IosTarget,
   app: string,
-  size: { width: number; height: number },
-  device: unknown,
-): Orientation {
-  if (size.width <= size.height) return 'portrait'
+  { size, scale, device }: IosScreen,
+): DisplayState {
+  const pixels = {
+    width: Math.round(size.width * scale),
+    height: Math.round(size.height * scale),
+  }
+  if (!isLandscape(size)) {
+    return { orientation: 'portrait', size, pixels, scale }
+  }
   const side = LANDSCAPE[String(device)]
-  if (side) return side
-  throw new LoupeError(
-    'unsupported',
-    `${app} shows in landscape on ${target.name}, but the device orientation is ${String(device)}, so loupe can't tell which side is up. Run "loupe rotate landscape-left --app ${app}" (or landscape-right), then try again.`,
-  )
+  if (!side) {
+    throw new LoupeError(
+      'unsupported',
+      `${app} shows in landscape on ${target.name}, but the device orientation is ${String(device)}, so loupe can't tell which side is up. Run "loupe rotate landscape-left --app ${app}" (or landscape-right), then try again.`,
+    )
+  }
+  return { orientation: side, size, pixels, scale }
 }
 
 /**
@@ -95,23 +158,70 @@ export async function readIosDisplay(
   target: IosTarget,
   app: string,
 ): Promise<DisplayState> {
-  const answer = await runner.request({ cmd: 'display', app })
-  requireInFront(target, app, answer)
-  const size = sizeOf(answer.frame)
-  const scale = typeof answer.scale === 'number' ? answer.scale : 0
-  if (!size || scale <= 0) {
-    throw new LoupeError(
-      'tool_failed',
-      `The iOS runner on ${target.name} didn't give the frame of ${app} and the scale of the screen.`,
+  return displayOf(target, app, await readIosScreen(runner, target, app))
+}
+
+function shows({ size, device }: IosScreen, wanted: Orientation): boolean {
+  return wanted === 'portrait' || wanted === 'portrait-upside-down'
+    ? !isLandscape(size)
+    : isLandscape(size) && device === DEVICE[wanted]
+}
+
+/** The device orientation to put back: `unknown` and the flat ones are portrait. */
+function settable(device: unknown): Orientation {
+  const found = Object.entries(DEVICE).find(([, name]) => name === device)
+  return found ? (found[0] as Orientation) : 'portrait'
+}
+
+/**
+ * Turns the simulator, then reads the frame of `app` back until the screen
+ * has turned. XCUITest answers only after the app is idle, so the turn has
+ * ended when the frame shows it.
+ *
+ * An app can keep its own orientation, and so does the home screen of an
+ * iPhone. When the screen doesn't turn in the time, loupe turns the device
+ * back, so a later app doesn't turn by surprise, and gives
+ * `orientation_locked`.
+ */
+export async function rotateIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  orientation: Orientation,
+  { timeout, interval = 250 }: RotateOptions,
+): Promise<DisplayState> {
+  const locked = (screen: IosScreen, what: string): LoupeError =>
+    new LoupeError(
+      'orientation_locked',
+      `${nameOf(app)} keeps its own orientation on ${target.name}: the screen ${isLandscape(screen.size) ? 'is in landscape' : 'is in portrait'}, ${what}. Check the orientations that the app allows.`,
     )
+  const set = (to: Orientation) =>
+    runner.request(
+      { cmd: 'orientation', set: DEVICE[to] },
+      { timeout: SET_TIMEOUT_MS },
+    )
+
+  const before = await readIosScreen(runner, target, app)
+  if (before.device === DEVICE[orientation]) {
+    // Nothing to write, and nothing to wait for.
+    if (shows(before, orientation)) return displayOf(target, app, before)
+    throw locked(before, `and the device is already in ${orientation}`)
   }
-  return {
-    orientation: orientationOf(target, app, size, answer.orientation),
-    size,
-    pixels: {
-      width: Math.round(size.width * scale),
-      height: Math.round(size.height * scale),
-    },
-    scale,
+  await set(orientation)
+
+  const deadline = Date.now() + timeout
+  for (;;) {
+    const screen = await readIosScreen(runner, target, app)
+    if (shows(screen, orientation)) return displayOf(target, app, screen)
+    if (Date.now() >= deadline) {
+      const back = settable(before.device)
+      const restored = back !== orientation
+      if (restored) await set(back)
+      throw locked(
+        screen,
+        `${timeout} ms after the device turned to ${orientation}${restored ? `. loupe turned the device back to ${back}` : ''}`,
+      )
+    }
+    await sleep(interval)
   }
 }

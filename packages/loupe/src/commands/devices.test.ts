@@ -159,7 +159,7 @@ describe('a device command on a Mac', () => {
     for (const [name, input] of [
       ['ui', {}],
       ['tap', { x: 10, y: 10 }],
-      ['rotate', { to: 'portrait' }],
+      ['insets', {}],
     ] as const) {
       expect(
         await runCommand(
@@ -169,6 +169,41 @@ describe('a device command on a Mac', () => {
           context,
         ),
       ).toMatchObject({ ok: false, error: { code: 'unsupported' } })
+    }
+  })
+
+  it('needs app for a command with an iOS part, before the runner starts', async () => {
+    const { context } = fakeContext(
+      byCommand({
+        'xcrun simctl list --json': {
+          stdout: JSON.stringify({
+            runtimes: [
+              { identifier: 'ios-18', name: 'iOS 18.6', platform: 'iOS' },
+            ],
+            devices: {
+              'ios-18': [
+                { udid: 'AAAA-1', name: 'iPhone 16', state: 'Booted' },
+              ],
+            },
+          }),
+        },
+      }),
+      {},
+      'darwin',
+    )
+
+    for (const [name, input] of [
+      ['rotate', { to: 'portrait' }],
+      ['screenshot', { out: 'shot.png' }],
+    ] as const) {
+      expect(
+        await runCommand(
+          registry,
+          name,
+          { ...input, device: 'AAAA-1' },
+          context,
+        ),
+      ).toMatchObject({ ok: false, error: { code: 'invalid_input' } })
     }
   })
 })

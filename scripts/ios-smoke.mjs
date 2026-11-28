@@ -9,8 +9,10 @@
 // runner and keeps its record; the second one uses that runner; the runner
 // takes no request with no token; on a turned device the home screen stays
 // in portrait, and Safari's screenshot is in landscape and upright; the home
-// screen isn't in front while Safari is; a command with no iOS part gives
-// `unsupported`.
+// screen isn't in front while Safari is; `rotate` turns Safari to
+// landscape-right and back, gives `orientation_locked` for the home screen
+// and turns the device back, and needs `app`; a command with no iOS part
+// gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -114,6 +116,22 @@ async function untilInFront({ port, token }, app) {
   while (Date.now() < deadline) {
     const { state } = await ask(port, { id: 1, cmd: 'state', app, token })
     if (state === 'runningForeground') return true
+    await sleep(1000)
+  }
+  return false
+}
+
+/** True when the home screen shows within 30 s, by the runner's `display`. */
+async function untilHome({ port, token }) {
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    const { home } = await ask(port, {
+      id: 1,
+      cmd: 'display',
+      app: HOME,
+      token,
+    })
+    if (home === true) return true
     await sleep(1000)
   }
   return false
@@ -295,12 +313,80 @@ try {
     notHome.ok === false && notHome.error.code === 'app_not_in_front',
     notHome.error?.code,
   )
-  await ask(record.port, {
+
+  const right = loupe(
+    'rotate',
+    'landscape-right',
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
+  check(
+    'rotate turns Safari to landscape-right',
+    right.ok &&
+      right.data.orientation === 'landscape-right' &&
+      right.data.size.width > right.data.size.height,
+    right.ok
+      ? `${right.data.size.width} × ${right.data.size.height} pt in ${right.ms} ms`
+      : JSON.stringify(right.error),
+  )
+  const rightFile = path.join(out, 'landscape-right.png')
+  const rightShot = loupe(
+    'screenshot',
+    rightFile,
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
+  check(
+    'the screenshot after rotate is in landscape-right, and upright',
+    rightShot.ok &&
+      rightShot.data.orientation === 'landscape-right' &&
+      sameSize(pngSize(rightFile), {
+        width: portrait.pixels.height,
+        height: portrait.pixels.width,
+      }),
+    rightShot.ok
+      ? `${rightShot.data.pixels.width} × ${rightShot.data.pixels.height} px`
+      : JSON.stringify(rightShot.error),
+  )
+  const back = loupe('rotate', 'portrait', '--device', udid, '--app', SAFARI)
+  check(
+    'rotate turns Safari back to portrait',
+    back.ok && back.data.orientation === 'portrait',
+    back.ok ? `${back.ms} ms` : JSON.stringify(back.error),
+  )
+
+  await ask(record.port, { id: 1, cmd: 'home', token: record.token })
+  check('the home screen comes to the front', await untilHome(record))
+  const locked = loupe(
+    'rotate',
+    'landscape-left',
+    '--device',
+    udid,
+    '--app',
+    HOME,
+  )
+  const device = await ask(record.port, {
     id: 1,
     cmd: 'orientation',
-    set: 'portrait',
     token: record.token,
   })
+  check(
+    'rotate gives orientation_locked for the home screen, and turns the device back',
+    locked.ok === false &&
+      locked.error.code === 'orientation_locked' &&
+      device.orientation === 'portrait',
+    `${locked.error?.code}, the device in ${device.orientation}`,
+  )
+  const noAppRotate = loupe('rotate', 'portrait', '--device', udid)
+  check(
+    'rotate with no app gives invalid_input',
+    noAppRotate.ok === false && noAppRotate.error.code === 'invalid_input',
+    noAppRotate.error?.code,
+  )
 
   const ui = loupe('ui', '--device', udid)
   check(

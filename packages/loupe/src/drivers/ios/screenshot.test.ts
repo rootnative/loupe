@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { decodePng, type Image } from '../../core/png'
 import { fakeContext } from '../../testing/fake-exec'
+import { fakeRunner } from '../../testing/ios-runner'
 import { recordedIos } from '../../testing/fixtures'
 import { pngHeader } from '../../testing/png'
 import { type IosTarget } from '../select'
 import { SPRINGBOARD } from './display'
-import { type RunnerClient, type RunnerRequest } from './runner-client'
+import { type RunnerAnswer } from './runner-client'
 import { captureIos, screenshotIos } from './screenshot'
 
 const TARGET: IosTarget = {
@@ -16,36 +17,12 @@ const TARGET: IosTarget = {
 const SHOTS = 'intel/b/screens/centred-defect'
 const APP = 'host.exp.Exponent'
 
-type Answer = Record<string, unknown>
-
-/**
- * A runner that answers each command from a table, and keeps the requests.
- * A list answers repeated requests in order, and its last answer repeats.
- */
-function fakeRunner(answers: Record<string, Answer | Answer[]>) {
-  const requests: RunnerRequest[] = []
-  const counts: Record<string, number> = {}
-  const runner: RunnerClient = {
-    request: async (message) => {
-      requests.push(message)
-      const answer = answers[message.cmd]
-      const count = (counts[message.cmd] = (counts[message.cmd] ?? 0) + 1)
-      const one = Array.isArray(answer)
-        ? answer[Math.min(count, answer.length) - 1]
-        : answer
-      return { ok: true, ...one }
-    },
-    close: () => undefined,
-  }
-  return { runner, requests }
-}
-
 /** The answer of `display` for an app in front with this frame. */
 const display = (
   orientation: string,
   width: number,
   height: number,
-): Answer => ({
+): RunnerAnswer => ({
   orientation,
   state: 'runningForeground',
   frame: { x: 0, y: 0, width, height },

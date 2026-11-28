@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { recordedIosText } from '../../testing/fixtures'
+import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
-import { readIosDisplay, requireIosApp, SPRINGBOARD } from './display'
-import { type RunnerClient, type RunnerRequest } from './runner-client'
+import {
+  readIosDisplay,
+  requireIosApp,
+  rotateIos,
+  SPRINGBOARD,
+} from './display'
+import { type RunnerAnswer } from './runner-client'
 
 const TARGET: IosTarget = {
   udid: 'AAAAAAAA-0000-4000-8000-000000000001',
@@ -24,7 +30,7 @@ interface Recorded {
  * the frame of the app, as the runner gives them. The scale is 3, as in
  * each screenshot of that run. The home screen shows in the `home` cases.
  */
-function recordedDisplay(file: string, app: string): Record<string, unknown> {
+function recordedDisplay(file: string, app: string): RunnerAnswer {
   const recorded = JSON.parse(
     recordedIosText(`intel/start/orientation/${file}.json`),
   ) as Recorded
@@ -42,17 +48,8 @@ function recordedDisplay(file: string, app: string): Record<string, unknown> {
     : { ...common, state }
 }
 
-function fakeRunner(answer: Record<string, unknown>) {
-  const requests: RunnerRequest[] = []
-  const runner: RunnerClient = {
-    request: async (message) => {
-      requests.push(message)
-      return { ok: true, ...answer }
-    },
-    close: () => undefined,
-  }
-  return { runner, requests }
-}
+/** A runner whose each `display` answer is this one. */
+const displayRunner = (answer: RunnerAnswer) => fakeRunner({ display: answer })
 
 const PORTRAIT = {
   size: { width: 402, height: 874 },
@@ -77,7 +74,7 @@ describe('readIosDisplay', () => {
   ])(
     'reads the recorded screen of %s from the app in front',
     async (file, display) => {
-      const { runner, requests } = fakeRunner(recordedDisplay(file, SAFARI))
+      const { runner, requests } = displayRunner(recordedDisplay(file, SAFARI))
 
       expect(await readIosDisplay(runner, TARGET, SAFARI)).toEqual(display)
       expect(requests).toEqual([{ cmd: 'display', app: SAFARI }])
@@ -87,7 +84,7 @@ describe('readIosDisplay', () => {
   it.each(['5-home-landscapeLeft', '6-home-landscapeRight', '7-home-portrait'])(
     'keeps the home screen in portrait on the recorded device of %s',
     async (file) => {
-      const { runner } = fakeRunner(recordedDisplay(file, SPRINGBOARD))
+      const { runner } = displayRunner(recordedDisplay(file, SPRINGBOARD))
 
       expect(await readIosDisplay(runner, TARGET, SPRINGBOARD)).toEqual({
         orientation: 'portrait',
@@ -102,7 +99,7 @@ describe('readIosDisplay', () => {
   ])(
     'gives app_not_in_front for an app in the background (%s)',
     async (file, state) => {
-      const { runner } = fakeRunner(recordedDisplay(file, SAFARI))
+      const { runner } = displayRunner(recordedDisplay(file, SAFARI))
 
       await expect(
         readIosDisplay(runner, TARGET, SAFARI),
@@ -114,7 +111,7 @@ describe('readIosDisplay', () => {
   )
 
   it('gives app_not_in_front for the home screen while an app is in front', async () => {
-    const { runner } = fakeRunner(
+    const { runner } = displayRunner(
       recordedDisplay('2-safari-landscapeLeft', SPRINGBOARD),
     )
 
@@ -128,7 +125,7 @@ describe('readIosDisplay', () => {
   })
 
   it('gives unsupported for an app in landscape on a device that is not', async () => {
-    const { runner } = fakeRunner({
+    const { runner } = displayRunner({
       orientation: 'portrait',
       state: 'runningForeground',
       frame: { x: 0, y: 0, width: 874, height: 402 },
@@ -146,8 +143,8 @@ describe('readIosDisplay', () => {
 
   it('gives tool_failed with no frame or no scale', async () => {
     const answer = recordedDisplay('1-safari-portrait', SAFARI)
-    const noFrame = fakeRunner({ ...answer, frame: undefined })
-    const noScale = fakeRunner({ ...answer, scale: undefined })
+    const noFrame = displayRunner({ ...answer, frame: undefined })
+    const noScale = displayRunner({ ...answer, scale: undefined })
 
     for (const { runner } of [noFrame, noScale]) {
       await expect(
@@ -157,6 +154,128 @@ describe('readIosDisplay', () => {
         message: `The iOS runner on iPhone 16 Pro didn't give the frame of ${SAFARI} and the scale of the screen.`,
       })
     }
+  })
+})
+
+describe('rotateIos', () => {
+  const FAST = { timeout: 20, interval: 1 }
+  const sets = (requests: { cmd: string; set?: unknown }[]) =>
+    requests.filter(({ cmd }) => cmd === 'orientation').map(({ set }) => set)
+
+  it.each([
+    ['2-safari-landscapeLeft', 'landscape-left', 'landscapeLeft'],
+    ['3-safari-landscapeRight', 'landscape-right', 'landscapeRight'],
+  ] as const)(
+    'turns Safari and reads the recorded frame of %s back',
+    async (file, orientation, device) => {
+      const { runner, requests } = fakeRunner({
+        display: [
+          recordedDisplay('1-safari-portrait', SAFARI),
+          recordedDisplay(file, SAFARI),
+        ],
+      })
+
+      expect(
+        await rotateIos(runner, TARGET, SAFARI, orientation, FAST),
+      ).toEqual({ orientation, ...LANDSCAPE })
+      expect(requests).toEqual([
+        { cmd: 'display', app: SAFARI },
+        { cmd: 'orientation', set: device },
+        { cmd: 'display', app: SAFARI },
+      ])
+    },
+  )
+
+  it('turns Safari back to portrait', async () => {
+    const { runner, requests } = fakeRunner({
+      display: [
+        recordedDisplay('3-safari-landscapeRight', SAFARI),
+        recordedDisplay('4-safari-portrait', SAFARI),
+      ],
+    })
+
+    expect(await rotateIos(runner, TARGET, SAFARI, 'portrait', FAST)).toEqual({
+      orientation: 'portrait',
+      ...PORTRAIT,
+    })
+    expect(sets(requests)).toEqual(['portrait'])
+  })
+
+  it('writes nothing when the screen already shows the orientation', async () => {
+    const { runner, requests } = fakeRunner({
+      display: recordedDisplay('2-safari-landscapeLeft', SAFARI),
+    })
+
+    expect(
+      await rotateIos(runner, TARGET, SAFARI, 'landscape-left', FAST),
+    ).toEqual({ orientation: 'landscape-left', ...LANDSCAPE })
+    expect(requests).toEqual([{ cmd: 'display', app: SAFARI }])
+  })
+
+  it('turns an app that shows in landscape on a device in portrait', async () => {
+    const game = (orientation: string) => ({
+      orientation,
+      state: 'runningForeground',
+      frame: { x: 0, y: 0, width: 874, height: 402 },
+      scale: 3,
+    })
+    const { runner } = fakeRunner({
+      display: [game('portrait'), game('landscapeLeft')],
+    })
+
+    expect(
+      await rotateIos(
+        runner,
+        TARGET,
+        'com.example.game',
+        'landscape-left',
+        FAST,
+      ),
+    ).toEqual({ orientation: 'landscape-left', ...LANDSCAPE })
+  })
+
+  it('gives orientation_locked for the home screen, and turns the device back', async () => {
+    const { runner, requests } = fakeRunner({
+      display: [
+        recordedDisplay('7-home-portrait', SPRINGBOARD),
+        recordedDisplay('5-home-landscapeLeft', SPRINGBOARD),
+      ],
+    })
+
+    await expect(
+      rotateIos(runner, TARGET, SPRINGBOARD, 'landscape-left', FAST),
+    ).rejects.toMatchObject({
+      code: 'orientation_locked',
+      message:
+        'The home screen keeps its own orientation on iPhone 16 Pro: the screen is in portrait, 20 ms after the device turned to landscape-left. loupe turned the device back to portrait. Check the orientations that the app allows.',
+    })
+    expect(sets(requests)).toEqual(['landscapeLeft', 'portrait'])
+  })
+
+  it('gives orientation_locked at once when the device is already turned', async () => {
+    const { runner, requests } = fakeRunner({
+      display: recordedDisplay('5-home-landscapeLeft', SPRINGBOARD),
+    })
+
+    await expect(
+      rotateIos(runner, TARGET, SPRINGBOARD, 'landscape-left', FAST),
+    ).rejects.toMatchObject({
+      code: 'orientation_locked',
+      message:
+        'The home screen keeps its own orientation on iPhone 16 Pro: the screen is in portrait, and the device is already in landscape-left. Check the orientations that the app allows.',
+    })
+    expect(requests).toEqual([{ cmd: 'display', app: SPRINGBOARD }])
+  })
+
+  it('writes nothing while the app is not in front', async () => {
+    const { runner, requests } = fakeRunner({
+      display: recordedDisplay('5-home-landscapeLeft', SAFARI),
+    })
+
+    await expect(
+      rotateIos(runner, TARGET, SAFARI, 'portrait', FAST),
+    ).rejects.toMatchObject({ code: 'app_not_in_front' })
+    expect(requests).toEqual([{ cmd: 'display', app: SAFARI }])
   })
 })
 
