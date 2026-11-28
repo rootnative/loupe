@@ -11,12 +11,12 @@
 // in portrait, and Safari's screenshot is in landscape and upright; the home
 // screen isn't in front while Safari is; `ui` reads the home screen and
 // Safari in landscape; `insets` needs a probe; `wait` sees the home screen
-// keep still and finds Safari in the dock; `tap` by label reaches Safari's
-// address field in landscape, ends the edit with `--wait-still`, and opens
-// Safari from the home screen; `hold` opens the menu of the Safari icon;
-// `double-tap` runs in Safari; `rotate` turns Safari to landscape-right and
-// back, gives `orientation_locked` for the home screen and turns the device
-// back, and needs `app`; a command with no iOS part gives `unsupported`.
+// keep still and finds Safari in the dock; `tap` by label puts Safari's
+// address in edit mode in landscape, and opens Safari from the home screen;
+// `hold` opens the menu of the Safari icon; `double-tap` runs in Safari;
+// `rotate` turns Safari to landscape-right and back, gives
+// `orientation_locked` for the home screen and turns the device back, and
+// needs `app`; a command with no iOS part gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -351,36 +351,27 @@ try {
     SAFARI,
   )
   const editing = loupe('ui', '--device', udid, '--app', SAFARI)
-  const editNodes = editing.ok ? flat(editing.data.nodes) : []
+  const field = editing.ok
+    ? flat(editing.data.nodes).find(
+        (node) => node.type === 'textField' && node.label === 'Address',
+      )
+    : undefined
   check(
-    "tap by label in landscape reaches Safari's address field",
+    "tap by label in landscape puts Safari's address in edit mode",
     address.ok &&
       address.data.orientation === 'landscape-left' &&
       address.data.points[0].x > portrait.size.width &&
-      editNodes.some(
-        (node) => node.label === 'Cancel' || node.type === 'keyboard',
-      ),
+      field !== undefined,
     address.ok
-      ? `at (${address.data.points[0].x}, ${address.data.points[0].y}) pt; ${editNodes.some((node) => node.label === 'Cancel') ? 'Cancel' : 'no Cancel'}, ${editNodes.some((node) => node.type === 'keyboard') ? 'a keyboard' : 'no keyboard'}`
+      ? `at (${Math.round(address.data.points[0].x)}, ${address.data.points[0].y}) pt; the address is ${field ? 'a text field' : 'still a button'}`
       : JSON.stringify(address.error),
   )
-  const cancel = loupe(
-    'tap',
-    '--label',
-    'Cancel',
-    '--wait-still',
-    '--device',
-    udid,
-    '--app',
-    SAFARI,
-  )
-  check(
-    'tap --wait-still on Cancel ends the edit, and the screen keeps still',
-    cancel.ok && cancel.data.waited?.frames >= 2,
-    cancel.ok
-      ? `${cancel.data.waited.frames} screenshots in ${cancel.data.waited.ms} ms`
-      : JSON.stringify(cancel.error),
-  )
+  // On a new simulator, Safari shows a first-time popover and the
+  // keyboard's intro over the field. A new start puts its start page back.
+  spawnSync('xcrun', ['simctl', 'terminate', udid, SAFARI])
+  spawnSync('xcrun', ['simctl', 'launch', udid, SAFARI])
+  check('Safari starts again', await untilInFront(record, SAFARI))
+  await sleep(2000)
   const notHome = loupe(
     'screenshot',
     path.join(out, 'not-home.png'),
