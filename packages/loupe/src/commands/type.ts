@@ -2,9 +2,13 @@ import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { waitedSchema, waitFields, withWaited } from '../core/wait'
-import { selectAndroidOnly } from '../drivers/select'
 import { typeAndroid } from '../drivers/android/keys'
 import { waitAfterAction } from '../drivers/android/wait'
+import { requireIosApp } from '../drivers/ios/display'
+import { typeIos } from '../drivers/ios/keys'
+import { withRunner } from '../drivers/ios/runner'
+import { waitAfterActionIos } from '../drivers/ios/wait'
+import { selectDevice } from '../drivers/select'
 
 export const typeCommand = defineCommand({
   name: 'type',
@@ -14,7 +18,7 @@ export const typeCommand = defineCommand({
       .string()
       .min(1)
       .describe(
-        'The text to type. On Android, printable ASCII only; press Enter with the key command.',
+        'The text to type. On Android, printable ASCII only; on iOS, any text. Press Enter with the key command.',
       ),
     ...waitFields,
     app: appField,
@@ -27,10 +31,26 @@ export const typeCommand = defineCommand({
     waited: waitedSchema.optional(),
   }),
   run: async ({ text, app, device, ...wait }, context) => {
-    const target = await selectAndroidOnly(context, device)
-    const typed = await typeAndroid(target, text, app)
-    const waited = await waitAfterAction(target, app, wait, 'type')
-    return { ...typed, waited }
+    const selected = await selectDevice(context, device)
+    if (selected.platform === 'android') {
+      const { target } = selected
+      const typed = await typeAndroid(target, text, app)
+      const waited = await waitAfterAction(target, app, wait, 'type')
+      return { ...typed, waited }
+    }
+    const { target } = selected
+    const inFront = requireIosApp(target, app)
+    return withRunner(context, target, async (runner) => {
+      const typed = await typeIos(runner, target, inFront, text)
+      const waited = await waitAfterActionIos(
+        runner,
+        target,
+        inFront,
+        wait,
+        'type',
+      )
+      return { ...typed, waited }
+    })
   },
   format: ({ characters, waited }) =>
     withWaited(

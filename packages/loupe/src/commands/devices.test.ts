@@ -157,8 +157,8 @@ describe('a device command on a Mac', () => {
     )
 
     for (const [name, input] of [
-      ['key', { key: 'back' }],
-      ['type', { text: 'hello' }],
+      ['scroll-to', { text: 'General' }],
+      ['dismiss', {}],
     ] as const) {
       expect(
         await runCommand(
@@ -202,6 +202,8 @@ describe('a device command on a Mac', () => {
       ['hold', { x: 10, y: 10 }],
       ['swipe', { fromX: 10, fromY: 10, toX: 20, toY: 20 }],
       ['drag', { fromX: 10, fromY: 10, toX: 20, toY: 20 }],
+      ['type', { text: 'hello' }],
+      ['key', { key: 'enter' }],
     ] as const) {
       expect(
         await runCommand(

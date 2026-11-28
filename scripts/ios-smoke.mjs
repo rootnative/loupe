@@ -13,11 +13,12 @@
 // Safari in landscape; `insets` needs a probe; `wait` sees the home screen
 // keep still and finds Safari in the dock; `tap` by label puts Safari's
 // address in edit mode in landscape, and opens Safari from the home screen;
-// `hold` opens the menu of the Safari icon; `double-tap` runs in Safari;
-// `swipe` and `drag` scroll the list of Settings, and `drag --shot` and
-// `pinch` give `unsupported`; `rotate` turns Safari to landscape-right and
-// back, gives `orientation_locked` for the home screen and turns the device
-// back, and needs `app`; a command with no iOS part gives `unsupported`.
+// `type` fills the address and `key delete` takes a character away; `hold`
+// opens the menu of the Safari icon; `double-tap` runs in Safari; `swipe`
+// and `drag` scroll the list of Settings, and `drag --shot` and `pinch` give
+// `unsupported`; `rotate` turns Safari to landscape-right and back, gives
+// `orientation_locked` for the home screen and turns the device back, and
+// needs `app`; a command with no iOS part gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -368,6 +369,34 @@ try {
       ? `at (${Math.round(address.data.points[0].x)}, ${address.data.points[0].y}) pt; the address is ${field ? 'a text field' : 'still a button'}`
       : JSON.stringify(address.error),
   )
+  /** What Safari's address field holds now. */
+  const addressText = () => {
+    const read = loupe('ui', '--device', udid, '--app', SAFARI)
+    return read.ok
+      ? flat(read.data.nodes).find(
+          (node) => node.type === 'textField' && node.label === 'Address',
+        )?.text
+      : undefined
+  }
+  const typed = loupe('type', 'hello', '--device', udid, '--app', SAFARI)
+  const afterType = addressText()
+  check(
+    'type puts its text into the field with the focus',
+    typed.ok && typed.data.characters === 5 && afterType === 'hello',
+    typed.ok
+      ? `the field holds ${JSON.stringify(afterType)}`
+      : JSON.stringify(typed.error),
+  )
+  const deleted = loupe('key', 'delete', '--device', udid, '--app', SAFARI)
+  const afterDelete = addressText()
+  check(
+    'key delete takes the last character away',
+    deleted.ok && afterDelete === 'hell',
+    deleted.ok
+      ? `the field holds ${JSON.stringify(afterDelete)}`
+      : JSON.stringify(deleted.error),
+  )
+
   // On a new simulator, Safari shows a first-time popover and the
   // keyboard's intro over the field. A new start puts its start page back.
   spawnSync('xcrun', ['simctl', 'terminate', udid, SAFARI])
@@ -486,16 +515,18 @@ try {
     noAppRotate.error?.code,
   )
 
-  const nodesOf = async (app) => {
+  /** The nodes of the raw tree of `app`; the tree goes to `<name>.json`. */
+  const nodesOf = async (app, name) => {
     const { tree } = await ask(record.port, {
       id: 1,
       cmd: 'tree',
       app,
       token: record.token,
     })
+    writeFileSync(path.join(out, `${name}.json`), JSON.stringify(tree ?? null))
     return tree ? flat([tree]).length : 0
   }
-  const beforeHold = await nodesOf(HOME)
+  const beforeHold = await nodesOf(HOME, 'before-hold.tree')
   const hold = loupe(
     'hold',
     '--label',
@@ -507,10 +538,12 @@ try {
     '--app',
     HOME,
   )
-  const afterHold = await nodesOf(HOME)
+  const afterHold = await nodesOf(HOME, 'after-hold.tree')
+  // The icon's menu hides the icons of the home screen from the tree (173 →
+  // 59 nodes on iOS 18.5), so the check is a changed tree.
   check(
     "hold on the Safari icon opens the icon's menu",
-    hold.ok && hold.data.duration === 1500 && afterHold > beforeHold,
+    hold.ok && hold.data.duration === 1500 && afterHold !== beforeHold,
     hold.ok
       ? `Springboard's tree ${beforeHold} → ${afterHold} nodes`
       : JSON.stringify(hold.error),
@@ -646,9 +679,23 @@ try {
 
   const key = loupe('key', 'back', '--device', udid, '--app', SAFARI)
   check(
-    'a command with no iOS part gives unsupported',
+    'key back gives unsupported: iOS has no back key',
     key.ok === false && key.error.code === 'unsupported',
     key.error?.code,
+  )
+  const scroll = loupe(
+    'scroll-to',
+    '--text',
+    'General',
+    '--device',
+    udid,
+    '--app',
+    SETTINGS,
+  )
+  check(
+    'a command with no iOS part gives unsupported',
+    scroll.ok === false && scroll.error.code === 'unsupported',
+    scroll.error?.code,
   )
 
   const quit = await ask(record.port, {
