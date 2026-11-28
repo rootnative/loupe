@@ -251,4 +251,42 @@ describe('a device command on a Mac', () => {
       ),
     ).toMatchObject({ ok: false, error: { code: 'unsupported' } })
   })
+
+  it('gives unsupported for a pinch on iOS, with the reason', async () => {
+    const { context } = fakeContext(
+      byCommand({
+        'xcrun simctl list --json': {
+          stdout: JSON.stringify({
+            runtimes: [
+              { identifier: 'ios-18', name: 'iOS 18.6', platform: 'iOS' },
+            ],
+            devices: {
+              'ios-18': [
+                { udid: 'AAAA-1', name: 'iPhone 16', state: 'Booted' },
+              ],
+            },
+          }),
+        },
+      }),
+      {},
+      'darwin',
+    )
+
+    expect(
+      await runCommand(
+        registry,
+        'pinch',
+        { x: 100, y: 100, scale: 2, device: 'AAAA-1' },
+        context,
+      ),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: 'unsupported',
+        message: expect.stringContaining(
+          'XCUITest pinches an element around its own centre',
+        ),
+      },
+    })
+  })
 })

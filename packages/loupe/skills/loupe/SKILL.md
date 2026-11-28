@@ -37,7 +37,8 @@ schema, so this skill doesn't repeat them. loupe works on Android 11
    on a busy Mac. loupe waits up to 10 minutes for it. `insets` on iOS reads
    only the app's probe. In the iOS tree, a static text has its words in
    `text`, `id` is the testID, and a touchable view with no role (a plain
-   `Pressable`) isn't `clickable`.
+   `Pressable`) isn't `clickable`. `pinch` and `drag --shot` stay on
+   Android.
 3. Give `app` in each call that reads or touches the screen. For Expo Go,
    it's `host.exp.exponent` on Android and `host.exp.Exponent` on iOS. On
    an iOS simulator, loupe needs it, and `com.apple.springboard` is the

@@ -5,15 +5,16 @@ import { selectorFields, targetOf } from '../core/element'
 import { describePinch, pinchFields, pinchSchema } from '../core/pinch'
 import { coordinateField, durationField } from '../core/touch'
 import { waitedSchema, waitFields, withWaited } from '../core/wait'
-import { selectAndroidOnly } from '../drivers/select'
+import { LoupeError } from '../core/errors'
 import { aimAndroid } from '../drivers/android/element'
 import { pinchAndroid } from '../drivers/android/pinch'
 import { waitAfterAction } from '../drivers/android/wait'
+import { selectDevice } from '../drivers/select'
 
 export const pinchCommand = defineCommand({
   name: 'pinch',
   summary:
-    'Pinch or spread two fingers around a point or an element, and turn them (emulator only)',
+    'Pinch or spread two fingers around a point or an element, and turn them (Android emulator only)',
   input: z.object({
     x: coordinateField('x').optional(),
     y: coordinateField('y').optional(),
@@ -45,7 +46,14 @@ export const pinchCommand = defineCommand({
     },
     context,
   ) => {
-    const target = await selectAndroidOnly(context, device)
+    const selected = await selectDevice(context, device)
+    if (selected.platform === 'ios') {
+      throw new LoupeError(
+        'unsupported',
+        `pinch doesn't work on an iOS simulator: XCUITest pinches an element around its own centre, so it can't take the point, the span, the angle and the turn of a loupe pinch. The device is ${selected.target.name}. Pinch on an Android emulator.`,
+      )
+    }
+    const { target } = selected
     const { point, element } = await aimAndroid(
       target,
       targetOf({ x, y, text, label, id }),

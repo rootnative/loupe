@@ -161,7 +161,7 @@ Each finding gives the element and its numbers in dp.
 | `hold` | Touch one point or element and hold it: a long press. It works on an iOS simulator too, with `--app`. |
 | `swipe` | Move one touch in a straight line from one point to another. It works on an iOS simulator too, with `--app`. |
 | `drag` | Touch, hold, move, hold, and lift, with a screenshot while the touch is down. It works on an iOS simulator too, with `--app`, but with no screenshot. |
-| `pinch` | Pinch or spread two fingers around a point or an element, and turn them. On an emulator only. |
+| `pinch` | Pinch or spread two fingers around a point or an element, and turn them. On an Android emulator only: a real device and an iOS simulator give `unsupported`. |
 | `scroll-to` | Scroll until the element with a text, label, or id is in view, and give its frame. |
 | `type` | Type text into the field that has the focus. |
 | `key` | Press one key, for example `back`, `home`, or `enter`. |

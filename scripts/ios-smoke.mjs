@@ -2,9 +2,9 @@
 // The "iOS runner" job of the CI workflow runs it after the build of the
 // package and of the runner. It reads the JSON on a pipe, as an agent does.
 //
-// It puts the runner into packages/loupe/dist/ios-runner, as a release
-// does, so the CLI finds and starts the runner that the package ships. It
-// checks: `devices` lists the simulator; `screenshot` with no `app` gives
+// It puts the runner into packages/loupe/dist/ios-runner, as a release does,
+// so the CLI finds and starts the runner that the package ships. It checks:
+// `devices` lists the simulator; `screenshot` with no `app` gives
 // `invalid_input`; the first `screenshot` of the home screen starts the
 // runner and keeps its record; the second one uses that runner; the runner
 // takes no request with no token; on a turned device the home screen stays
@@ -14,10 +14,10 @@
 // keep still and finds Safari in the dock; `tap` by label puts Safari's
 // address in edit mode in landscape, and opens Safari from the home screen;
 // `hold` opens the menu of the Safari icon; `double-tap` runs in Safari;
-// `swipe` and `drag` scroll the list of Settings, and `drag --shot` gives
-// `unsupported`; `rotate` turns Safari to landscape-right and back, gives
-// `orientation_locked` for the home screen and turns the device back, and
-// needs `app`; a command with no iOS part gives `unsupported`.
+// `swipe` and `drag` scroll the list of Settings, and `drag --shot` and
+// `pinch` give `unsupported`; `rotate` turns Safari to landscape-right and
+// back, gives `orientation_locked` for the home screen and turns the device
+// back, and needs `app`; a command with no iOS part gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -633,6 +633,15 @@ try {
     'drag with a screenshot gives unsupported on iOS',
     shotDrag.ok === false && shotDrag.error.code === 'unsupported',
     shotDrag.error?.code,
+  )
+
+  const pinch = loupe('pinch', '201', '437', '--scale', '2', '--device', udid)
+  check(
+    'pinch gives unsupported on iOS, with the reason',
+    pinch.ok === false &&
+      pinch.error.code === 'unsupported' &&
+      pinch.error.message.includes('XCUITest'),
+    pinch.error?.code,
   )
 
   const key = loupe('key', 'back', '--device', udid, '--app', SAFARI)
