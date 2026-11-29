@@ -61,7 +61,8 @@ export async function readExpoGoVersionIos(
       'raw',
       '-o',
       '-',
-      path.join(folder, 'Info.plist'),
+      // A macOS path, also when the tests run on Windows.
+      path.posix.join(folder, 'Info.plist'),
     ])
     const version = result.stdout.toString('utf8').trim()
     return result.code === 0 && version ? version : undefined

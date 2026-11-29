@@ -65,10 +65,45 @@ describe('scrollAxisOf', () => {
     expect(scrollAxisOf(node('android.widget.ScrollView'), 'android')).toBe('y')
   })
 
-  it('counts each scroll view of an iOS tree as one along y', () => {
-    expect(scrollAxisOf(node('scrollView'), 'ios')).toBe('y')
-    expect(
-      scrollAxisOf(node('android.widget.HorizontalScrollView'), 'ios'),
-    ).toBe('y')
+  describe('in an iOS tree, from the frames of the content', () => {
+    const at = (
+      x: number,
+      y: number,
+      width: number,
+      height: number,
+      extra: Partial<UiNode> = {},
+    ): UiNode => ({ type: 'other', frame: { x, y, width, height }, ...extra })
+    // The probe app's carousel in portrait (CI run 46291294494): cards of
+    // 140 pt, the third one cut at 402 pt, the next ones past the screen.
+    const cards = [16, 172, 328, 484, 640].map((x, index) =>
+      at(x, 300, 140, 80, { label: `Card ${index + 1}` }),
+    )
+    const carousel = at(0, 300, 402, 80, {
+      type: 'scrollView',
+      scrollable: true,
+      children: [at(0, 300, 796, 80, { children: cards })],
+    })
+    const rows = [0, 60, 120, 900].map((y) => at(0, y, 402, 60))
+    const list = (...children: UiNode[]) =>
+      at(0, 0, 402, 874, { type: 'scrollView', scrollable: true, children })
+
+    it('takes x when the content goes past a side of the view', () => {
+      expect(scrollAxisOf(carousel, 'ios')).toBe('x')
+    })
+
+    it('takes y when the content goes only past the top or the bottom', () => {
+      expect(scrollAxisOf(list(...rows), 'ios')).toBe('y')
+      expect(scrollAxisOf(node('scrollView'), 'ios')).toBe('y')
+    })
+
+    it('leaves out the content of a scroll view inside it', () => {
+      expect(scrollAxisOf(list(...rows, carousel), 'ios')).toBe('y')
+    })
+
+    it("doesn't read the class, as on Android", () => {
+      expect(
+        scrollAxisOf(node('android.widget.HorizontalScrollView'), 'ios'),
+      ).toBe('y')
+    })
   })
 })

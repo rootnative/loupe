@@ -416,6 +416,30 @@ describe('checkOverflow', () => {
 
     expect(checkOverflow(screen([carousel])).passed).toBe(true)
   })
+
+  it('skips the axis of an iOS carousel, read from the frames of its cards', () => {
+    // CI run 46291294494: the probe app's carousel failed overflow on iOS,
+    // where its type is only scrollView.
+    const carousel = root(
+      [
+        node([0, 100, 900, 100], {
+          type: 'scrollView',
+          scrollable: true,
+          children: [0, 200, 400, 600, 800, 1000].map((x, index) =>
+            node([x, 100, 200, 100], {
+              type: 'staticText',
+              text: `Card ${index + 1}`,
+            }),
+          ),
+        }),
+      ],
+      'application',
+    )
+
+    expect(
+      checkOverflow({ ...screen([carousel]), platform: 'ios' }).passed,
+    ).toBe(true)
+  })
 })
 
 describe('checkCentred', () => {

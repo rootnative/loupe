@@ -350,7 +350,7 @@ function checkFirstOpen(version) {
  * 5 times at most.
  */
 async function checkProbeInsets() {
-  const safeAreas = {}
+  const safeAreas = probeSafeAreas
   for (const orientation of ['portrait', 'landscape-left', 'landscape-right']) {
     const turned = inExpoGo('rotate', orientation)
     let reading
@@ -494,6 +494,27 @@ function checkExpoReload() {
 /** The failed checks of the gate parts: the script fails at its end. */
 const gateFailures = []
 
+/** The probe's safe area in each orientation, from `checkProbeInsets`. */
+const probeSafeAreas = {}
+
+/**
+ * Why the defect of a pattern can't show on this device, or undefined. An
+ * iPhone in landscape has no top inset, and the same inset on both sides
+ * (CI run 46291294494): the sheet defect needs a top inset, and the sides
+ * defect a cutout on one side only.
+ */
+function blindOnDevice(pattern, orientation) {
+  const area = probeSafeAreas[orientation]
+  if (!area) return undefined
+  if (pattern === 'sheet' && area.top === 0) {
+    return `the screen has no top inset in ${orientation}`
+  }
+  if (pattern === 'sides' && Math.abs(area.left - area.right) < 0.01) {
+    return `both side insets are ${area.left} pt in ${orientation}, so RTL's swap moves nothing`
+  }
+  return undefined
+}
+
 /**
  * A check that doesn't stop the script, so that one run shows each screen
  * of the gate, and gets past a step that iOS can make fail now and then.
@@ -546,9 +567,10 @@ function failedOf(screenCheck) {
 
 /**
  * One screen of the gate: a fixed twin passes every rule, and a defect
- * fails `rule`.
+ * fails `rule`. A defect that can't show on this device (`blind` says
+ * why) is a note when it passes.
  */
-function checkGateScreen(name, variant, rule, { failed, error }) {
+function checkGateScreen(name, variant, rule, { failed, error }, blind) {
   if (error) {
     checkGate(`gate: ${name}`, false, error)
   } else if (variant === 'fixed' || !rule) {
@@ -556,6 +578,10 @@ function checkGateScreen(name, variant, rule, { failed, error }) {
       `gate: ${name} passes every rule`,
       failed.rules.length === 0,
       failed.detail,
+    )
+  } else if (!failed.rules.includes(rule) && blind) {
+    console.log(
+      `note: gate: ${name} doesn't fail ${rule}: ${blind} (${failed.detail})`,
     )
   } else {
     checkGate(
@@ -596,11 +622,13 @@ function checkGateSweep() {
   )
   for (const screen of screens) {
     const [pattern, variant] = screen.url.split('/--/')[1].split('/')
+    const orientation = orientations[screen.variant]
     checkGateScreen(
-      `${pattern}/${variant} in ${orientations[screen.variant]}`,
+      `${pattern}/${variant} in ${orientation}`,
       variant,
       GATE_RULES[pattern],
       { failed: failedOf(screen.check), error: screen.error?.code },
+      blindOnDevice(pattern, orientation),
     )
   }
 }
@@ -681,10 +709,16 @@ function checkGateRtl(files) {
         }
         openPattern(pattern, variant)
         const checked = inExpoGo('check', '--mirror-of', file)
-        checkGateScreen(name, variant, 'mirrored', {
-          failed: failedOf(checked.data),
-          error: checked.ok ? undefined : JSON.stringify(checked.error),
-        })
+        checkGateScreen(
+          name,
+          variant,
+          'mirrored',
+          {
+            failed: failedOf(checked.data),
+            error: checked.ok ? undefined : JSON.stringify(checked.error),
+          },
+          blindOnDevice(pattern, orientation),
+        )
       }
     }
     inExpoGo('rotate', 'portrait')

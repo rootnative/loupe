@@ -105,14 +105,30 @@ export function isScrollIndicator(node: UiNode, platform: Platform): boolean {
 
 /**
  * The axis of a scroll view. On Android it scrolls along x when its class
- * says so, else along y. Only the Android tree names the axis: on iOS each
- * scroll view counts as one along y.
+ * says so, else along y. The iOS tree doesn't name the axis, but XCUITest
+ * gives the whole frame of each element, past the view too: a view whose
+ * content goes past its left or right side scrolls along x (the carousel
+ * of the probe app's overflow pattern, CI run 46291294494), else along y.
+ * Content inside a scroll view in it doesn't count. A vertical view whose
+ * rows are too wide counts as one along x.
  */
 export function scrollAxisOf(node: UiNode, platform: Platform): Axis {
-  return platform === 'android' &&
-    /HorizontalScrollView|ViewPager/.test(node.type)
-    ? 'x'
-    : 'y'
+  if (platform === 'android') {
+    return /HorizontalScrollView|ViewPager/.test(node.type) ? 'x' : 'y'
+  }
+  return contentPastSides(node) ? 'x' : 'y'
+}
+
+/** Half a point: closer than that is rounding. */
+const SIDE_TOLERANCE = 0.5
+
+function contentPastSides(view: UiNode): boolean {
+  const left = view.frame.x - SIDE_TOLERANCE
+  const right = view.frame.x + view.frame.width + SIDE_TOLERANCE
+  const past = ({ frame, scrollable, children }: UiNode): boolean =>
+    (frame.width > 0 && (frame.x < left || frame.x + frame.width > right)) ||
+    (!scrollable && (children ?? []).some(past))
+  return (view.children ?? []).some(past)
 }
 
 function describeNode(node: UiNode): string {
