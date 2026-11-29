@@ -156,7 +156,7 @@ describe('a device command on a Mac', () => {
       'darwin',
     )
 
-    for (const [name, input] of [['check', {}]] as const) {
+    for (const [name, input] of [['measure', { row: 100 }]] as const) {
       expect(
         await runCommand(
           registry,
@@ -206,6 +206,7 @@ describe('a device command on a Mac', () => {
       ['theme', { theme: 'dark' }],
       ['dismiss', {}],
       ['scroll-to', { text: 'General' }],
+      ['check', {}],
     ] as const) {
       expect(
         await runCommand(

@@ -1,0 +1,122 @@
+import {
+  type CheckOptions,
+  RULE_CHECKS,
+  type RuleName,
+  type RuleResult,
+  type ScreenCheck,
+} from '../../core/check'
+import { LoupeError } from '../../core/errors'
+import { NO_INSETS } from '../../core/insets'
+import { type Image } from '../../core/png'
+import { decodeCapture } from '../../core/screenshot'
+import { type IosTarget } from '../select'
+import { insetsOfIosUi } from './insets'
+import { type RunnerClient } from './runner-client'
+import { captureIos } from './screenshot'
+import { type IosUi, readIosUi } from './ui'
+
+export interface CheckedIos {
+  check: ScreenCheck
+  ui: IosUi
+  /** The screenshot of the checked screen, when one was taken. */
+  png?: Buffer
+}
+
+/** The inset rule with no probe: it can't run, and says why. */
+function noInsetRule(target: IosTarget, why: string): RuleResult {
+  return {
+    rule: 'inset',
+    passed: true,
+    checked: 0,
+    findings: [],
+    warnings: [
+      `The inset rule didn't run: ${why}, and on ${target.name} loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app.`,
+    ],
+  }
+}
+
+/**
+ * Runs the rules on a screen that `readIosUi` gave. The safe area comes
+ * from the probe; with none, the inset rule doesn't run (`safeAreaSource:
+ * "none"`), and the others take no insets. A screenshot comes when the
+ * `centred` rule runs or `shot` asks for one; it must have the size of the
+ * tree's screen, else `not_idle`.
+ */
+export async function checkIosUi(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  ui: IosUi,
+  names: readonly RuleName[],
+  options: CheckOptions = {},
+  shot = false,
+): Promise<CheckedIos> {
+  let safeArea = NO_INSETS
+  let warnings: string[] = []
+  let noProbe: string | undefined
+  try {
+    const reading = insetsOfIosUi(target, ui)
+    safeArea = reading.safeArea
+    warnings = reading.warnings
+  } catch (error) {
+    if (!(error instanceof LoupeError && error.code === 'unsupported')) {
+      throw error
+    }
+    noProbe = ui.probe
+      ? "the app's probe gives no insets"
+      : 'the screen shows no probe'
+  }
+
+  let png: Buffer | undefined
+  let image: Image | undefined
+  if (shot || names.includes('centred')) {
+    png = (await captureIos(runner, target, app)).png
+    image = decodeCapture(png)
+    const { pixels } = ui.display
+    if (image.width !== pixels.width || image.height !== pixels.height) {
+      throw new LoupeError(
+        'not_idle',
+        `The screen turned between the tree and the screenshot (${pixels.width} × ${pixels.height} px, then ${image.width} × ${image.height} px). Wait until it's still, then try again.`,
+      )
+    }
+  }
+  const screen = {
+    platform: 'ios' as const,
+    display: ui.display,
+    app: ui.app,
+    nodes: ui.nodes,
+    direction: ui.probe?.report?.direction,
+    insets: { safeArea },
+    image,
+  }
+  const results = names.map((name) =>
+    name === 'inset' && noProbe
+      ? noInsetRule(target, noProbe)
+      : RULE_CHECKS[name](screen, options),
+  )
+  return {
+    check: {
+      ...ui.display,
+      app: ui.app,
+      safeAreaSource: noProbe ? 'none' : 'probe',
+      passed: results.every((result) => result.passed),
+      results,
+      warnings,
+    },
+    ui,
+    png,
+  }
+}
+
+/** Reads the screen while `app` is in front, and runs the rules on it. */
+export async function checkIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  names: readonly RuleName[],
+  options: CheckOptions = {},
+  shot = false,
+): Promise<CheckedIos> {
+  const ui = await readIosUi(runner, target, app)
+  return checkIosUi(runner, target, app, ui, names, options, shot)
+}

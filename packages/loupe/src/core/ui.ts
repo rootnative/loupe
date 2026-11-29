@@ -59,6 +59,10 @@ export type UiNode = z.infer<typeof uiNodeSchema>
 export type Axis = 'x' | 'y'
 
 const EXPO_GO_ANDROID = 'host.exp.exponent'
+const EXPO_GO_IOS = 'host.exp.Exponent'
+
+/** The gear of Expo Go's "Tools" button on iOS, in a window of its own. */
+const EXPO_GO_GEAR = 'gearshape.fill'
 
 /**
  * True for a view of the app itself in an Android tree: its class is
@@ -73,15 +77,29 @@ function isAndroidView(node: UiNode): boolean {
  * label) when the app is Expo Go. A fresh Expo Go shows the label for a few
  * seconds, so the overlay can change while the app keeps still. On Android
  * it's a node whose class isn't `android.*`: the app's views are all
- * `android.*`. Only the Android tree marks it: an iOS tree gives false.
+ * `android.*`. On iOS it's the gear image, in a window of its own: the only
+ * node there with a label.
  */
 export function isExpoGoOverlay(
   node: UiNode,
   app: string | undefined,
   platform: Platform,
 ): boolean {
+  return platform === 'android'
+    ? app === EXPO_GO_ANDROID && !isAndroidView(node)
+    : app === EXPO_GO_IOS && node.id === EXPO_GO_GEAR
+}
+
+/**
+ * True for a scroll indicator that XCUITest adds to the iOS tree, for
+ * example "Vertical scroll bar, 1 page": it isn't part of the layout. The
+ * label is in the language of the simulator; this reads English.
+ */
+export function isScrollIndicator(node: UiNode, platform: Platform): boolean {
   return (
-    platform === 'android' && app === EXPO_GO_ANDROID && !isAndroidView(node)
+    platform === 'ios' &&
+    node.type === 'other' &&
+    /^(Vertical|Horizontal) scroll bar, \d+ pages?$/.test(node.label ?? '')
   )
 }
 

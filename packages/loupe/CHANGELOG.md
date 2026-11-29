@@ -19,6 +19,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 - **`theme` works on an iOS simulator**: with no theme it reads the appearance (`simctl ui … appearance`), and with `app` it sets light or dark, reads it back, and waits until the app's probe shows it, as on Android.
 - **`dismiss` works on an iOS simulator**, with `app`. It closes, from the top, an alert of iOS over the app (layer `system-alert`, for example the "Open in …?" of a link or a permission), an alert of the app, and the share sheet, each with a tap (`tap-button`, or `tap-outside` above a sheet with no Close button). It taps only a button that cancels: Cancel, Close, Not Now, Don’t Allow, or the only button; an alert with none, and the keyboard, end the call as `next`, with the reason in `warnings`.
 - **`scroll-to` works on an iOS simulator**, with `app`. An iOS list keeps the speed of a touch through a hold and flings at the lift, so on iOS each drag is slow (800 ms), and loupe reads until the list keeps still before it looks for the element.
+- **`check` works on an iOS simulator**, with `app`, with each rule. `touch-target` asks 44 × 44 pt there, as Apple does, and the messages give pt. `inset` runs only with the probe: with none, the check says `safeAreaSource: "none"`, and `inset` gives a warning and no findings. The rules leave out Expo Go's gear and the scroll bars of the iOS tree.
+- **`background` on iOS presses home once more** when the app is still in front 3 s after the first press: iOS can miss one.
 - `pinch` stays on Android emulators. On an iOS simulator it gives `unsupported` with the reason: XCUITest pinches an element around its own centre, so it can't take the point, the span, the angle and the turn of a loupe pinch.
 - `rotate` takes `app` on Android too. With it, loupe rotates only while that app is in front.
 - The runner listens on 127.0.0.1 only, and takes only requests with a token that loupe makes at each start. loupe keeps the port and the token, and the log of `xcodebuild`, in `~/Library/Caches/loupe`.
@@ -27,6 +29,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 - In the JSON of `double-tap`, `gap` is optional, and in the JSON of `drag`, `moveTime` is optional: iOS leaves them out.
 - In the JSON of `insets`, `systemBars`, `cutout` and `cutoutRects` are optional: iOS leaves them out. Android gives them as before.
+- In the JSON of `check`, `safeAreaSource` can be `none`: an iOS screen with no probe.
 - `CommandContext` has `spawnDetached`, which starts a tool that stays after the command. `createContext()` sets it. A context that you build by hand needs it.
 
 ### Fixed

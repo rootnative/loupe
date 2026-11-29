@@ -11,7 +11,13 @@ import { LoupeError } from './errors'
 import { type ColumnSpan, inkColumns } from './ink'
 import { EDGES, type Edge, type InsetsReading } from './insets'
 import { type Image, type PixelRect } from './png'
-import { type Axis, isExpoGoOverlay, scrollAxisOf, type UiNode } from './ui'
+import {
+  type Axis,
+  isExpoGoOverlay,
+  isScrollIndicator,
+  scrollAxisOf,
+  type UiNode,
+} from './ui'
 import {
   containsRect,
   intersection,
@@ -19,6 +25,8 @@ import {
   type Rect,
   rectRight,
   round2,
+  type Unit,
+  unitOf,
 } from './units'
 
 export const RULES = [
@@ -31,8 +39,11 @@ export const RULES = [
 
 export type RuleName = (typeof RULES)[number]
 
-/** The smallest touch target on Android, in dp (48 × 48). */
-export const MIN_TOUCH_TARGET = 48
+/** The smallest touch target: 48 × 48 dp on Android, 44 × 44 pt on iOS. */
+export const MIN_TOUCH_TARGET: Readonly<Record<Platform, number>> = {
+  android: 48,
+  ios: 44,
+}
 
 /**
  * A touch target at most this much under the minimum can be whole with a
@@ -82,8 +93,10 @@ export type RuleResult = z.infer<typeof ruleResultSchema>
 export const screenCheckSchema = displaySchema.extend({
   app: z.string().optional().describe('The package of the window in the tree.'),
   safeAreaSource: z
-    .enum(['probe', 'dumpsys'])
-    .describe('Where the safe area comes from, as in `insets`.'),
+    .enum(['probe', 'dumpsys', 'none'])
+    .describe(
+      "Where the safe area comes from, as in `insets`. none: an iOS screen with no probe, where the inset rule doesn't run.",
+    ),
   passed: z.boolean().describe('True when every rule passed.'),
   results: z.array(ruleResultSchema),
   warnings: z.array(z.string()),
@@ -105,7 +118,8 @@ export interface ScreenTree {
 
 /** One screen, as the rules see it. */
 export interface CheckedScreen extends ScreenTree {
-  insets: InsetsReading
+  /** The safe area, and on Android the shapes of the cutout. */
+  insets: Pick<InsetsReading, 'safeArea' | 'cutoutRects'>
   /**
    * A screenshot of the same screen, in px. `centred` finds the ink of a
    * text in it; with no image, it takes the whole frame as the ink.
@@ -130,7 +144,8 @@ interface Placed {
 
 /**
  * Each node that the rules can look at. In Expo Go, the subtree of its own
- * overlay (the "Tools" button) is left out.
+ * overlay (the "Tools" button) is left out, and so are the scroll
+ * indicators of an iOS tree.
  */
 function place(screen: ScreenTree): Placed[] {
   const placed: Placed[] = []
@@ -139,7 +154,12 @@ function place(screen: ScreenTree): Placed[] {
     scrollAxes: ReadonlySet<Axis>,
   ): void => {
     for (const node of nodes) {
-      if (isExpoGoOverlay(node, screen.app, screen.platform)) continue
+      if (
+        isExpoGoOverlay(node, screen.app, screen.platform) ||
+        isScrollIndicator(node, screen.platform)
+      ) {
+        continue
+      }
       placed.push({ node, siblings: nodes, scrollAxes })
       const inner = node.scrollable
         ? new Set([...scrollAxes, scrollAxisOf(node, screen.platform)])
@@ -301,7 +321,8 @@ export function checkInset(screen: CheckedScreen): RuleResult {
       (rect) => intersection(node.frame, rect) !== null,
     )
     const parts = edges.map(
-      (edge) => `${round2(reach[edge])} dp into the ${edge} inset`,
+      (edge) =>
+        `${round2(reach[edge])} ${unitOf(screen.platform)} into the ${edge} inset`,
     )
     return [
       {
@@ -324,7 +345,7 @@ export function checkInset(screen: CheckedScreen): RuleResult {
 
 /**
  * `touch-target`: an element that takes a touch is smaller than 48 dp on
- * an axis. On an axis where it touches the edge of the screen or of the
+ * an axis (44 pt on iOS). On an axis where it touches the edge of the screen or of the
  * tree, uiautomator may have clipped it, so that axis doesn't count. From
  * 40 dp up (`HIT_SLOP_BAND`) it's a warning: a hitSlop can make it whole.
  */
@@ -337,6 +358,8 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const areas = [screenRect(screen), treeArea(screen)]
   const findings: Finding[] = []
   const warnings: string[] = []
+  const min = MIN_TOUCH_TARGET[screen.platform]
+  const unit = unitOf(screen.platform)
 
   for (const { node } of checked) {
     const clipped = new Set(
@@ -350,20 +373,20 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
       ...(clipped.has('y') ? [] : [height]),
     ]
     const smallest = Math.min(...trusted)
-    if (smallest >= MIN_TOUCH_TARGET - near) continue
+    if (smallest >= min - near) continue
 
-    const size = `${name(node)} is ${round2(width)} × ${round2(height)} dp`
-    if (smallest >= MIN_TOUCH_TARGET - HIT_SLOP_BAND - near) {
-      const slop = (MIN_TOUCH_TARGET - smallest) / 2
+    const size = `${name(node)} is ${round2(width)} × ${round2(height)} ${unit}`
+    if (smallest >= min - HIT_SLOP_BAND - near) {
+      const slop = (min - smallest) / 2
       warnings.push(
-        `${size}; a hitSlop of ${round2(slop)} dp on each side makes it ${round2(width + 2 * slop)} × ${round2(height + 2 * slop)} dp, but the tree doesn't show hitSlop.`,
+        `${size}; a hitSlop of ${round2(slop)} ${unit} on each side makes it ${round2(width + 2 * slop)} × ${round2(height + 2 * slop)} ${unit}, but the tree doesn't show hitSlop.`,
       )
       continue
     }
     findings.push({
       element: toElement(node),
-      message: `${size}; a touch target needs ${MIN_TOUCH_TARGET} × ${MIN_TOUCH_TARGET} dp.`,
-      details: { width, height, min: MIN_TOUCH_TARGET },
+      message: `${size}; a touch target needs ${min} × ${min} ${unit}.`,
+      details: { width, height, min },
     })
   }
   return {
@@ -432,7 +455,7 @@ export function checkOverflow(screen: CheckedScreen): RuleResult {
           return [
             {
               element: toElement(node),
-              message: `${name(node)} is cut at the ${edge} edge of the screen: ${round2(visible)} dp shows, and its siblings are ${round2(full)} dp.`,
+              message: `${name(node)} is cut at the ${edge} edge of the screen: ${round2(visible)} ${unitOf(screen.platform)} shows, and its siblings are ${round2(full)} ${unitOf(screen.platform)}.`,
               details: { visible, siblings: full },
             },
           ]
@@ -590,8 +613,8 @@ function offCentre({ ink, container }: Centring): number {
   return (ink.from + ink.to) / 2 - (x + width / 2)
 }
 
-function describeOff(off: number, container: UiNode): string {
-  return `${round2(Math.abs(off))} dp ${off < 0 ? 'left' : 'right'} of the centre of its container, ${name(container)}`
+function describeOff(off: number, container: UiNode, unit: Unit): string {
+  return `${round2(Math.abs(off))} ${unit} ${off < 0 ? 'left' : 'right'} of the centre of its container, ${name(container)}`
 }
 
 function centreDetails(
@@ -655,7 +678,7 @@ export function checkCentred(
     if (Math.abs(off) > CENTRE_TOLERANCE) {
       findings.push({
         element: toElement(node),
-        message: `${name(node)} is ${describeOff(off, centring.container)}.`,
+        message: `${name(node)} is ${describeOff(off, centring.container, unitOf(screen.platform))}.`,
         details: centreDetails(centring, off),
       })
     }
@@ -679,7 +702,7 @@ export function checkCentred(
     if (Math.abs(off) > CENTRE_TOLERANCE) {
       findings.push({
         element: toElement(node),
-        message: `${name(node)} sits between ${name(left)} and ${name(right)}, clear of both, but ${describeOff(off, container)}.`,
+        message: `${name(node)} sits between ${name(left)} and ${name(right)}, clear of both, but ${describeOff(off, container, unitOf(screen.platform))}.`,
         details: { ...centreDetails(centring, off), leftGap, rightGap },
       })
     }
@@ -754,8 +777,8 @@ function knownEdges(
   }
 }
 
-function describeSpan(from: number, to: number): string {
-  return `${round2(from)}–${round2(to)} dp`
+function describeSpan(from: number, to: number, unit: Unit): string {
+  return `${round2(from)}–${round2(to)} ${unit}`
 }
 
 /** A place along x, with the edges that are known. */
@@ -791,6 +814,7 @@ export function checkMirrored(
     )
   }
   const near = tolerance(screen)
+  const unit = unitOf(screen.platform)
   const { width } = screen.display.size
   const { safeArea } = screen.insets
   const insideSafe = (frame: Rect) =>
@@ -859,7 +883,7 @@ export function checkMirrored(
     return [
       {
         element: toElement(node),
-        message: `${name(node)} sits at ${describeSpan(node.frame.x, rectRight(node.frame))} in ${labelOf(subject)}. ${there} puts it at ${describeSpan(from, to)}, so mirrored it belongs at ${describeSpan(expected.left, expected.right)}.`,
+        message: `${name(node)} sits at ${describeSpan(node.frame.x, rectRight(node.frame), unit)} in ${labelOf(subject)}. ${there} puts it at ${describeSpan(from, to, unit)}, so mirrored it belongs at ${describeSpan(expected.left, expected.right, unit)}.`,
         details: {
           from: node.frame.x,
           to: rectRight(node.frame),

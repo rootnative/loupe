@@ -32,16 +32,16 @@ schema, so this skill doesn't repeat them. loupe works on Android 11
    serial or the AVD name of an Android device. On an iOS simulator (its
    UDID or its name), only `devices`, `screenshot`, `rotate`, `ui`,
    `insets`, `wait`, `tap`, `double-tap`, `hold`, `swipe`, `drag`, `type`,
-   `key`, `open-url`, `background`, `foreground`, `theme`, `dismiss` and
-   `scroll-to` work so far, and each other command gives `unsupported`. The
-   first of them on a simulator starts loupe's runner there, which can take
-   more than 5 minutes on a busy Mac. loupe waits up to 10 minutes for it.
-   `insets` on iOS reads only the app's probe. In the iOS tree, a static
-   text has its words in `text`, `id` is the testID, and a touchable view
-   with no role (a plain `Pressable`) isn't `clickable`. `pinch` and
-   `drag --shot` stay on Android. On iOS, `dismiss` closes an alert only
-   with a button that cancels it (Cancel, Close, Not Now, Don’t Allow), and
-   stops at the keyboard.
+   `key`, `open-url`, `background`, `foreground`, `theme`, `dismiss`,
+   `scroll-to` and `check` work so far, and each other command gives
+   `unsupported`. The first of them on a simulator starts loupe's runner
+   there, which can take more than 5 minutes on a busy Mac. loupe waits up
+   to 10 minutes for it. `insets` on iOS reads only the app's probe. In the
+   iOS tree, a static text has its words in `text`, `id` is the testID, and
+   a touchable view with no role (a plain `Pressable`) isn't `clickable`.
+   `pinch` and `drag --shot` stay on Android. On iOS, `dismiss` closes an
+   alert only with a button that cancels it (Cancel, Close, Not Now, Don’t
+   Allow), and stops at the keyboard.
 3. Give `app` in each call that reads or touches the screen. For Expo Go,
    it's `host.exp.exponent` on Android and `host.exp.Exponent` on iOS. On
    an iOS simulator, loupe needs it, and `com.apple.springboard` is the
@@ -129,10 +129,10 @@ fewer.
 
 | Rule | Fails when | What to look at |
 |---|---|---|
-| `inset` | An element with text, a label, or a touch sits under a system bar or the cutout, or outside the safe area. | The edge in the finding. In landscape, the left and the right insets can differ. A full-screen scrim doesn't count. |
+| `inset` | An element with text, a label, or a touch sits under a system bar or the cutout, or outside the safe area. | The edge in the finding. In landscape, the left and the right insets can differ. A full-screen scrim doesn't count. On iOS it runs only with the probe: with none, it gives a warning and no findings. |
 | `overflow` | An element at a screen edge is shorter than the elements like it in its row or column: the edge cuts it. | The row or the column of the element. Let it wrap or scroll, or make its items smaller. |
 | `centred` | A text with an element on each side is more than 4 dp from the centre of its container. | Centre the text in the whole bar, not in the space between the side items. Name a text with `centred`, `centredLabel`, or `centredId` to check it. |
-| `touch-target` | An element that you can press is smaller than 48 × 48 dp. | From 40 dp, loupe gives a warning, not a finding: the tree doesn't show `hitSlop`. Look in the code for a `hitSlop` that makes it 48 dp. |
+| `touch-target` | An element that you can press is smaller than 48 × 48 dp (44 × 44 pt on iOS). | From 40 dp, loupe gives a warning, not a finding: the tree doesn't show `hitSlop`. Look in the code for a `hitSlop` that makes it 48 dp. |
 | `mirrored` | In RTL, an element sits where LTR puts it. | It runs only with `mirrorOf` (see below). |
 
 To check `mirrored`:

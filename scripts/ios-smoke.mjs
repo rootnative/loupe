@@ -18,10 +18,11 @@
 // and `drag` scroll the list of Settings, `scroll-to` finds a row there, and
 // `drag --shot` and `pinch` give `unsupported`; `background` and
 // `foreground` switch Settings, and `open-url` opens a page in Safari;
-// `dismiss` closes its share sheet; `theme` sets dark and light; `rotate`
-// turns Safari to landscape-right and back, gives `orientation_locked` for
-// the home screen and turns the device back, and needs `app`; a command with
-// no iOS part gives `unsupported`.
+// `dismiss` closes its share sheet; `check` runs the rules on Safari with no
+// probe; `theme` sets dark and light; `rotate` turns Safari to
+// landscape-right and back, gives `orientation_locked` for the home screen
+// and turns the device back, and needs `app`; a command with no iOS part
+// gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -823,10 +824,35 @@ try {
     key.error?.code,
   )
   const checked = loupe('check', '--device', udid, '--app', SAFARI)
+  const inset = checked.ok
+    ? checked.data.results.find(({ rule }) => rule === 'inset')
+    : undefined
+  check(
+    'check runs the rules on Safari, and says that inset needs a probe',
+    checked.ok &&
+      checked.data.safeAreaSource === 'none' &&
+      checked.data.results.length === 4 &&
+      inset?.checked === 0 &&
+      inset.warnings?.length === 1,
+    checked.ok
+      ? checked.data.results
+          .map(({ rule, findings }) => `${rule} ${findings.length}`)
+          .join(', ')
+      : JSON.stringify(checked.error),
+  )
+  const measured = loupe(
+    'measure',
+    '--row',
+    '100',
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
   check(
     'a command with no iOS part gives unsupported',
-    checked.ok === false && checked.error.code === 'unsupported',
-    checked.error?.code,
+    measured.ok === false && measured.error.code === 'unsupported',
+    measured.error?.code,
   )
 
   const quit = await ask(record.port, {

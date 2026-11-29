@@ -13,9 +13,16 @@ import { appField, deviceField } from '../core/device'
 import { describeDisplay } from '../core/display'
 import { type Selector } from '../core/element'
 import { LoupeError } from '../core/errors'
+import { type DisplayState } from '../core/display'
+import { type ProbeReading } from '../core/probe'
+import { type Platform } from '../core/units'
 import { checkAndroidUi } from '../drivers/android/check'
-import { selectAndroidOnly } from '../drivers/select'
-import { type AndroidUi, readAndroidUi } from '../drivers/android/ui'
+import { readAndroidUi } from '../drivers/android/ui'
+import { checkIosUi } from '../drivers/ios/check'
+import { requireIosApp } from '../drivers/ios/display'
+import { withRunner } from '../drivers/ios/runner'
+import { readIosUi } from '../drivers/ios/ui'
+import { selectDevice } from '../drivers/select'
 import { uiCommand } from './ui'
 
 const centredField = (by: string) =>
@@ -70,7 +77,8 @@ async function readSavedUi(file: string): Promise<SavedUi> {
 function otherDirection(
   file: string,
   saved: SavedUi,
-  ui: AndroidUi,
+  ui: { display: DisplayState; app?: string; probe?: ProbeReading },
+  platform: Platform,
 ): ScreenTree {
   const here = ui.probe?.report
   if (
@@ -102,7 +110,7 @@ function otherDirection(
     )
   }
   return {
-    platform: 'android',
+    platform,
     display: saved,
     app: saved.app,
     nodes: saved.nodes,
@@ -166,17 +174,36 @@ export const checkCommand = defineCommand({
     }
     const saved = input.mirrorOf ? await readSavedUi(input.mirrorOf) : undefined
 
-    const target = await selectAndroidOnly(context, input.device)
-    const ui = await readAndroidUi(target, input.app)
-    const mirrorOf =
-      saved && input.mirrorOf
-        ? otherDirection(input.mirrorOf, saved, ui)
-        : undefined
-    const { check } = await checkAndroidUi(target, input.app, ui, names, {
-      centred,
-      mirrorOf,
+    const mirrorOfFile = input.mirrorOf
+    const selected = await selectDevice(context, input.device)
+    if (selected.platform === 'android') {
+      const { target } = selected
+      const ui = await readAndroidUi(target, input.app)
+      const mirrorOf =
+        saved && mirrorOfFile
+          ? otherDirection(mirrorOfFile, saved, ui, 'android')
+          : undefined
+      const { check } = await checkAndroidUi(target, input.app, ui, names, {
+        centred,
+        mirrorOf,
+      })
+      return check
+    }
+
+    const { target } = selected
+    const app = requireIosApp(target, input.app)
+    return withRunner(context, target, async (runner) => {
+      const ui = await readIosUi(runner, target, app)
+      const mirrorOf =
+        saved && mirrorOfFile
+          ? otherDirection(mirrorOfFile, saved, ui, 'ios')
+          : undefined
+      const { check } = await checkIosUi(runner, target, app, ui, names, {
+        centred,
+        mirrorOf,
+      })
+      return check
     })
-    return check
   },
   passed: (check) => check.passed,
   format: (check) =>

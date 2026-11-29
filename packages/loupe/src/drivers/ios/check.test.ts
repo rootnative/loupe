@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import { recordedIos, recordedIosText } from '../../testing/fixtures'
+import { fakeRunner } from '../../testing/ios-runner'
+import { type IosTarget } from '../select'
+import { checkIosUi } from './check'
+import { iosTreeOf } from './ui'
+
+const TARGET: IosTarget = {
+  udid: 'AAAAAAAA-0000-4000-8000-000000000001',
+  name: 'iPhone 16 Pro',
+  os: 'iOS 18.6',
+}
+const EXPO_GO = 'host.exp.Exponent'
+const SHOTS = 'intel/b/screens/centred-defect'
+
+const LANDSCAPE = {
+  orientation: 'landscape-left' as const,
+  size: { width: 874, height: 402 },
+  pixels: { width: 2622, height: 1206 },
+  scale: 3,
+}
+
+/** The recorded `/centred/defect` screen of the probe app in landscape. */
+function centredDefect() {
+  const tree = (
+    JSON.parse(recordedIosText(`${SHOTS}/landscapeLeft.tree.json`)) as {
+      tree: unknown
+    }
+  ).tree
+  return { display: LANDSCAPE, app: EXPO_GO, ...iosTreeOf(tree, TARGET) }
+}
+
+/** A runner that gives the recorded screenshot of the same screen. */
+function shotRunner() {
+  return fakeRunner({
+    display: {
+      orientation: 'landscapeLeft',
+      state: 'runningForeground',
+      frame: { x: 0, y: 0, width: 874, height: 402 },
+      scale: 3,
+    },
+    screenshot: {
+      png: recordedIos(`${SHOTS}/landscapeLeft.png`).toString('base64'),
+    },
+  })
+}
+
+describe('checkIosUi', () => {
+  it('finds the centred defect of the recorded probe app screen', async () => {
+    const { runner } = shotRunner()
+    const { check } = await checkIosUi(
+      runner,
+      TARGET,
+      EXPO_GO,
+      centredDefect(),
+      ['centred'],
+    )
+
+    expect(check.safeAreaSource).toBe('probe')
+    expect(check.passed).toBe(false)
+    const [centred] = check.results
+    expect(centred?.findings[0]?.element.text).toBe('Centred title')
+    expect(centred?.findings[0]?.message).toMatch(
+      /pt (left|right) of the centre/,
+    )
+  }, 30_000)
+
+  it("leaves Expo Go's gear and the scroll bars out of the rules", async () => {
+    const { runner } = fakeRunner({})
+    const { check } = await checkIosUi(
+      runner,
+      TARGET,
+      EXPO_GO,
+      centredDefect(),
+      ['inset', 'overflow', 'touch-target'],
+    )
+    const named = check.results.flatMap((result) =>
+      result.findings.map(({ element }) => element.id ?? element.label),
+    )
+
+    expect(named).not.toContain('gearshape.fill')
+    expect(named.some((name) => name?.includes('scroll bar'))).toBe(false)
+  })
+
+  it("doesn't run the inset rule with no probe, and says why", async () => {
+    const { runner } = fakeRunner({})
+    const ui = { ...centredDefect(), probe: undefined }
+    const { check } = await checkIosUi(runner, TARGET, EXPO_GO, ui, [
+      'inset',
+      'overflow',
+    ])
+
+    expect(check.safeAreaSource).toBe('none')
+    expect(check.results[0]).toEqual({
+      rule: 'inset',
+      passed: true,
+      checked: 0,
+      findings: [],
+      warnings: [
+        "The inset rule didn't run: the screen shows no probe, and on iPhone 16 Pro loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app.",
+      ],
+    })
+    expect(check.results[1]?.rule).toBe('overflow')
+  })
+})

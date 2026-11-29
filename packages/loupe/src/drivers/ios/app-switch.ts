@@ -28,6 +28,12 @@ export interface IosBackground {
 
 /** How long an app takes to leave the front, or to come back. */
 const SWITCH_TIMEOUT_MS = 10_000
+/**
+ * iOS can miss a home press: in CI run 46259947157, Settings stayed in
+ * front for 10 s after one, right after a scroll. After this time loupe
+ * presses home once more.
+ */
+const HOME_AGAIN_MS = 3000
 const POLL_MS = 250
 /** XCUITest waits until the app is idle before it answers. */
 const REQUEST_TIMEOUT_MS = 60_000
@@ -41,13 +47,14 @@ async function inFront(runner: RunnerClient, app: string): Promise<boolean> {
   return state === 'runningForeground'
 }
 
-/** Reads until `inFront` gives `wanted`, for `SWITCH_TIMEOUT_MS` at most. */
+/** Reads until `inFront` gives `wanted`, for `limit` ms at most. */
 async function until(
   runner: RunnerClient,
   app: string,
   wanted: boolean,
+  limit = SWITCH_TIMEOUT_MS,
 ): Promise<boolean> {
-  const deadline = Date.now() + SWITCH_TIMEOUT_MS
+  const deadline = Date.now() + limit
   for (;;) {
     if ((await inFront(runner, app)) === wanted) return true
     if (Date.now() >= deadline) return false
@@ -100,13 +107,18 @@ export async function backgroundIos(
     )
   }
   await readIosDisplay(runner, target, app)
-  await runner.request({ cmd: 'home' }, { timeout: REQUEST_TIMEOUT_MS })
+  const pressHome = () =>
+    runner.request({ cmd: 'home' }, { timeout: REQUEST_TIMEOUT_MS })
+  await pressHome()
   const home = Date.now()
-  if (!(await until(runner, app, false))) {
-    throw new LoupeError(
-      'timeout',
-      `${app} stayed in front of ${target.name} for ${SWITCH_TIMEOUT_MS / 1000} s after the home button.`,
-    )
+  if (!(await until(runner, app, false, HOME_AGAIN_MS))) {
+    await pressHome()
+    if (!(await until(runner, app, false))) {
+      throw new LoupeError(
+        'timeout',
+        `${app} stayed in front of ${target.name} after the home button, pressed two times.`,
+      )
+    }
   }
   if (forMs === undefined) return { app }
 

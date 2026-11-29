@@ -30,16 +30,8 @@ function screen(nodes: UiNode[], app = 'com.example.app'): CheckedScreen {
     app,
     nodes,
     insets: {
-      orientation: 'landscape-left',
-      size: SIZE,
-      pixels: { width: 1800, height: 800 },
-      scale: 2,
-      source: 'probe',
       safeArea,
-      systemBars: { top: 24, right: 0, bottom: 24, left: 0 },
-      cutout: { top: 0, right: 0, bottom: 0, left: 50 },
       cutoutRects: [{ x: 0, y: 300, width: 50, height: 60 }],
-      warnings: [],
     },
   }
 }
@@ -231,6 +223,27 @@ describe('isOverlay', () => {
 })
 
 describe('checkTouchTarget', () => {
+  it('needs 44 × 44 pt on iOS, and names pt', () => {
+    const result = checkTouchTarget({
+      ...screen([
+        root([
+          node([100, 100, 30, 30], { label: 'Close', clickable: true }),
+          node([200, 100, 44, 44], { label: 'Done', clickable: true }),
+        ]),
+      ]),
+      platform: 'ios',
+    })
+
+    expect(result.findings).toEqual([
+      {
+        element: expect.objectContaining({ label: 'Close' }),
+        message:
+          'label "Close" is 30 × 30 pt; a touch target needs 44 × 44 pt.',
+        details: { width: 30, height: 30, min: 44 },
+      },
+    ])
+  })
+
   it('finds a touch target under 40 dp', () => {
     const result = checkTouchTarget(
       screen([

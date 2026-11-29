@@ -10,10 +10,10 @@ with a guess from a screenshot.
 > loupe is in alpha, and it drives Android only for now. On an iOS
 > simulator, only `devices`, `screenshot`, `rotate`, `ui`, `insets`, `wait`,
 > `tap`, `double-tap`, `hold`, `swipe`, `drag`, `type`, `key`, `open-url`,
-> `background`, `foreground`, `theme`, `dismiss` and `scroll-to` work, and
-> each of them but `devices` needs `--app` (the bundle id of the app in
-> front, or `com.apple.springboard` for the home screen). A new version can
-> change the commands, their options, and their JSON.
+> `background`, `foreground`, `theme`, `dismiss`, `scroll-to` and `check`
+> work, and each of them but `devices` needs `--app` (the bundle id of the
+> app in front, or `com.apple.springboard` for the home screen). A new
+> version can change the commands, their options, and their JSON.
 
 
 
@@ -139,10 +139,10 @@ the end.
 
 | Rule | Fails when |
 | --- | --- |
-| `inset` | An element with text, a label, or a touch sits under a system bar or the cutout, or outside the safe area. |
+| `inset` | An element with text, a label, or a touch sits under a system bar or the cutout, or outside the safe area. On iOS it runs only with the probe. |
 | `overflow` | An element at a screen edge is shorter than the elements like it in its row or column: the edge cuts it. |
 | `centred` | A text with an element on each side is more than 4 dp from the centre of its container. |
-| `touch-target` | An element that you can press is smaller than 48 × 48 dp. From 40 dp, loupe gives a warning: a `hitSlop` can make it whole. |
+| `touch-target` | An element that you can press is smaller than 48 × 48 dp (44 × 44 pt on iOS). From 40 dp, loupe gives a warning: a `hitSlop` can make it whole. |
 | `mirrored` | In RTL, an element sits where LTR puts it. Save the other direction with `ui --out <file>`, then run `check --mirror-of <file>`. |
 
 Each finding gives the element and its numbers in dp.
@@ -153,7 +153,7 @@ Each finding gives the element and its numbers in dp.
 | --- | --- |
 | `devices` | List the Android emulators and devices, the AVDs that don't run, and on a Mac the iOS simulators. |
 | `open-url` | Open a link (a deep link or a web page), and wait until it opens. On an iOS simulator, with `--app`: loupe waits until that app is in front, and answers iOS's "Open in …?" for it. |
-| `check` | Check the screen for layout defects with the rules above. |
+| `check` | Check the screen for layout defects with the rules above. It works on an iOS simulator too, with `--app`; there the `inset` rule needs the probe. |
 | `sweep` | Open each link in each orientation and theme, check each screen, and write a report, the screenshots, and a contact sheet of each variant. |
 | `screenshot` | Save the screen as a PNG file, upright in each orientation. It works on an iOS simulator too, with `--app`. |
 | `ui` | Read the accessibility tree of the screen, with frames in dp (pt on iOS). It works on an iOS simulator too, with `--app`. |
