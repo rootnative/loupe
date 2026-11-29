@@ -17,10 +17,10 @@
 // opens the menu of the Safari icon; `double-tap` runs in Safari; `swipe`
 // and `drag` scroll the list of Settings, and `drag --shot` and `pinch` give
 // `unsupported`; `background` and `foreground` switch Settings, and
-// `open-url` opens a page in Safari; `theme` sets dark and light; `rotate`
-// turns Safari to landscape-right and back, gives `orientation_locked` for
-// the home screen and turns the device back, and needs `app`; a command with
-// no iOS part gives `unsupported`.
+// `open-url` opens a page in Safari; `dismiss` closes its share sheet;
+// `theme` sets dark and light; `rotate` turns Safari to landscape-right and
+// back, gives `orientation_locked` for the home screen and turns the device
+// back, and needs `app`; a command with no iOS part gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -107,6 +107,9 @@ function ask(port, message) {
     socket.setEncoding('utf8')
     socket.setTimeout(30_000, () => socket.destroy(new Error('No answer.')))
     socket.once('error', reject)
+    // A runner that stops closes the connection with no answer: with no
+    // reject here, the script ends on an await that never settles.
+    socket.once('close', () => reject(new Error('Closed with no answer.')))
     socket.on('data', (chunk) => {
       buffer += chunk
       const end = buffer.indexOf('\n')
@@ -724,6 +727,42 @@ try {
     'open-url opens a web page in Safari, and waits until Safari is in front',
     link.ok && (await untilInFront(record, SAFARI)),
     link.ok ? `${link.ms} ms` : JSON.stringify(link.error),
+  )
+
+  const share = loupe(
+    'tap',
+    '--label',
+    'Share',
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
+  // The share sheet shows in Safari's tree only once it has loaded.
+  const sheet = loupe(
+    'wait',
+    '--label',
+    'Close',
+    '--timeout',
+    '15000',
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
+  const dismissed = loupe('dismiss', '--device', udid, '--app', SAFARI)
+  const clear = loupe('dismiss', '--device', udid, '--app', SAFARI)
+  check(
+    'dismiss closes the share sheet, then finds nothing open',
+    share.ok &&
+      sheet.ok &&
+      dismissed.ok &&
+      dismissed.data.closed[0]?.layer === 'share-sheet' &&
+      clear.ok &&
+      clear.data.closed.length === 0,
+    dismissed.ok
+      ? JSON.stringify(dismissed.data.closed)
+      : JSON.stringify(share.error ?? sheet.error ?? dismissed.error),
   )
 
   const themeBefore = loupe('theme', '--device', udid)

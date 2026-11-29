@@ -1,6 +1,17 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { labelledOverlays } from '../../core/check'
 import { elementsOnScreen, findElement } from '../../core/element'
+import {
+  type Closed,
+  describeClosed,
+  type Dismissed,
+  type DismissOptions,
+  type DismissWay,
+  type Layer,
+  LAYER_NAMES,
+  MAX_LAYERS,
+  WAY_NAMES,
+} from '../../core/dismiss'
 import { LoupeError } from '../../core/errors'
 import { type Point, rectCentre } from '../../core/units'
 import { type AndroidTarget } from './devices'
@@ -17,109 +28,6 @@ import {
 } from './parse'
 import { onScreen } from './touch'
 import { readAndroidUi, readEachWindow, readWindowTree } from './ui'
-
-/**
- * The layers that `dismiss` closes: the keyboard, the "Try out your stylus"
- * sheet of Gboard's stylus mode, a dialog or a modal of the app, an overlay
- * that the app draws in its own window, the system share sheet, the
- * permission dialog, the notification shade (also with the quick settings
- * open), and an "isn't responding" dialog.
- */
-export const LAYERS = [
-  'keyboard',
-  'stylus-sheet',
-  'app-dialog',
-  'app-overlay',
-  'share-sheet',
-  'permission-dialog',
-  'notification-shade',
-  'not-responding',
-] as const
-
-export type Layer = (typeof LAYERS)[number]
-
-/**
- * How loupe closes a layer. `back`: the Back key. `escape`: the Escape key,
- * for the keyboard in Gboard's stylus mode, where Back also reaches the app.
- * `tap-cancel`: a tap on Cancel in the "Try out your stylus" sheet, which
- * Escape doesn't close. `collapse`: `cmd statusbar collapse`, which closes
- * the shade and the quick settings in one step; Back closes only one level
- * of the quick settings. `tap-wait`: a tap on "Wait" in an "isn't
- * responding" dialog, so the app gets more time.
- */
-export const DISMISS_WAYS = [
-  'back',
-  'escape',
-  'tap-cancel',
-  'collapse',
-  'tap-wait',
-] as const
-
-export type DismissWay = (typeof DISMISS_WAYS)[number]
-
-/** The most layers that one call closes, with `all`. */
-export const MAX_LAYERS = 5
-
-export interface Closed {
-  layer: Layer
-  /** The label of an `app-overlay`: its scrim or its outside-press region. */
-  label?: string
-  way: DismissWay
-  /** Milliseconds from the key, command or tap until the layer was gone. */
-  ms: number
-}
-
-export interface Dismissed {
-  /**
-   * The package under the layers. Left out when a layer still shows and
-   * there was no `app`.
-   */
-  app?: string
-  /** Each layer that loupe closed, from the top. Empty: none was open. */
-  closed: Closed[]
-  /** The layer that shows now, when loupe stopped before the app. */
-  next?: Layer
-  warnings?: string[]
-}
-
-export interface DismissOptions {
-  /** Close each layer, up to `MAX_LAYERS`. Default: only the top one. */
-  all?: boolean
-  /** Milliseconds to wait for a layer to go. Default: 5000. */
-  limit?: number
-  /** Milliseconds between two reads. Default: 250. */
-  interval?: number
-}
-
-const LAYER_NAMES: Record<Layer, string> = {
-  keyboard: 'the keyboard',
-  'stylus-sheet': `the keyboard's "Try out your stylus" sheet`,
-  'app-dialog': "the app's dialog",
-  'app-overlay': "the app's overlay",
-  'share-sheet': 'the share sheet',
-  'permission-dialog': 'the permission dialog',
-  'notification-shade': 'the notification shade',
-  'not-responding': `the "isn't responding" dialog`,
-}
-
-const WAY_NAMES: Record<DismissWay, string> = {
-  back: 'with Back',
-  escape: 'with Escape',
-  'tap-cancel': 'with a tap on Cancel',
-  collapse: 'with a status bar collapse',
-  'tap-wait': 'with a tap on Wait',
-}
-
-/** For a person, with no capital: `the share sheet`. */
-export function describeLayer(layer: Layer): string {
-  return LAYER_NAMES[layer]
-}
-
-/** For a person: `the share sheet with Back (152 ms)`. */
-export function describeClosed({ layer, label, way, ms }: Closed): string {
-  const named = label === undefined ? '' : ` "${label}"`
-  return `${LAYER_NAMES[layer]}${named} ${WAY_NAMES[way]} (${ms} ms)`
-}
 
 const SHARE_SHEET_PACKAGES = new Set(['android', 'com.android.intentresolver'])
 const IME_TYPES = new Set(['ime', 'ITYPE_IME'])

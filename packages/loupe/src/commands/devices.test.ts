@@ -158,7 +158,7 @@ describe('a device command on a Mac', () => {
 
     for (const [name, input] of [
       ['scroll-to', { text: 'General' }],
-      ['dismiss', {}],
+      ['check', {}],
     ] as const) {
       expect(
         await runCommand(
@@ -207,6 +207,7 @@ describe('a device command on a Mac', () => {
       ['open-url', { url: 'https://example.com' }],
       ['background', {}],
       ['theme', { theme: 'dark' }],
+      ['dismiss', {}],
     ] as const) {
       expect(
         await runCommand(

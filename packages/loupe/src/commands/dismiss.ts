@@ -2,23 +2,27 @@ import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { waitedSchema, waitFields, withWaited } from '../core/wait'
-import { selectAndroidOnly } from '../drivers/select'
 import {
   type Closed,
   describeClosed,
   describeLayer,
   DISMISS_WAYS,
-  dismissAndroid,
   type Layer,
   LAYERS,
   MAX_LAYERS,
-} from '../drivers/android/dismiss'
+} from '../core/dismiss'
+import { dismissAndroid } from '../drivers/android/dismiss'
 import { waitAfterAction } from '../drivers/android/wait'
+import { requireIosApp } from '../drivers/ios/display'
+import { dismissIos } from '../drivers/ios/dismiss'
+import { withRunner } from '../drivers/ios/runner'
+import { waitAfterActionIos } from '../drivers/ios/wait'
+import { selectDevice } from '../drivers/select'
 
 const layerSchema = z
   .enum(LAYERS)
   .describe(
-    `keyboard. stylus-sheet: the "Try out your stylus" sheet of Gboard's stylus mode, which a stylus touch starts (on an emulator, loupe's double-tap, drag and pinch are one). app-dialog: a dialog or a modal of the app. app-overlay: a menu, a sheet or a dialog that the app draws in its own window, found by its scrim or outside-press region: a node over the whole screen with a label and a touch. share-sheet: the system share sheet. permission-dialog: Android doesn't count Back as a denial, and the app's request can stay with no answer. notification-shade: also with the quick settings open. not-responding: an "isn't responding" dialog, of any app.`,
+    `keyboard. stylus-sheet: the "Try out your stylus" sheet of Gboard's stylus mode, which a stylus touch starts (on an emulator, loupe's double-tap, drag and pinch are one). app-dialog: a dialog or a modal of the app. app-overlay: a menu, a sheet or a dialog that the app draws in its own window, found by its scrim or outside-press region: a node over the whole screen with a label and a touch. share-sheet: the system share sheet. permission-dialog: Android doesn't count Back as a denial, and the app's request can stay with no answer. notification-shade: also with the quick settings open. not-responding: an "isn't responding" dialog, of any app. system-alert (iOS): an alert of iOS over the app, for example the "Open in …?" of a link or a permission; loupe closes it with Cancel, Close, Not Now or Don’t Allow, so a permission alert gets a no.`,
   )
 
 const closedSchema = z.object({
@@ -27,12 +31,12 @@ const closedSchema = z.object({
     .string()
     .optional()
     .describe(
-      'The label of the scrim or the outside-press region of an app-overlay.',
+      'The label of the scrim or the outside-press region of an app-overlay. On iOS, the label of the button that loupe tapped.',
     ),
   way: z
     .enum(DISMISS_WAYS)
     .describe(
-      `back: the Back key. escape: the Escape key, for the keyboard in Gboard's stylus mode, where Back also reaches the app. tap-cancel: a tap on Cancel in the stylus sheet. collapse: the status bar collapse, which closes the shade and the quick settings in one step. tap-wait: a tap on Wait in an "isn't responding" dialog, so the app gets more time.`,
+      `back: the Back key. escape: the Escape key, for the keyboard in Gboard's stylus mode, where Back also reaches the app. tap-cancel: a tap on Cancel in the stylus sheet. collapse: the status bar collapse, which closes the shade and the quick settings in one step. tap-wait: a tap on Wait in an "isn't responding" dialog, so the app gets more time. tap-button (iOS): a tap on the button that closes an alert or the share sheet, named in label. tap-outside (iOS): a tap above the share sheet.`,
     ),
   ms: z
     .number()
@@ -95,10 +99,26 @@ export const dismissCommand = defineCommand({
     warnings: z.array(z.string()).optional(),
   }),
   run: async ({ all, app, device, ...wait }, context) => {
-    const target = await selectAndroidOnly(context, device)
-    const result = await dismissAndroid(target, app, { all })
-    const waited = await waitAfterAction(target, app, wait, 'dismiss')
-    return { ...result, waited }
+    const selected = await selectDevice(context, device)
+    if (selected.platform === 'android') {
+      const { target } = selected
+      const result = await dismissAndroid(target, app, { all })
+      const waited = await waitAfterAction(target, app, wait, 'dismiss')
+      return { ...result, waited }
+    }
+    const { target } = selected
+    const inFront = requireIosApp(target, app)
+    return withRunner(context, target, async (runner) => {
+      const result = await dismissIos(runner, target, inFront, { all })
+      const waited = await waitAfterActionIos(
+        runner,
+        target,
+        inFront,
+        wait,
+        'dismiss',
+      )
+      return { ...result, waited }
+    })
   },
   format: ({ app, closed, next, waited, warnings }) =>
     [
