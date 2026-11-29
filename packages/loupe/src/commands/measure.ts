@@ -2,30 +2,24 @@ import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { describeDisplay, displaySchema } from '../core/display'
-import {
-  describeElement,
-  elementSchema,
-  findElement,
-  selectorFields,
-} from '../core/element'
-import { LoupeError } from '../core/errors'
+import { describeElement, elementSchema, selectorFields } from '../core/element'
 import { describeInsets } from '../core/insets'
 import {
-  colourRuns,
   describeRun,
   elementMeasureSchema,
-  joinShortRuns,
   lineSchema,
-  measureFrame,
+  measureElement,
+  measureLine,
   measureTargetOf,
-  runInDp,
 } from '../core/measure'
-import { decodeCapture } from '../core/screenshot'
 import { round2 } from '../core/units'
-import { selectAndroidOnly } from '../drivers/select'
 import { insetsOfUi } from '../drivers/android/insets'
 import { captureAndroid } from '../drivers/android/screenshot'
 import { readAndroidUi } from '../drivers/android/ui'
+import { requireIosApp } from '../drivers/ios/display'
+import { measureElementIos, measureLineIos } from '../drivers/ios/measure'
+import { withRunner } from '../drivers/ios/runner'
+import { selectDevice } from '../drivers/select'
 
 const DEFAULT_TOLERANCE = 8
 const DEFAULT_MIN_LENGTH = 1
@@ -85,8 +79,10 @@ export const measureCommand = defineCommand({
       .extend(elementMeasureSchema.shape)
       .extend({
         safeAreaSource: z
-          .enum(['probe', 'dumpsys'])
-          .describe('Where the safe area comes from, as in `insets`.'),
+          .enum(['probe', 'dumpsys', 'none'])
+          .describe(
+            'Where the safe area comes from, as in `insets`. none: an iOS screen with no probe; then the safe area is the whole screen.',
+          ),
       })
       .optional(),
     warnings: z.array(z.string()),
@@ -95,49 +91,45 @@ export const measureCommand = defineCommand({
     const { tolerance = DEFAULT_TOLERANCE, minLength = DEFAULT_MIN_LENGTH } =
       input
     const measured = measureTargetOf(input)
-    const target = await selectAndroidOnly(context, input.device)
+    const selected = await selectDevice(context, input.device)
 
-    if (measured.line) {
-      const { axis, at } = measured.line
-      const { png, display } = await captureAndroid(target, input.app)
-      const image = decodeCapture(png)
-      const pixel = Math.round(at * display.scale)
-      const length = axis === 'row' ? image.height : image.width
-      if (pixel >= length) {
-        throw new LoupeError(
-          'invalid_input',
-          `The ${axis} ${at} dp isn't on the screen: it ends at ${round2(length / display.scale)} dp in ${display.orientation}.`,
-        )
-      }
-      const runs = joinShortRuns(
-        colourRuns(image, axis, pixel, tolerance),
-        minLength * display.scale,
+    if (selected.platform === 'ios') {
+      const { target } = selected
+      const app = requireIosApp(target, input.app)
+      return withRunner(context, target, async (runner) =>
+        measured.line
+          ? await measureLineIos(
+              runner,
+              target,
+              app,
+              measured.line,
+              tolerance,
+              minLength,
+            )
+          : await measureElementIos(runner, target, app, measured.selector),
       )
+    }
+
+    const { target } = selected
+    if (measured.line) {
+      const capture = await captureAndroid(target, input.app)
       return {
-        ...display,
-        line: {
-          axis,
-          at: pixel / display.scale,
-          pixel,
-          runs: runs.map((run) => runInDp(run, display.scale)),
-        },
+        ...capture.display,
+        line: measureLine(capture, measured.line, tolerance, minLength),
         warnings: [],
       }
     }
-
     const ui = await readAndroidUi(target, input.app)
-    const { element } = findElement(
-      ui.nodes,
-      measured.selector,
-      ui.display.size,
-      'Measure one by another selector.',
-    )
     const insets = await insetsOfUi(target, ui)
     return {
       ...ui.display,
       element: {
-        ...element,
-        ...measureFrame(element.frame, ui.display.size, insets.safeArea),
+        ...measureElement(
+          ui.nodes,
+          ui.display.size,
+          measured.selector,
+          insets.safeArea,
+        ),
         safeAreaSource: insets.source,
       },
       warnings: insets.warnings,

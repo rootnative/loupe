@@ -1,9 +1,11 @@
 import { z } from 'zod'
-import { type Selector } from './element'
+import { type Element, findElement, type Selector } from './element'
 import { LoupeError } from './errors'
 import { insetsSchema } from './insets'
 import { type Image } from './png'
+import { type Capture, decodeCapture } from './screenshot'
 import { pointSchema } from './touch'
+import { type UiNode } from './ui'
 import { type Insets, type Rect, rectCentre, round2, type Size } from './units'
 
 export type Axis = 'row' | 'column'
@@ -178,6 +180,8 @@ export const lineSchema = z.object({
   runs: z.array(runSchema),
 })
 
+export type Line = z.infer<typeof lineSchema>
+
 export const elementMeasureSchema = z.object({
   toScreen: insetsSchema.describe(
     'From each edge of the screen to the element, in dp.',
@@ -229,6 +233,53 @@ export function measureFrame(
       safeArea: offset(safe),
     },
   }
+}
+
+/**
+ * The colour runs along one row or column of a screenshot, in dp. Runs
+ * shorter than `minLength` dp in a row become one run with no colour.
+ */
+export function measureLine(
+  { png, display }: Capture,
+  { axis, at }: { axis: Axis; at: number },
+  tolerance: number,
+  minLength: number,
+): Line {
+  const image = decodeCapture(png)
+  const pixel = Math.round(at * display.scale)
+  const length = axis === 'row' ? image.height : image.width
+  if (pixel >= length) {
+    throw new LoupeError(
+      'invalid_input',
+      `The ${axis} ${at} dp isn't on the screen: it ends at ${round2(length / display.scale)} dp in ${display.orientation}.`,
+    )
+  }
+  const runs = joinShortRuns(
+    colourRuns(image, axis, pixel, tolerance),
+    minLength * display.scale,
+  )
+  return {
+    axis,
+    at: pixel / display.scale,
+    pixel,
+    runs: runs.map((run) => runInDp(run, display.scale)),
+  }
+}
+
+/** The one element that `selector` names, and where it sits. */
+export function measureElement(
+  nodes: readonly UiNode[],
+  screen: Size,
+  selector: Selector,
+  safeArea: Insets,
+): Element & ElementMeasure {
+  const { element } = findElement(
+    nodes,
+    selector,
+    screen,
+    'Measure one by another selector.',
+  )
+  return { ...element, ...measureFrame(element.frame, screen, safeArea) }
 }
 
 /** One line for a person: a run, with dp rounded to 2 places. */

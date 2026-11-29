@@ -19,10 +19,10 @@
 // `drag --shot` and `pinch` give `unsupported`; `background` and
 // `foreground` switch Settings, and `open-url` opens a page in Safari;
 // `dismiss` closes its share sheet; `check` runs the rules on Safari with no
-// probe; `theme` sets dark and light; `rotate` turns Safari to
-// landscape-right and back, gives `orientation_locked` for the home screen
-// and turns the device back, and needs `app`; a command with no iOS part
-// gives `unsupported`.
+// probe; `measure` reads a row and an element there; `theme` sets dark and
+// light; `rotate` turns Safari to landscape-right and back, gives
+// `orientation_locked` for the home screen and turns the device back, and
+// needs `app`; a command with no iOS part gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -656,10 +656,12 @@ try {
       ? `General at y ${swiped ?? 'off the screen'} → ${dragged ?? 'off the screen'}`
       : JSON.stringify(drag.error),
   )
+  // Developer is the last row of Settings on a simulator, below the first
+  // screen; Privacy & Security already shows on an iPhone 16 Pro.
   const privacy = loupe(
     'scroll-to',
     '--text',
-    'Privacy & Security',
+    'Developer',
     '--device',
     udid,
     '--app',
@@ -669,7 +671,7 @@ try {
     'scroll-to drags the list of Settings until the row shows',
     privacy.ok &&
       privacy.data.scrolls >= 1 &&
-      privacy.data.element.text === 'Privacy & Security' &&
+      privacy.data.element.text === 'Developer' &&
       privacy.data.element.frame.y >= 0 &&
       privacy.data.element.frame.y < portrait.size.height,
     privacy.ok
@@ -840,7 +842,7 @@ try {
           .join(', ')
       : JSON.stringify(checked.error),
   )
-  const measured = loupe(
+  const rowMeasure = loupe(
     'measure',
     '--row',
     '100',
@@ -849,10 +851,43 @@ try {
     '--app',
     SAFARI,
   )
+  const shareMeasure = loupe(
+    'measure',
+    '--label',
+    'Share',
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
+  check(
+    'measure gives the colour runs of a row, and where an element sits',
+    rowMeasure.ok &&
+      rowMeasure.data.line.runs.length > 0 &&
+      rowMeasure.data.line.runs[0].from === 0 &&
+      shareMeasure.ok &&
+      shareMeasure.data.element.safeAreaSource === 'none' &&
+      shareMeasure.data.element.toScreen.left ===
+        shareMeasure.data.element.frame.x,
+    rowMeasure.ok && shareMeasure.ok
+      ? `${rowMeasure.data.line.runs.length} runs; Share at x ${shareMeasure.data.element.frame.x}`
+      : JSON.stringify(rowMeasure.error ?? shareMeasure.error),
+  )
+  const swept = loupe(
+    'sweep',
+    '--url',
+    'https://example.com',
+    '--out',
+    path.join(out, 'sweep'),
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
   check(
     'a command with no iOS part gives unsupported',
-    measured.ok === false && measured.error.code === 'unsupported',
-    measured.error?.code,
+    swept.ok === false && swept.error.code === 'unsupported',
+    swept.error?.code,
   )
 
   const quit = await ask(record.port, {

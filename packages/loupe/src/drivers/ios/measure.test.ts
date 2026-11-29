@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest'
+import { recordedIos, recordedIosText } from '../../testing/fixtures'
+import { fakeRunner } from '../../testing/ios-runner'
+import { type IosTarget } from '../select'
+import { measureElementIos, measureLineIos } from './measure'
+
+const TARGET: IosTarget = {
+  udid: 'AAAAAAAA-0000-4000-8000-000000000001',
+  name: 'iPhone 16 Pro',
+  os: 'iOS 18.6',
+}
+const EXPO_GO = 'host.exp.Exponent'
+const SHOTS = 'intel/b/screens/centred-defect'
+const TITLE = { by: 'text', value: 'Centred title' } as const
+
+/** The tree of the recorded `/centred/defect` screen in landscape-left. */
+const landscapeTree = (): unknown =>
+  (
+    JSON.parse(recordedIosText(`${SHOTS}/landscapeLeft.tree.json`)) as {
+      tree: unknown
+    }
+  ).tree
+
+interface RawNode {
+  label?: string
+  children?: RawNode[]
+}
+
+/** The tree with the probe's node taken out. */
+function withoutProbe(tree: unknown): unknown {
+  const strip = (node: RawNode): RawNode => ({
+    ...node,
+    children: (node.children ?? [])
+      .filter((child) => !child.label?.startsWith('loupe:'))
+      .map(strip),
+  })
+  return strip(tree as RawNode)
+}
+
+/** A runner that gives the recorded landscape screen. */
+function landscapeRunner(tree: unknown = landscapeTree()) {
+  return fakeRunner({
+    display: {
+      orientation: 'landscapeLeft',
+      state: 'runningForeground',
+      frame: { x: 0, y: 0, width: 874, height: 402 },
+      scale: 3,
+    },
+    tree: { tree },
+    screenshot: {
+      png: recordedIos(`${SHOTS}/landscapeLeft.png`).toString('base64'),
+    },
+  })
+}
+
+describe('measureElementIos', () => {
+  it("measures the element against the probe's safe area", async () => {
+    const { runner } = landscapeRunner()
+    const measured = await measureElementIos(runner, TARGET, EXPO_GO, TITLE)
+    const { frame, toScreen, toSafeArea, safeAreaSource } = measured.element
+
+    expect(measured.orientation).toBe('landscape-left')
+    expect(safeAreaSource).toBe('probe')
+    expect(measured.warnings).toEqual([])
+    // The probe's insets in landscape-left: 0, 62, 21, 62.
+    expect(toScreen.left).toBe(frame.x)
+    expect(toSafeArea.left).toBeCloseTo(frame.x - 62, 5)
+    expect(toSafeArea.bottom).toBeCloseTo(toScreen.bottom - 21, 5)
+  })
+
+  it('takes the whole screen as the safe area with no probe, and says so', async () => {
+    const { runner } = landscapeRunner(withoutProbe(landscapeTree()))
+    const measured = await measureElementIos(runner, TARGET, EXPO_GO, TITLE)
+
+    expect(measured.element.safeAreaSource).toBe('none')
+    expect(measured.element.toSafeArea).toEqual(measured.element.toScreen)
+    expect(measured.warnings[0]).toContain('no probe with insets')
+  })
+})
+
+describe('measureLineIos', () => {
+  it('gives the colour runs along a row of the upright screenshot, across the screen', async () => {
+    const { runner } = landscapeRunner()
+    const measured = await measureLineIos(
+      runner,
+      TARGET,
+      EXPO_GO,
+      { axis: 'row', at: 200 },
+      8,
+      1,
+    )
+
+    expect(measured.orientation).toBe('landscape-left')
+    expect(measured.line).toMatchObject({ axis: 'row', at: 200, pixel: 600 })
+    const { runs } = measured.line
+    expect(runs[0]?.from).toBe(0)
+    expect(runs.at(-1)?.to).toBeCloseTo(874, 5)
+  }, 30_000)
+})
