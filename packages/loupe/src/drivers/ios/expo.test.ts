@@ -209,13 +209,26 @@ describe('readExpoGoVersionIos', () => {
         [`xcrun simctl get_app_container ${TARGET.udid} ${EXPO_GO}`]: {
           stdout: '/path/Exponent.app\n',
         },
-        [`xcrun simctl appinfo ${TARGET.udid} ${EXPO_GO}`]: {
-          stdout: '{\n    CFBundleShortVersionString = "58.0.7";\n}\n',
-        },
+        'plutil -extract CFBundleShortVersionString raw -o - /path/Exponent.app/Info.plist':
+          { stdout: '58.0.7\n' },
       }),
     )
 
     expect(await readExpoGoVersionIos(context, TARGET)).toBe('58.0.7')
+  })
+
+  it("gives no version when Info.plist doesn't have one", async () => {
+    const { context } = fakeContext(
+      byCommand({
+        [`xcrun simctl get_app_container ${TARGET.udid} ${EXPO_GO}`]: {
+          stdout: '/path/Exponent.app\n',
+        },
+        'plutil -extract CFBundleShortVersionString raw -o - /path/Exponent.app/Info.plist':
+          { code: 1, stderr: 'No value at that key path\n' },
+      }),
+    )
+
+    expect(await readExpoGoVersionIos(context, TARGET)).toBeUndefined()
   })
 
   it('gives no_handler with no Expo Go, and how to install it', async () => {

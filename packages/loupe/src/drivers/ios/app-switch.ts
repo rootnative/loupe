@@ -33,18 +33,24 @@ const SWITCH_TIMEOUT_MS = 10_000
  * After this time with the app still in front, loupe presses home once
  * more. CI runs 46259947157, 46270078136 and 46271225298 looked like
  * missed presses; run 46273087149 showed the home screen at that moment
- * (see `leftFront`). The second press stays as a guard.
+ * (see `inFront`). The second press stays as a guard.
  */
 const HOME_AGAIN_MS = 3000
 const POLL_MS = 250
 /** XCUITest waits until the app is idle before it answers. */
 const REQUEST_TIMEOUT_MS = 60_000
 
+/**
+ * True when `app` runs in front. The home screen comes first, from
+ * Springboard's tree, which XCUITest reads at each request: while it
+ * shows, no app is in front. XCUITest's state of an app can still say
+ * `runningForeground` long after the app left (CI runs 46273087149 and
+ * 46284702756: more than 16 s), so it counts only with no home screen.
+ */
 async function inFront(runner: RunnerClient, app: string): Promise<boolean> {
-  if (app === SPRINGBOARD) {
-    const { home } = await runner.request({ cmd: 'display', app })
-    return home === true
-  }
+  const { home } = await runner.request({ cmd: 'display', app: SPRINGBOARD })
+  if (app === SPRINGBOARD) return home === true
+  if (home === true) return false
   const { state } = await runner.request({ cmd: 'state', app })
   return state === 'runningForeground'
 }
@@ -70,18 +76,6 @@ const until = (
   limit = SWITCH_TIMEOUT_MS,
 ): Promise<boolean> =>
   untilTrue(async () => (await inFront(runner, app)) === wanted, limit)
-
-/**
- * True when `app` left the front: the home screen shows, or XCUITest says
- * that the app doesn't run in front. XCUITest's state of an app can say
- * `runningForeground` long after the app left: in CI run 46273087149 it
- * did for more than 16 s, while the home screen showed. The home screen
- * comes from Springboard's tree, which XCUITest reads at each request.
- */
-async function leftFront(runner: RunnerClient, app: string): Promise<boolean> {
-  const { home } = await runner.request({ cmd: 'display', app: SPRINGBOARD })
-  return home === true || !(await inFront(runner, app))
-}
 
 /**
  * Brings `app` to the front: with `activate`, or the home button for the
@@ -142,7 +136,7 @@ export async function backgroundIos(
   await readIosDisplay(runner, target, app)
   const pressHome = () =>
     runner.request({ cmd: 'home' }, { timeout: REQUEST_TIMEOUT_MS })
-  const left = () => leftFront(runner, app)
+  const left = async () => !(await inFront(runner, app))
   await pressHome()
   const home = Date.now()
   if (!(await untilTrue(left, timing.homeAgain))) {

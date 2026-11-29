@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { type CommandContext } from '../../core/context'
 import { findElement } from '../../core/element'
@@ -28,16 +29,21 @@ const OPEN_AGAIN_MS = 20_000
 const READ_INTERVAL = 500
 
 /**
- * The version of Expo Go on the simulator, from `simctl appinfo`. With no
- * Expo Go: `no_handler`, with the way to install it.
+ * The version of Expo Go on the simulator, from the Info.plist of its app
+ * folder: `simctl appinfo` lists only some keys of it, and not the version
+ * (CI run 46284702756). With no Expo Go: `no_handler`, with the way to
+ * install it. Undefined when loupe can't read the version.
  */
 export async function readExpoGoVersionIos(
   context: CommandContext,
   target: IosTarget,
 ): Promise<string | undefined> {
   const simctl = createSimctl(context)
+  let folder: string
   try {
-    await simctl.text(['get_app_container', target.udid, EXPO_GO_IOS])
+    folder = (
+      await simctl.text(['get_app_container', target.udid, EXPO_GO_IOS])
+    ).trim()
   } catch (error) {
     if (!(error instanceof LoupeError && error.code === 'tool_failed')) {
       throw error
@@ -48,8 +54,23 @@ export async function readExpoGoVersionIos(
       { cause: error },
     )
   }
-  const info = await simctl.text(['appinfo', target.udid, EXPO_GO_IOS])
-  return /\bCFBundleShortVersionString = "?([^";\s]+)"?;/.exec(info)?.[1]
+  try {
+    const result = await context.exec('plutil', [
+      '-extract',
+      'CFBundleShortVersionString',
+      'raw',
+      '-o',
+      '-',
+      path.join(folder, 'Info.plist'),
+    ])
+    const version = result.stdout.toString('utf8').trim()
+    return result.code === 0 && version ? version : undefined
+  } catch (error) {
+    if (error instanceof LoupeError && error.code === 'tool_missing') {
+      return undefined
+    }
+    throw error
+  }
 }
 
 /**

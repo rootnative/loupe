@@ -24,18 +24,28 @@ const FAST = { homeAgain: 1, limit: 1 }
 
 /**
  * A simulator where XCUITest's state of the app stays `runningForeground`,
- * as in CI run 46273087149, while the home screen shows after
- * `showsAfter` home presses (never with Infinity).
+ * as in CI runs 46273087149 and 46284702756, while the home screen shows
+ * after `showsAfter` home presses (never with Infinity), until an
+ * activate brings the app back.
  */
 function staleState(showsAfter: number) {
   const requests: RunnerRequest[] = []
   let pressed = 0
+  let activated = false
   const runner: RunnerClient = {
     request: async (message) => {
       requests.push(message)
-      if (message.cmd === 'home') pressed += 1
+      if (message.cmd === 'home') {
+        pressed += 1
+        activated = false
+      }
+      if (message.cmd === 'activate') activated = true
       if (message.cmd === 'display' && message.app === SPRINGBOARD) {
-        return { ok: true, ...DISPLAY, home: pressed >= showsAfter }
+        return {
+          ok: true,
+          ...DISPLAY,
+          home: pressed >= showsAfter && !activated,
+        }
       }
       if (message.cmd === 'display') return { ok: true, ...DISPLAY }
       if (message.cmd === 'state') return { ok: true, ...FRONT }
@@ -56,7 +66,16 @@ describe('foregroundIos', () => {
       tried: [],
       ms: 0,
     })
-    expect(requests.map(({ cmd }) => cmd)).toEqual(['state'])
+    expect(requests.map(({ cmd }) => cmd)).toEqual(['display', 'state'])
+  })
+
+  it('activates the app while the home screen shows, though XCUITest still says it runs in front', async () => {
+    const { runner } = staleState(0)
+
+    expect(await foregroundIos(runner, TARGET, SETTINGS)).toMatchObject({
+      way: 'activate',
+      tried: ['activate'],
+    })
   })
 
   it('activates an app in the background, and waits until it runs in front', async () => {
@@ -104,6 +123,14 @@ describe('backgroundIos', () => {
       await backgroundIos(runner, TARGET, SETTINGS, undefined, FAST),
     ).toEqual({ app: SETTINGS })
     expect(presses()).toBe(1)
+  })
+
+  it('brings the app back after the time, though XCUITest still says it runs in front', async () => {
+    const { runner } = staleState(1)
+    const result = await backgroundIos(runner, TARGET, SETTINGS, 20, FAST)
+
+    expect(result.away).toBeGreaterThanOrEqual(20)
+    expect(result.back).toMatchObject({ way: 'activate' })
   })
 
   it("presses home once more when the home screen doesn't show", async () => {
