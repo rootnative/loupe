@@ -224,6 +224,7 @@ async function showAppIos(
       direction,
       timeout,
       probe: before !== undefined,
+      appName: warmed.app.name,
     })
     context.progress?.({ progress: STEPS, total: STEPS })
     return {

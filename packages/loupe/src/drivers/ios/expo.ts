@@ -26,6 +26,13 @@ import { waitStillIos } from './wait'
 // and then showed the app in about a second: so on iOS, the loading
 // screen counts as stuck too.
 const OPEN_AGAIN_MS = 20_000
+/**
+ * The longest wait for a screen with no probe to keep still in one pass,
+ * so a link that Expo Go lost can still come again: in M3.12 one wait took
+ * the whole time limit (262 s) on the fresh app's home screen, whose logo
+ * moves, after the link to another route was lost.
+ */
+const STILL_WINDOW_MS = 20_000
 const READ_INTERVAL = 500
 
 /**
@@ -120,6 +127,11 @@ export interface ShowOptionsIos {
    * the probe, and takes no screen with no probe for the app.
    */
   probe?: boolean
+  /**
+   * The app's name, from the manifest: a screen whose only content is that
+   * name is Expo Go's blank screen before the app draws.
+   */
+  appName?: string
 }
 
 /** True when XCUITest says that Expo Go runs in front. */
@@ -178,6 +190,7 @@ export async function showInExpoGoIos(
     openAgain = OPEN_AGAIN_MS,
     interval = READ_INTERVAL,
     probe: expectProbe = false,
+    appName,
   }: ShowOptionsIos,
 ): Promise<ShownInExpoGoIos> {
   const start = Date.now()
@@ -188,12 +201,15 @@ export async function showInExpoGoIos(
   const reopens: string[] = []
   const closed: ShownInExpoGoIos['closed'] = []
   let last = 'nothing yet'
+  // The last read found the app with no probe, and its screen moving.
+  let moving = false
 
   while (Date.now() - start < timeout) {
     throwIfCancelled(target.signal)
     const ui = await readExpoGoIos(runner, target)
     let appShows = false
     let loading = false
+    moving = false
 
     if (!ui) {
       // Expo Go that runs in front with no window yet is starting: no link
@@ -229,15 +245,31 @@ export async function showInExpoGoIos(
         // probe as the app, and couldn't see the direction.
         appShows = true
         last = 'the app with no probe yet'
-      } else if (!ui.probe?.report && !hasAppContent(ui.nodes, 'ios')) {
+      } else if (
+        !ui.probe?.report &&
+        !hasAppContent(ui.nodes, 'ios', appName)
+      ) {
+        // A blank screen too: after a restart Expo Go can keep it until the
+        // link comes again (M3.12: 257 s with one open).
+        loading = true
         last = 'a screen with no text, label or touch yet'
       } else if (!ui.probe?.report) {
         appShows = true
         const remaining = Math.max(0, timeout - (Date.now() - start))
-        if (await stillAppIos(runner, target, remaining, interval)) {
+        const seen = await stillAppIos(
+          runner,
+          target,
+          Math.min(STILL_WINDOW_MS, remaining),
+          interval,
+          appName,
+        )
+        if (seen === 'app') {
           return { opens, reopens, closed, ms: Date.now() - start }
         }
-        last = 'the app with no probe, then another screen'
+        moving = seen === 'moving'
+        last = moving
+          ? "the app with no probe, and its screen didn't keep still"
+          : 'the app with no probe, then another screen'
       } else {
         const probe = ui.probe.report
         appShows = true
@@ -266,6 +298,12 @@ export async function showInExpoGoIos(
     await sleep(interval)
   }
 
+  if (moving) {
+    throw new LoupeError(
+      'not_idle',
+      `Expo Go shows a screen after loupe opened ${link}, but it didn't keep still in ${Math.round(timeout / 1000)} s, and the app has no probe, so loupe can't tell that the app has shown. An animation that never stops, or a long one, can cause this. Take a screenshot to see the screen, wait until the animation ends, or open a route with no such animation.`,
+    )
+  }
   throw new LoupeError(
     'timeout',
     `Expo Go didn't show the app in ${Math.round(timeout / 1000)} s after loupe opened ${link} (${opens === 1 ? 'once' : `${opens} times`}). The last read: ${last}.`,
@@ -273,30 +311,27 @@ export async function showInExpoGoIos(
 }
 
 /**
- * With no probe: true when the screen keeps still within `timeout`, and a
- * read after that still finds the app, not an Expo Go screen.
+ * With no probe: `app` when the screen keeps still within `timeout`, and a
+ * read after that still finds the app, not an Expo Go screen; `moving`
+ * when it doesn't keep still; else `other`.
  */
 async function stillAppIos(
   runner: RunnerClient,
   target: IosTarget,
   timeout: number,
   interval: number,
-): Promise<boolean> {
+  appName: string | undefined,
+): Promise<'app' | 'moving' | 'other'> {
   const still = await waitStillIos(runner, target, EXPO_GO_IOS, {
     timeout,
     interval,
   })
-  if (!still.still) {
-    throw new LoupeError(
-      'timeout',
-      `The app shows in Expo Go, but its screen didn't keep still in ${Math.round(timeout / 1000)} s.`,
-    )
-  }
+  if (!still.still) return 'moving'
   const again = await readExpoGoIos(runner, target)
-  return (
-    again !== undefined &&
+  return again !== undefined &&
     expoGoScreenOf(again.nodes) === undefined &&
     !again.probe?.report &&
-    hasAppContent(again.nodes, 'ios')
-  )
+    hasAppContent(again.nodes, 'ios', appName)
+    ? 'app'
+    : 'other'
 }

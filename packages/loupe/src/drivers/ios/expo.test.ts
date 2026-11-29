@@ -243,6 +243,132 @@ describe('showInExpoGoIos', () => {
     expect(shown.probe).toMatchObject({ route: '/centred/defect' })
   })
 
+  it("waits through Expo Go's blank screen that holds only the app's name", async () => {
+    // M3.12, after each restart of a fresh app with no probe: a white
+    // screen whose tree has one hidden text, the app's name.
+    const blank = {
+      type: 'application',
+      frame: FRAME,
+      children: [
+        {
+          type: 'window',
+          frame: FRAME,
+          children: [
+            {
+              type: 'staticText',
+              label: 'my-app',
+              frame: { x: 111, y: 425, width: 180.33, height: 24 },
+            },
+          ],
+        },
+      ],
+    }
+    const { context } = simulator()
+    const { runner } = expoRunner([blank])
+    const open = (appName?: string) =>
+      showInExpoGoIos(context, runner, TARGET, {
+        link: LINK,
+        ...FAST,
+        timeout: 300,
+        appName,
+      })
+
+    await expect(open('my-app')).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringContaining(
+        'The last read: a screen with no text, label or touch yet.',
+      ),
+    })
+    // With no name, the blank screen keeps still and counts as the app.
+    expect(await open()).toMatchObject({ opens: 1 })
+  })
+
+  it('opens the link again while the blank screen stays', async () => {
+    // M3.12: Expo Go kept the blank screen for 257 s with one open.
+    let opened = 0
+    const { context } = fakeContext((call) => {
+      const args = call.args.join(' ')
+      if (args === `simctl openurl ${TARGET.udid} ${LINK}`) {
+        opened += 1
+        return {}
+      }
+      return undefined
+    })
+    const blank = {
+      type: 'application',
+      frame: FRAME,
+      children: [{ type: 'other', frame: FRAME }],
+    }
+    const { runner } = expoRunner(() => (opened < 2 ? blank : APP()))
+    const shown = await showInExpoGoIos(context, runner, TARGET, {
+      link: LINK,
+      route: '/centred/defect',
+      ...FAST,
+      openAgain: 20,
+    })
+
+    expect(shown).toMatchObject({
+      opens: 2,
+      reopens: ['a screen with no text, label or touch yet'],
+    })
+  })
+
+  it('gives not_idle when an app with no probe keeps moving, and opens the link again on the way', async () => {
+    // M3.12: the fresh app's home screen, whose logo moves, took the whole
+    // time limit in one wait.
+    let opened = 0
+    const { context } = fakeContext((call) => {
+      if (call.args.join(' ') !== `simctl openurl ${TARGET.udid} ${LINK}`) {
+        return undefined
+      }
+      opened += 1
+      return {}
+    })
+    let shots = 0
+    const shotOf = (value: number) => ({
+      png: encodePng({
+        width: 2,
+        height: 2,
+        data: new Uint8Array(16).fill(value),
+      }).toString('base64'),
+    })
+    const runner: RunnerClient = {
+      request: async (message) => {
+        if (message.cmd === 'display') {
+          return {
+            ok: true,
+            orientation: 'portrait',
+            state: 'runningForeground',
+            frame: FRAME,
+            scale: 3,
+          }
+        }
+        if (message.cmd === 'tree') {
+          return { ok: true, tree: withoutProbe(APP()) }
+        }
+        if (message.cmd === 'screenshot') {
+          shots += 1
+          return { ok: true, ...shotOf(shots % 2 ? 0 : 255) }
+        }
+        return { ok: true }
+      },
+      close: () => undefined,
+    }
+
+    await expect(
+      showInExpoGoIos(context, runner, TARGET, {
+        link: LINK,
+        ...FAST,
+        timeout: 400,
+        openAgain: 50,
+      }),
+    ).rejects.toMatchObject({
+      code: 'not_idle',
+      message: expect.stringContaining('the app has no probe'),
+    })
+    expect(opened).toBeGreaterThan(1)
+  })
+
   it('gives timeout with the last screen it saw', async () => {
     const { context } = simulator()
     const { runner } = expoRunner([LOADING()])

@@ -67,19 +67,34 @@ export function expoGoScreenOf(
  * True when the tree has an element that a person can read or use: text, a
  * label or a touch, with an area. Expo Go's own overlay (the "Tools"
  * button) doesn't count. The loading screen has none, also while it shows
- * no progress bar.
+ * no progress bar. On iOS, after a restart, Expo Go shows a blank screen
+ * whose tree holds one hidden text, the app's name (M3.12): with
+ * `appName`, a text that is only that name doesn't count.
  */
 export function hasAppContent(
   nodes: readonly UiNode[],
   platform: Platform,
+  appName?: string,
 ): boolean {
   return nodes.some(
     (node) =>
       !isExpoGoOverlay(node, expoGoOf(platform), platform) &&
       (((node.text || node.label || node.clickable || node.longClickable) &&
+        !onlyName(node, appName) &&
         node.frame.width > 0 &&
         node.frame.height > 0) ||
-        hasAppContent(node.children ?? [], platform)),
+        hasAppContent(node.children ?? [], platform, appName)),
+  )
+}
+
+/** A text that is the app's name and nothing more, with no touch. */
+function onlyName(node: UiNode, name: string | undefined): boolean {
+  return (
+    name !== undefined &&
+    node.text === name &&
+    (node.label === undefined || node.label === name) &&
+    !node.clickable &&
+    !node.longClickable
   )
 }
 

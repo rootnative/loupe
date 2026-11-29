@@ -58,6 +58,32 @@ describe('hasAppContent', () => {
     ).toBe(true)
   })
 
+  it("leaves out a text that is only the app's name, when it gets the name", () => {
+    // Expo Go's blank screen after a restart on iOS (M3.12).
+    const blank = [
+      node({
+        type: 'window',
+        children: [node({ type: 'staticText', text: 'my-app' })],
+      }),
+    ]
+    expect(hasAppContent(blank, 'ios', 'my-app')).toBe(false)
+    expect(hasAppContent(blank, 'ios')).toBe(true)
+    expect(
+      hasAppContent(
+        [...blank, node({ type: 'staticText', text: 'Welcome to my-app' })],
+        'ios',
+        'my-app',
+      ),
+    ).toBe(true)
+    expect(
+      hasAppContent(
+        [node({ type: 'button', text: 'my-app', clickable: true })],
+        'ios',
+        'my-app',
+      ),
+    ).toBe(true)
+  })
+
   it('finds none in layouts and a progress bar', () => {
     expect(
       hasAppContent(
