@@ -10,8 +10,9 @@ import {
 } from '../core/element'
 import { DIRECTIONS } from '../core/scroll'
 import { round2 } from '../core/units'
-import { selectAndroidOnly } from '../drivers/select'
 import { scrollToAndroid } from '../drivers/android/scroll'
+import { scrollToIos } from '../drivers/ios/scroll'
+import { selectDevice } from '../drivers/select'
 
 const DEFAULT_MAX_SCROLLS = 20
 
@@ -27,7 +28,7 @@ export const scrollToCommand = defineCommand({
       'Scroll to the element with this accessibility label (content-desc on Android).',
     ),
     id: selectorFields.id.describe(
-      'Scroll to the element with this id: the resource-id on Android, or the part after ":id/".',
+      'Scroll to the element with this id: the resource-id on Android, or the part after ":id/"; the testID on iOS.',
     ),
     direction: z
       .enum(DIRECTIONS)
@@ -66,17 +67,22 @@ export const scrollToCommand = defineCommand({
   }),
   run: async (input, context) => {
     const selector = selectorOf(input)
-    const target = await selectAndroidOnly(context, input.device)
-    const { display, ...scrolled } = await scrollToAndroid(
-      target,
-      selector,
-      {
-        direction: input.direction,
-        maxScrolls: input.maxScrolls,
-        in: input.in,
-      },
-      input.app,
-    )
+    const options = {
+      direction: input.direction,
+      maxScrolls: input.maxScrolls,
+      in: input.in,
+    }
+    const selected = await selectDevice(context, input.device)
+    const { display, ...scrolled } =
+      selected.platform === 'android'
+        ? await scrollToAndroid(selected.target, selector, options, input.app)
+        : await scrollToIos(
+            context,
+            selected.target,
+            input.app,
+            selector,
+            options,
+          )
     return { ...display, ...scrolled, direction: input.direction }
   },
   format: ({ element, scrolls, direction, ...display }) => {

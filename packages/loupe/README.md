@@ -10,10 +10,11 @@ with a guess from a screenshot.
 > loupe is in alpha, and it drives Android only for now. On an iOS
 > simulator, only `devices`, `screenshot`, `rotate`, `ui`, `insets`, `wait`,
 > `tap`, `double-tap`, `hold`, `swipe`, `drag`, `type`, `key`, `open-url`,
-> `background`, `foreground`, `theme` and `dismiss` work, and each of them
-> but `devices` needs `--app` (the bundle id of the app in front, or
-> `com.apple.springboard` for the home screen). A new version can change the
-> commands, their options, and their JSON.
+> `background`, `foreground`, `theme`, `dismiss` and `scroll-to` work, and
+> each of them but `devices` needs `--app` (the bundle id of the app in
+> front, or `com.apple.springboard` for the home screen). A new version can
+> change the commands, their options, and their JSON.
+
 
 
 
@@ -167,7 +168,7 @@ Each finding gives the element and its numbers in dp.
 | `swipe` | Move one touch in a straight line from one point to another. It works on an iOS simulator too, with `--app`. |
 | `drag` | Touch, hold, move, hold, and lift, with a screenshot while the touch is down. It works on an iOS simulator too, with `--app`, but with no screenshot. |
 | `pinch` | Pinch or spread two fingers around a point or an element, and turn them. On an Android emulator only: a real device and an iOS simulator give `unsupported`. |
-| `scroll-to` | Scroll until the element with a text, label, or id is in view, and give its frame. |
+| `scroll-to` | Scroll until the element with a text, label, or id is in view, and give its frame. It works on an iOS simulator too, with `--app`. |
 | `type` | Type text into the field that has the focus. It works on an iOS simulator too, with `--app`, and takes any text there. |
 | `key` | Press one key, for example `back`, `home`, or `enter`. On an iOS simulator, with `--app`: only home, enter, tab, space and delete. |
 | `dismiss` | Close the top layer over the app: the keyboard, a dialog, a menu or a sheet of the app, a system sheet, or the notification shade. On an iOS simulator, with `--app`: an alert of iOS or of the app, and the share sheet; not the keyboard, which iOS can't hide with a key. |

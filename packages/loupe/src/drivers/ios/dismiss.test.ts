@@ -202,6 +202,17 @@ describe('dismissIos', () => {
     expect(taps()).toEqual([])
   })
 
+  it('stops at the recorded keyboard of the probe app', async () => {
+    const { runner, taps } = layeredRunner(
+      [],
+      [recorded('touch/keyboard.tree.json')],
+    )
+    const result = await dismissIos(runner, TARGET, EXPO_GO, FAST)
+
+    expect(result).toMatchObject({ closed: [], next: 'keyboard' })
+    expect(taps()).toEqual([])
+  })
+
   it('closes one layer, and names the next; with all, each', async () => {
     const trees = () => ({
       springboard: [recorded('open/link-alert.springboard.json')],

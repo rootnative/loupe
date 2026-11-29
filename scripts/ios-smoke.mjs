@@ -15,12 +15,13 @@
 // address in edit mode in landscape, and opens Safari from the home screen;
 // `type` fills the address and `key delete` takes a character away; `hold`
 // opens the menu of the Safari icon; `double-tap` runs in Safari; `swipe`
-// and `drag` scroll the list of Settings, and `drag --shot` and `pinch` give
-// `unsupported`; `background` and `foreground` switch Settings, and
-// `open-url` opens a page in Safari; `dismiss` closes its share sheet;
-// `theme` sets dark and light; `rotate` turns Safari to landscape-right and
-// back, gives `orientation_locked` for the home screen and turns the device
-// back, and needs `app`; a command with no iOS part gives `unsupported`.
+// and `drag` scroll the list of Settings, `scroll-to` finds a row there, and
+// `drag --shot` and `pinch` give `unsupported`; `background` and
+// `foreground` switch Settings, and `open-url` opens a page in Safari;
+// `dismiss` closes its share sheet; `theme` sets dark and light; `rotate`
+// turns Safari to landscape-right and back, gives `orientation_locked` for
+// the home screen and turns the device back, and needs `app`; a command with
+// no iOS part gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -654,6 +655,27 @@ try {
       ? `General at y ${swiped ?? 'off the screen'} → ${dragged ?? 'off the screen'}`
       : JSON.stringify(drag.error),
   )
+  const privacy = loupe(
+    'scroll-to',
+    '--text',
+    'Privacy & Security',
+    '--device',
+    udid,
+    '--app',
+    SETTINGS,
+  )
+  check(
+    'scroll-to drags the list of Settings until the row shows',
+    privacy.ok &&
+      privacy.data.scrolls >= 1 &&
+      privacy.data.element.text === 'Privacy & Security' &&
+      privacy.data.element.frame.y >= 0 &&
+      privacy.data.element.frame.y < portrait.size.height,
+    privacy.ok
+      ? `${privacy.data.scrolls} drags, the row at y ${privacy.data.element.frame.y}`
+      : JSON.stringify(privacy.error),
+  )
+
   const shotDrag = loupe(
     'drag',
     '201',
@@ -800,19 +822,11 @@ try {
     key.ok === false && key.error.code === 'unsupported',
     key.error?.code,
   )
-  const scroll = loupe(
-    'scroll-to',
-    '--text',
-    'General',
-    '--device',
-    udid,
-    '--app',
-    SETTINGS,
-  )
+  const checked = loupe('check', '--device', udid, '--app', SAFARI)
   check(
     'a command with no iOS part gives unsupported',
-    scroll.ok === false && scroll.error.code === 'unsupported',
-    scroll.error?.code,
+    checked.ok === false && checked.error.code === 'unsupported',
+    checked.error?.code,
   )
 
   const quit = await ask(record.port, {
