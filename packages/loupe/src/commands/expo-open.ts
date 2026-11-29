@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { type CommandContext } from '../core/context'
 import { deviceField } from '../core/device'
-import { selectAndroidOnly } from '../drivers/select'
+import { type AndroidTarget } from '../drivers/android/devices'
 import {
   forceStopExpoGo,
   probeRouteInExpoGo,
@@ -10,6 +10,14 @@ import {
   reverseAndroid,
   showInExpoGo,
 } from '../drivers/android/expo'
+import {
+  probeRouteInExpoGoIos,
+  readExpoGoVersionIos,
+  showInExpoGoIos,
+  terminateExpoGoIos,
+} from '../drivers/ios/expo'
+import { withRunner } from '../drivers/ios/runner'
+import { type IosTarget, selectDevice } from '../drivers/select'
 import { expoLink, sdkWarning } from '../expo/expo-go'
 import { DEFAULT_PORT, portField, warmExpo } from '../expo/metro'
 
@@ -104,15 +112,21 @@ export interface ShowOptions {
  */
 export async function showApp(
   context: CommandContext,
-  {
-    route,
-    port = DEFAULT_PORT,
-    timeout = DEFAULT_SHOW_TIMEOUT,
-    device,
-  }: ShowInput,
-  { reload = false, prepare }: ShowOptions = {},
+  input: ShowInput,
+  options: ShowOptions = {},
 ): Promise<Shown> {
-  const target = await selectAndroidOnly(context, device)
+  const selected = await selectDevice(context, input.device)
+  return selected.platform === 'android'
+    ? showAppAndroid(context, selected.target, input, options)
+    : showAppIos(context, selected.target, input, options)
+}
+
+async function showAppAndroid(
+  context: CommandContext,
+  target: AndroidTarget,
+  { route, port = DEFAULT_PORT, timeout = DEFAULT_SHOW_TIMEOUT }: ShowInput,
+  { reload = false, prepare }: ShowOptions,
+): Promise<Shown> {
   const expoGo = await readExpoGoVersion(target)
   const warmed = await warmExpo(context, { port }, STEPS)
   const direction = await prepare?.()
@@ -170,6 +184,61 @@ export async function showApp(
     probe: shown.probe !== undefined,
     warnings,
   }
+}
+
+/**
+ * The same flow on a simulator: no `adb reverse` (the simulator reaches the
+ * Mac's 127.0.0.1), the iOS bundle warmed, and `simctl terminate` for a
+ * reload. A terminate ends the process, so a reload starts it again.
+ */
+async function showAppIos(
+  context: CommandContext,
+  target: IosTarget,
+  { route, port = DEFAULT_PORT, timeout = DEFAULT_SHOW_TIMEOUT }: ShowInput,
+  { reload = false, prepare }: ShowOptions,
+): Promise<Shown> {
+  const expoGo = await readExpoGoVersionIos(context, target)
+  const warmed = await warmExpo(context, { port, platform: 'ios' }, STEPS)
+  const direction = await prepare?.()
+  const warnings: string[] = []
+  const sdk = sdkWarning(expoGo, warmed.app.sdkVersion)
+  if (sdk) warnings.push(sdk)
+
+  return withRunner(context, target, async (runner) => {
+    const openRoute = reload
+      ? (route ?? (await probeRouteInExpoGoIos(runner, target)))
+      : route
+    context.progress?.({
+      progress: 4,
+      total: STEPS,
+      message: reload
+        ? 'Expo Go stops, then opens the app again.'
+        : 'Expo Go opens the app.',
+    })
+    if (reload) await terminateExpoGoIos(context, target)
+    const link = expoLink(port, openRoute)
+    const start = Date.now()
+    const shown = await showInExpoGoIos(context, runner, target, {
+      link,
+      route: openRoute,
+      direction,
+      timeout,
+    })
+    context.progress?.({ progress: STEPS, total: STEPS })
+    return {
+      link,
+      app: warmed.app,
+      expoGo,
+      opens: shown.opens,
+      reopens: shown.reopens,
+      closed: shown.closed,
+      ms: Date.now() - start,
+      route: shown.probe?.route,
+      direction: shown.probe?.direction,
+      probe: shown.probe !== undefined,
+      warnings,
+    }
+  })
 }
 
 /** The text of a `Shown`, after `lead`: what loupe did. */

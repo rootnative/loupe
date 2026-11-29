@@ -22,8 +22,8 @@
 // probe; `measure` reads a row and an element there; `sweep` checks Safari
 // in two orientations; `theme` sets dark and light; `rotate` turns Safari to
 // landscape-right and back, gives `orientation_locked` for the home screen
-// and turns the device back, and needs `app`; a command with no iOS part
-// gives `unsupported`.
+// and turns the device back, and needs `app`; `expo-open` gives
+// `no_handler` with no Expo Go on the simulator.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -700,10 +700,18 @@ try {
   )
 
   // The Info.plist of an app, as simctl appinfo prints it: open-url reads
-  // the app's name there for the link alert.
-  writeFileSync(
-    path.join(out, 'appinfo-safari.txt'),
-    toolText('xcrun', ['simctl', 'appinfo', udid, SAFARI]),
+  // the app's name there for the link alert, and the Expo commands read
+  // the version of Expo Go.
+  const safariInfo = toolText('xcrun', ['simctl', 'appinfo', udid, SAFARI])
+  writeFileSync(path.join(out, 'appinfo-safari.txt'), safariInfo)
+  const infoLines = safariInfo
+    .split('\n')
+    .filter((line) => /CFBundle(Display)?Name|ShortVersion/.test(line))
+  check(
+    "simctl appinfo gives the app's name and version in the form loupe reads",
+    /\bCFBundle(?:Display)?Name = (?:"[^"]*"|[^;\s]+);/.test(safariInfo) &&
+      /\bCFBundleShortVersionString = "?[^";\s]+"?;/.test(safariInfo),
+    infoLines.join(' | ').trim() || 'no such line',
   )
 
   const away = loupe(
@@ -906,9 +914,11 @@ try {
   )
   const expo = loupe('expo-open', '--device', udid)
   check(
-    'a command with no iOS part gives unsupported',
-    expo.ok === false && expo.error.code === 'unsupported',
-    expo.error?.code,
+    'expo-open gives no_handler with no Expo Go, and how to install it',
+    expo.ok === false &&
+      expo.error.code === 'no_handler' &&
+      expo.error.message.includes('press "i" in "npx expo start"'),
+    JSON.stringify(expo.error),
   )
 
   const quit = await ask(record.port, {

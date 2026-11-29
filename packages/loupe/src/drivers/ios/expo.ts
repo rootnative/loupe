@@ -1,0 +1,255 @@
+import { setTimeout as sleep } from 'node:timers/promises'
+import { type CommandContext } from '../../core/context'
+import { findElement } from '../../core/element'
+import { LoupeError, throwIfCancelled } from '../../core/errors'
+import { type ProbeReport } from '../../core/probe'
+import {
+  CLOSE_BUTTON,
+  EXPO_GO_IOS,
+  type ExpoGoScreen,
+  expoGoScreenOf,
+  hasAppContent,
+  normalRoute,
+} from '../../expo/expo-go'
+import { type IosTarget } from '../select'
+import { answerLinkAlert, openLinkIos } from './open-url'
+import { type RunnerClient } from './runner-client'
+import { createSimctl } from './simctl'
+import { tapIos } from './touch'
+import { type IosUi, readIosUi } from './ui'
+import { waitStillIos } from './wait'
+
+// A link can get lost while Expo Go starts: the Android rounds opened it
+// again after 20 s, and so did round 11 on iOS.
+const OPEN_AGAIN_MS = 20_000
+const READ_INTERVAL = 500
+
+/**
+ * The version of Expo Go on the simulator, from `simctl appinfo`. With no
+ * Expo Go: `no_handler`, with the way to install it.
+ */
+export async function readExpoGoVersionIos(
+  context: CommandContext,
+  target: IosTarget,
+): Promise<string | undefined> {
+  const simctl = createSimctl(context)
+  try {
+    await simctl.text(['get_app_container', target.udid, EXPO_GO_IOS])
+  } catch (error) {
+    if (!(error instanceof LoupeError && error.code === 'tool_failed')) {
+      throw error
+    }
+    throw new LoupeError(
+      'no_handler',
+      `Expo Go isn't on ${target.name}. Ask the user to install it: press "i" in "npx expo start", and the Expo CLI installs the Expo Go of the app's SDK.`,
+      { cause: error },
+    )
+  }
+  const info = await simctl.text(['appinfo', target.udid, EXPO_GO_IOS])
+  return /\bCFBundleShortVersionString = "?([^";\s]+)"?;/.exec(info)?.[1]
+}
+
+/**
+ * Stops Expo Go and the app in it, so the next open starts a new process.
+ * Expo Go that doesn't run is fine.
+ */
+export async function terminateExpoGoIos(
+  context: CommandContext,
+  target: IosTarget,
+): Promise<void> {
+  try {
+    await createSimctl(context).text(['terminate', target.udid, EXPO_GO_IOS])
+  } catch (error) {
+    if (!(error instanceof LoupeError && error.code === 'tool_failed')) {
+      throw error
+    }
+  }
+}
+
+export interface ShownInExpoGoIos {
+  /** How many times loupe opened the link. */
+  opens: number
+  /** What the last read saw before each time that loupe opened it again. */
+  reopens: string[]
+  /** The Expo Go sheets that loupe closed, in order. */
+  closed: Exclude<ExpoGoScreen, 'loading'>[]
+  /** From the first open until the app showed. */
+  ms: number
+  /** Left out when the app has no probe. */
+  probe?: ProbeReport
+}
+
+export interface ShowOptionsIos {
+  link: string
+  /** The route to wait for when the app has the probe. */
+  route?: string
+  /** The direction to wait for when the app has the probe. */
+  direction?: ProbeReport['direction']
+  timeout: number
+  /** How long after an open loupe opens the link again. */
+  openAgain?: number
+  /** Milliseconds between two reads. */
+  interval?: number
+}
+
+/** The tree of Expo Go, or undefined while it isn't in front or can't be read. */
+async function readExpoGoIos(
+  runner: RunnerClient,
+  target: IosTarget,
+): Promise<IosUi | undefined> {
+  try {
+    return await readIosUi(runner, target, EXPO_GO_IOS)
+  } catch (error) {
+    if (
+      error instanceof LoupeError &&
+      (error.code === 'app_not_in_front' || error.code === 'not_idle')
+    ) {
+      return undefined
+    }
+    throw error
+  }
+}
+
+/**
+ * The route that the app's probe shows now. Undefined with no probe, and
+ * with Expo Go not in front.
+ */
+export async function probeRouteInExpoGoIos(
+  runner: RunnerClient,
+  target: IosTarget,
+): Promise<string | undefined> {
+  return (await readExpoGoIos(runner, target))?.probe?.report?.route
+}
+
+/**
+ * Opens the link in Expo Go and waits until the app shows, as on Android
+ * (see `showInExpoGo`). On the way it answers the "Open in “Expo Go”?" of
+ * iOS, closes Expo Go's developer menu (a fresh Expo Go shows it once, in
+ * round 11), and opens the link again when the app isn't there 20 s after
+ * an open. With the probe, the app shows when the probe does, on the
+ * route; with no probe, when the screen has content, keeps still, and a
+ * read after that still finds no Expo Go screen.
+ */
+export async function showInExpoGoIos(
+  context: CommandContext,
+  runner: RunnerClient,
+  target: IosTarget,
+  {
+    link,
+    route,
+    direction,
+    timeout,
+    openAgain = OPEN_AGAIN_MS,
+    interval = READ_INTERVAL,
+  }: ShowOptionsIos,
+): Promise<ShownInExpoGoIos> {
+  const start = Date.now()
+  await openLinkIos(context, target, link)
+  let opens = 1
+  let openedAt = start
+  let answered = false
+  const reopens: string[] = []
+  const closed: ShownInExpoGoIos['closed'] = []
+  let last = 'nothing yet'
+
+  while (Date.now() - start < timeout) {
+    throwIfCancelled(target.signal)
+    const ui = await readExpoGoIos(runner, target)
+    let appShows = false
+
+    if (!ui) {
+      if (!answered) {
+        answered =
+          (await answerLinkAlert(context, runner, target, EXPO_GO_IOS)) !==
+          undefined
+        if (answered) {
+          last = 'the link alert of iOS'
+          openedAt = Date.now()
+          continue
+        }
+      }
+      last = 'Expo Go not in front'
+    } else {
+      const screen = expoGoScreenOf(ui.nodes)
+      if (screen === 'onboarding' || screen === 'dev-menu') {
+        const { point } = findElement(
+          ui.nodes,
+          CLOSE_BUTTON[screen],
+          ui.display.size,
+        )
+        await tapIos(runner, target, EXPO_GO_IOS, point)
+        closed.push(screen)
+        last = `Expo Go's ${screen === 'onboarding' ? 'onboarding sheet' : 'developer menu'}`
+      } else if (screen === 'loading') {
+        last = "Expo Go's loading screen"
+      } else if (!ui.probe?.report && !hasAppContent(ui.nodes, 'ios')) {
+        last = 'a screen with no text, label or touch yet'
+      } else if (!ui.probe?.report) {
+        appShows = true
+        const remaining = Math.max(0, timeout - (Date.now() - start))
+        if (await stillAppIos(runner, target, remaining, interval)) {
+          return { opens, reopens, closed, ms: Date.now() - start }
+        }
+        last = 'the app with no probe, then another screen'
+      } else {
+        const probe = ui.probe.report
+        appShows = true
+        const onRoute =
+          route === undefined ||
+          probe.route === undefined ||
+          normalRoute(probe.route) === normalRoute(route)
+        const inDirection =
+          direction === undefined || probe.direction === direction
+        if (onRoute && inDirection) {
+          return { opens, reopens, closed, ms: Date.now() - start, probe }
+        }
+        last = onRoute
+          ? `the app in ${probe.direction}`
+          : `the app on ${probe.route}`
+      }
+    }
+
+    const stuck = !ui || appShows
+    if (stuck && Date.now() - openedAt >= openAgain) {
+      await openLinkIos(context, target, link)
+      opens += 1
+      reopens.push(last)
+      openedAt = Date.now()
+    }
+    await sleep(interval)
+  }
+
+  throw new LoupeError(
+    'timeout',
+    `Expo Go didn't show the app in ${Math.round(timeout / 1000)} s after loupe opened ${link} (${opens === 1 ? 'once' : `${opens} times`}). The last read: ${last}.`,
+  )
+}
+
+/**
+ * With no probe: true when the screen keeps still within `timeout`, and a
+ * read after that still finds the app, not an Expo Go screen.
+ */
+async function stillAppIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  timeout: number,
+  interval: number,
+): Promise<boolean> {
+  const still = await waitStillIos(runner, target, EXPO_GO_IOS, {
+    timeout,
+    interval,
+  })
+  if (!still.still) {
+    throw new LoupeError(
+      'timeout',
+      `The app shows in Expo Go, but its screen didn't keep still in ${Math.round(timeout / 1000)} s.`,
+    )
+  }
+  const again = await readExpoGoIos(runner, target)
+  return (
+    again !== undefined &&
+    expoGoScreenOf(again.nodes) === undefined &&
+    !again.probe?.report &&
+    hasAppContent(again.nodes, 'ios')
+  )
+}

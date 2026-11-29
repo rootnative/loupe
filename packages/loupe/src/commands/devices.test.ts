@@ -136,7 +136,7 @@ describe('devices', () => {
 })
 
 describe('a device command on a Mac', () => {
-  it('gives unsupported when the device is an iOS simulator', async () => {
+  it('gives no_handler for expo-open with no Expo Go on the simulator', async () => {
     const { context } = fakeContext(
       byCommand({
         'xcrun simctl list --json': {
@@ -151,21 +151,24 @@ describe('a device command on a Mac', () => {
             },
           }),
         },
+        'xcrun simctl get_app_container AAAA-1 host.exp.Exponent': {
+          code: 2,
+          stderr: 'No such file or directory',
+        },
       }),
       {},
       'darwin',
     )
 
-    for (const [name, input] of [['expo-open', {}]] as const) {
-      expect(
-        await runCommand(
-          registry,
-          name,
-          { ...input, device: 'AAAA-1' },
-          context,
-        ),
-      ).toMatchObject({ ok: false, error: { code: 'unsupported' } })
-    }
+    expect(
+      await runCommand(registry, 'expo-open', { device: 'AAAA-1' }, context),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: 'no_handler',
+        message: expect.stringContaining('press "i" in "npx expo start"'),
+      },
+    })
   })
 
   it('needs app for a command with an iOS part, before the runner starts', async () => {

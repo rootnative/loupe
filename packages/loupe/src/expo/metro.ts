@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { z } from 'zod'
 import { type CommandContext } from '../core/context'
 import { LoupeError, throwIfCancelled } from '../core/errors'
+import { type Platform } from '../core/units'
 
 /** The port of `npx expo start` when the user gives none. */
 export const DEFAULT_PORT = 8081
@@ -27,11 +28,12 @@ export const portField = z
  */
 export const metroBase = (port: number): string => `http://127.0.0.1:${port}`
 
-// The headers of the manifest request of Expo Go on Android (round 10).
-const MANIFEST_HEADERS = {
-  'expo-platform': 'android',
+// The headers of the manifest request of Expo Go (round 10, on Android).
+// The platform picks the bundle that the manifest names.
+const manifestHeaders = (platform: Platform) => ({
+  'expo-platform': platform,
   accept: 'application/expo+json,application/json',
-}
+})
 
 const manifestSchema = z.object({
   launchAsset: z.object({ url: z.string() }),
@@ -172,10 +174,11 @@ export async function readMetroStatus(
   }
 }
 
-/** Reads the app from the manifest that Metro gives Expo Go on Android. */
+/** Reads the app from the manifest that Metro gives Expo Go on `platform`. */
 export async function readExpoApp(
   context: CommandContext,
   port: number,
+  platform: Platform = 'android',
 ): Promise<ExpoApp> {
   const manifest = await askMetro(
     context,
@@ -184,7 +187,7 @@ export async function readExpoApp(
       path: '/',
       what: 'the manifest',
       timeout: REQUEST_TIMEOUT,
-      headers: MANIFEST_HEADERS,
+      headers: manifestHeaders(platform),
     },
     async (response) => {
       const text = await response.text()
@@ -306,6 +309,8 @@ export async function fetchBundle(
 export interface WarmOptions {
   port?: number
   timeout?: number
+  /** The bundle to warm: the one for this platform. Default: android. */
+  platform?: Platform
 }
 
 /**
@@ -316,12 +321,16 @@ export interface WarmOptions {
  */
 export async function warmExpo(
   context: CommandContext,
-  { port = DEFAULT_PORT, timeout = DEFAULT_BUNDLE_TIMEOUT }: WarmOptions,
+  {
+    port = DEFAULT_PORT,
+    timeout = DEFAULT_BUNDLE_TIMEOUT,
+    platform = 'android',
+  }: WarmOptions,
   total = 3,
 ) {
   await readMetroStatus(context, port)
   context.progress?.({ progress: 1, total, message: 'Metro runs.' })
-  const app = await readExpoApp(context, port)
+  const app = await readExpoApp(context, port, platform)
   context.progress?.({
     progress: 2,
     total,

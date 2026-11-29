@@ -8,11 +8,11 @@ edges, in dp. Your agent can then say "pass" or "fail" with evidence, not
 with a guess from a screenshot.
 
 > loupe is in alpha. On an iOS simulator, each command works but `pinch`,
-> `drag --shot`, `sweep --direction`, `expo-open`, `expo-reload` and
-> `expo-rtl`, which give `unsupported`. Each command on a simulator but
-> `devices` needs `--app`: the bundle id of the app in front, or
-> `com.apple.springboard` for the home screen. A new version can change the
-> commands, their options, and their JSON.
+> `drag --shot` and `sweep --direction`, which give `unsupported`. Each
+> command on a simulator that reads or touches the screen needs `--app`:
+> the bundle id of the app in front, or `com.apple.springboard` for the
+> home screen. A new version can change the commands, their options, and
+> their JSON.
 
 
 
@@ -173,9 +173,9 @@ Each finding gives the element and its numbers in dp.
 | `dismiss` | Close the top layer over the app: the keyboard, a dialog, a menu or a sheet of the app, a system sheet, or the notification shade. On an iOS simulator, with `--app`: an alert of iOS or of the app, and the share sheet; not the keyboard, which iOS can't hide with a key. |
 | `background` | Send the app in front to the background. With `--for`, bring it back after that time. It works on an iOS simulator too, with `--app`. |
 | `foreground` | Bring an app back to the front, as a person does from Recents. On an iOS simulator, XCUITest brings the app back as it was. |
-| `expo-open` | Open the app in Expo Go at a route, close Expo Go's onboarding sheet and developer menu, and wait until the app shows. |
-| `expo-reload` | Stop Expo Go and open the app again, so its JavaScript starts again. Keep the route when the app has the probe. |
-| `expo-rtl` | Turn RTL on or off in the app.json of the app, and open the app again in that direction. `off` puts app.json back as it was. |
+| `expo-open` | Open the app in Expo Go at a route, close Expo Go's onboarding sheet and developer menu, and wait until the app shows. It works on an iOS simulator too, and answers the "Open in “Expo Go”?" of iOS. |
+| `expo-reload` | Stop Expo Go and open the app again, so its JavaScript starts again. Keep the route when the app has the probe. It works on an iOS simulator too. |
+| `expo-rtl` | Turn RTL on or off in the app.json of the app, and open the app again in that direction. `off` puts app.json back as it was. It works on an iOS simulator too. |
 | `expo-warm` | Ask Metro (`npx expo start`) for the app and its bundle, so that the first open in Expo Go is fast. Give the SHA-256 of the bundle. |
 | `version` | Print the loupe version and the host it runs on. |
 

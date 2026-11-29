@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest'
+import { encodePng } from '../../core/png'
+import { byCommand, fakeContext } from '../../testing/fake-exec'
+import { recordedIosText } from '../../testing/fixtures'
+import { type IosTarget } from '../select'
+import { readExpoGoVersionIos, showInExpoGoIos } from './expo'
+import { type RunnerClient, type RunnerRequest } from './runner-client'
+
+const TARGET: IosTarget = {
+  udid: 'AAAAAAAA-0000-4000-8000-000000000001',
+  name: 'iPhone 16 Pro',
+  os: 'iOS 18.6',
+}
+const EXPO_GO = 'host.exp.Exponent'
+const SPRINGBOARD = 'com.apple.springboard'
+const LINK = 'exp://127.0.0.1:8081/--/centred/defect'
+const FRAME = { x: 0, y: 0, width: 402, height: 874 }
+const FAST = { timeout: 2000, interval: 1, openAgain: 60_000 }
+
+/** A tree that round 11 recorded (job `intel`). */
+const recorded = (file: string): unknown =>
+  (JSON.parse(recordedIosText(`intel/b/${file}`)) as { tree: unknown }).tree
+
+const LOADING = () => recorded('open/screen-1.tree.json')
+const DEV_MENU = () => recorded('open/screen-2.tree.json')
+const APP = () => recorded('screens/centred-defect/portrait.tree.json')
+const NO_ALERT = { type: 'application', frame: FRAME, children: [] }
+
+/** The probe app's screen with no probe node. */
+function withoutProbe(tree: unknown): unknown {
+  type Node = { label?: string; children?: Node[] }
+  const strip = (node: Node): Node => ({
+    ...node,
+    children: (node.children ?? [])
+      .filter((child) => !child.label?.startsWith('loupe:'))
+      .map(strip),
+  })
+  return strip(tree as Node)
+}
+
+const shot = () => ({
+  png: encodePng({
+    width: 2,
+    height: 2,
+    data: new Uint8Array(16).fill(255),
+  }).toString('base64'),
+})
+
+/**
+ * A simulator after `simctl openurl`: Springboard's link alert first (when
+ * `alert`), and Expo Go in front once the alert has its answer. Expo Go
+ * shows `screens` in order, one for each read; the last one stays.
+ */
+function expoRunner(screens: unknown[], alert = false) {
+  const requests: RunnerRequest[] = []
+  let alertShows = alert
+  const runner: RunnerClient = {
+    request: async (message) => {
+      requests.push(message)
+      const inFront = !alertShows
+      switch (message.cmd) {
+        case 'display':
+          return message.app === EXPO_GO && inFront
+            ? {
+                ok: true,
+                orientation: 'portrait',
+                state: 'runningForeground',
+                frame: FRAME,
+                scale: 3,
+              }
+            : {
+                ok: true,
+                orientation: 'portrait',
+                state: 'notRunning',
+                scale: 3,
+              }
+        case 'tree':
+          if (message.app === SPRINGBOARD) {
+            return {
+              ok: true,
+              tree: alertShows
+                ? recorded('open/link-alert.springboard.json')
+                : NO_ALERT,
+            }
+          }
+          return {
+            ok: true,
+            tree: screens.length > 1 ? screens.shift() : screens[0],
+          }
+        case 'tap':
+          if (message.app === SPRINGBOARD) alertShows = false
+          return { ok: true }
+        case 'screenshot':
+          return { ok: true, ...shot() }
+        default:
+          return { ok: true }
+      }
+    },
+    close: () => undefined,
+  }
+  const taps = () => requests.filter(({ cmd }) => cmd === 'tap')
+  return { runner, taps }
+}
+
+const simulator = () =>
+  fakeContext(
+    byCommand({
+      [`xcrun simctl openurl ${TARGET.udid} ${LINK}`]: {},
+      [`xcrun simctl appinfo ${TARGET.udid} ${EXPO_GO}`]: {
+        stdout: '{\n    CFBundleDisplayName = "Expo Go";\n}\n',
+      },
+    }),
+  )
+
+describe('showInExpoGoIos', () => {
+  it("answers iOS's link alert, waits through the loading screen, closes the developer menu, and finds the app on its route", async () => {
+    const { context } = simulator()
+    const { runner, taps } = expoRunner([LOADING(), DEV_MENU(), APP()], true)
+    const shown = await showInExpoGoIos(context, runner, TARGET, {
+      link: LINK,
+      route: '/centred/defect',
+      ...FAST,
+    })
+
+    expect(shown).toMatchObject({
+      opens: 1,
+      closed: ['dev-menu'],
+      probe: { route: '/centred/defect' },
+    })
+    expect(taps()).toEqual([
+      {
+        cmd: 'tap',
+        app: SPRINGBOARD,
+        x: expect.closeTo(268.67, 1),
+        y: expect.closeTo(481.33, 1),
+      },
+      // The developer menu's Close (xmark) at (350, 387.67) 36 × 36.
+      {
+        cmd: 'tap',
+        app: EXPO_GO,
+        x: expect.closeTo(368, 1),
+        y: expect.closeTo(405.67, 1),
+      },
+    ])
+  })
+
+  it('takes an app with no probe once its screen keeps still', async () => {
+    const { context } = simulator()
+    const { runner } = expoRunner([LOADING(), withoutProbe(APP())])
+    const shown = await showInExpoGoIos(context, runner, TARGET, {
+      link: LINK,
+      ...FAST,
+    })
+
+    expect(shown.probe).toBeUndefined()
+    expect(shown.closed).toEqual([])
+  })
+
+  it('gives timeout with the last screen it saw', async () => {
+    const { context } = simulator()
+    const { runner } = expoRunner([LOADING()])
+
+    await expect(
+      showInExpoGoIos(context, runner, TARGET, {
+        link: LINK,
+        ...FAST,
+        timeout: 50,
+      }),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringContaining(
+        "The last read: Expo Go's loading screen.",
+      ),
+    })
+  })
+})
+
+describe('readExpoGoVersionIos', () => {
+  it('reads the version of Expo Go', async () => {
+    const { context } = fakeContext(
+      byCommand({
+        [`xcrun simctl get_app_container ${TARGET.udid} ${EXPO_GO}`]: {
+          stdout: '/path/Exponent.app\n',
+        },
+        [`xcrun simctl appinfo ${TARGET.udid} ${EXPO_GO}`]: {
+          stdout: '{\n    CFBundleShortVersionString = "58.0.7";\n}\n',
+        },
+      }),
+    )
+
+    expect(await readExpoGoVersionIos(context, TARGET)).toBe('58.0.7')
+  })
+
+  it('gives no_handler with no Expo Go, and how to install it', async () => {
+    const { context } = fakeContext(
+      byCommand({
+        [`xcrun simctl get_app_container ${TARGET.udid} ${EXPO_GO}`]: {
+          code: 2,
+          stderr: 'No such file or directory',
+        },
+      }),
+    )
+
+    await expect(readExpoGoVersionIos(context, TARGET)).rejects.toMatchObject({
+      code: 'no_handler',
+      message:
+        'Expo Go isn\'t on iPhone 16 Pro. Ask the user to install it: press "i" in "npx expo start", and the Expo CLI installs the Expo Go of the app\'s SDK.',
+    })
+  })
+})

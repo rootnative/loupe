@@ -5,6 +5,13 @@ import { type Platform } from '../core/units'
 /** The package of Expo Go on Android. */
 export const EXPO_GO = 'host.exp.exponent'
 
+/** The bundle id of Expo Go on iOS. */
+export const EXPO_GO_IOS = 'host.exp.Exponent'
+
+/** Expo Go on each platform. */
+export const expoGoOf = (platform: Platform): string =>
+  platform === 'ios' ? EXPO_GO_IOS : EXPO_GO
+
 /** A screen of Expo Go that hides the app. */
 export type ExpoGoScreen = 'onboarding' | 'dev-menu' | 'loading'
 
@@ -27,7 +34,8 @@ function* eachNode(nodes: readonly UiNode[]): Generator<UiNode> {
  * The Expo Go screen in a tree (round 10): the onboarding sheet of the first
  * open ("Continue" under the intro of the developer menu), the developer
  * menu ("Go home" and "Close"), or the loading screen (Expo Go's progress
- * bar). While one shows, the tree has none of the app.
+ * bar on Android, "Opening project..." on iOS in round 11). While one
+ * shows, the tree has none of the app.
  */
 export function expoGoScreenOf(
   nodes: readonly UiNode[],
@@ -46,7 +54,10 @@ export function expoGoScreenOf(
   ) {
     return 'dev-menu'
   }
-  if (has((node) => node.id === 'host.exp.exponent:id/progressBar')) {
+  if (
+    has((node) => node.id === 'host.exp.exponent:id/progressBar') ||
+    has((node) => node.text === 'Opening project...')
+  ) {
     return 'loading'
   }
   return undefined
@@ -64,7 +75,7 @@ export function hasAppContent(
 ): boolean {
   return nodes.some(
     (node) =>
-      !isExpoGoOverlay(node, EXPO_GO, platform) &&
+      !isExpoGoOverlay(node, expoGoOf(platform), platform) &&
       (((node.text || node.label || node.clickable || node.longClickable) &&
         node.frame.width > 0 &&
         node.frame.height > 0) ||

@@ -1,0 +1,155 @@
+{
+  "id": 8,
+  "ms": 10948,
+  "tree": {
+    "children": [
+      {
+        "type": "window",
+        "children": [
+          {
+            "frame": {
+              "y": 0,
+              "width": 402,
+              "x": 0,
+              "height": 874
+            },
+            "type": "other",
+            "children": [
+              {
+                "type": "other",
+                "children": [
+                  {
+                    "frame": {
+                      "width": 402,
+                      "y": 0,
+                      "height": 874,
+                      "x": 0
+                    },
+                    "type": "other",
+                    "children": [
+                      {
+                        "type": "other",
+                        "frame": {
+                          "height": 874,
+                          "y": 0,
+                          "width": 402,
+                          "x": 0
+                        }
+                      },
+                      {
+                        "frame": {
+                          "x": 0,
+                          "width": 402,
+                          "y": 0,
+                          "height": 874
+                        },
+                        "children": [
+                          {
+                            "frame": {
+                              "y": 373,
+                              "width": 20,
+                              "x": 191,
+                              "height": 20
+                            },
+                            "type": "activityIndicator",
+                            "value": "1",
+                            "label": "In progress"
+                          },
+                          {
+                            "label": "Opening project...",
+                            "type": "staticText",
+                            "frame": {
+                              "y": 409,
+                              "height": 17,
+                              "x": 143.16666666666666,
+                              "width": 115.66666666666666
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "frame": {
+                                  "width": 55,
+                                  "height": 17,
+                                  "y": 465.6666666666667,
+                                  "x": 173.66666666666666
+                                },
+                                "label": "Go back",
+                                "type": "staticText"
+                              }
+                            ],
+                            "type": "button",
+                            "label": "Go back",
+                            "frame": {
+                              "width": 84,
+                              "x": 159,
+                              "height": 36,
+                              "y": 456
+                            }
+                          }
+                        ],
+                        "type": "other"
+                      }
+                    ]
+                  }
+                ],
+                "frame": {
+                  "x": 0,
+                  "width": 402,
+                  "y": 0,
+                  "height": 874
+                }
+              }
+            ]
+          }
+        ],
+        "frame": {
+          "width": 402,
+          "height": 874,
+          "y": 0,
+          "x": 0
+        }
+      },
+      {
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 402,
+          "height": 874
+        },
+        "children": [
+          {
+            "children": [
+              {
+                "type": "other",
+                "frame": {
+                  "y": 0,
+                  "width": 402,
+                  "x": 0,
+                  "height": 874
+                }
+              }
+            ],
+            "type": "other",
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "height": 874,
+              "width": 402
+            }
+          }
+        ],
+        "type": "window"
+      }
+    ],
+    "label": "Expo Go",
+    "type": "application",
+    "frame": {
+      "y": 0,
+      "width": 402,
+      "x": 0,
+      "height": 874
+    }
+  },
+  "ok": true
+}

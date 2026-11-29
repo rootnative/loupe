@@ -80,7 +80,11 @@ export function displayNameOf(appinfo: string): string | undefined {
   return undefined
 }
 
-async function openLink(
+/**
+ * Opens a link with `simctl openurl`. A call that hangs counts as sent;
+ * LSApplicationNotFound gives `no_handler`.
+ */
+export async function openLinkIos(
   context: CommandContext,
   target: IosTarget,
   url: string,
@@ -107,6 +111,34 @@ async function openLink(
 }
 
 /**
+ * Answers the link alert of iOS on Springboard with Open, when it names
+ * `app` by the name that `simctl appinfo` gives. Gives the question, or
+ * undefined when no link alert shows. An alert for another app gives
+ * `app_not_in_front`, and loupe taps nothing.
+ */
+export async function answerLinkAlert(
+  context: CommandContext,
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+): Promise<string | undefined> {
+  const { tree } = await runner.request({ cmd: 'tree', app: SPRINGBOARD })
+  const alert = linkAlertOf(tree)
+  if (!alert) return undefined
+  const name = displayNameOf(
+    await createSimctl(context).text(['appinfo', target.udid, app]),
+  )
+  if (alert.name !== name) {
+    throw new LoupeError(
+      'app_not_in_front',
+      `iOS on ${target.name} asks "${alert.label}", but ${app} is ${name ? `"${name}"` : "an app whose name loupe can't read"}, so loupe doesn't answer. Check the link, or answer the alert yourself.`,
+    )
+  }
+  await runner.request({ cmd: 'tap', app: SPRINGBOARD, ...alert.open })
+  return alert.label
+}
+
+/**
  * Opens a link with `simctl openurl`, then waits until `app` runs in front.
  * The first link of a scheme makes iOS ask "Open in “<app>”?" on
  * Springboard: loupe answers Open only when the alert names `app`, by the
@@ -119,7 +151,7 @@ export async function openUrlIos(
   app: string,
   url: string,
 ): Promise<OpenedUrlIos> {
-  await openLink(context, target, url)
+  await openLinkIos(context, target, url)
 
   let answered: string | undefined
   const deadline = Date.now() + OPEN_TIMEOUT_MS
@@ -130,22 +162,8 @@ export async function openUrlIos(
       return answered ? { url, alert: answered } : { url }
     }
     if (!answered) {
-      const { tree } = await runner.request({ cmd: 'tree', app: SPRINGBOARD })
-      const alert = linkAlertOf(tree)
-      if (alert) {
-        const name = displayNameOf(
-          await createSimctl(context).text(['appinfo', target.udid, app]),
-        )
-        if (alert.name !== name) {
-          throw new LoupeError(
-            'app_not_in_front',
-            `iOS on ${target.name} asks "${alert.label}", but ${app} is ${name ? `"${name}"` : "an app whose name loupe can't read"}, so loupe doesn't answer. Check the link, or answer the alert yourself.`,
-          )
-        }
-        await runner.request({ cmd: 'tap', app: SPRINGBOARD, ...alert.open })
-        answered = alert.label
-        continue
-      }
+      answered = await answerLinkAlert(context, runner, target, app)
+      if (answered) continue
     }
     if (Date.now() >= deadline) {
       throw new LoupeError(

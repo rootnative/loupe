@@ -6,7 +6,7 @@ import {
   type FakeRun,
   missingTool,
 } from '../testing/fake-exec'
-import { selectAndroidOnly, selectDevice } from './select'
+import { selectDevice } from './select'
 
 type Runs = Record<string, FakeRun | LoupeError>
 
@@ -325,32 +325,6 @@ describe('selectDevice on a system that is not macOS', () => {
       code: 'no_device',
       message:
         'No device has the serial or the AVD name "nothing". Run "loupe devices" to see the list.',
-    })
-  })
-})
-
-describe('selectAndroidOnly', () => {
-  it('gives the Android target', async () => {
-    const { context } = mac({
-      ...simulators({}),
-      ...adbDevices('emulator-5554'),
-      ...emulator(),
-    })
-
-    expect(await selectAndroidOnly(context)).toMatchObject({
-      serial: 'emulator-5554',
-    })
-  })
-
-  it('gives unsupported for an iOS simulator, with the way to Android', async () => {
-    const { context } = mac({
-      ...simulators({ [PRO]: 'Booted' }),
-      ...adbDevices(),
-    })
-
-    await expect(selectAndroidOnly(context)).rejects.toMatchObject({
-      code: 'unsupported',
-      message: `This command doesn't work on an iOS simulator yet. The device is iPhone 16 Pro (${PRO}, iOS 18.6). For an Android device, give its serial or its AVD name in the "device" option.`,
     })
   })
 })

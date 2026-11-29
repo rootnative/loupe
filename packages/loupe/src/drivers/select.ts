@@ -165,20 +165,3 @@ export async function selectDevice(
   if (context.env.ANDROID_SERIAL) return android(context)
   return selectOnly(context)
 }
-
-/**
- * The device for a command that works only on Android so far: the Expo
- * commands that open Expo Go. An iOS simulator gives `unsupported`.
- */
-export async function selectAndroidOnly(
-  context: CommandContext,
-  wanted?: string,
-): Promise<AndroidTarget> {
-  const selected = await selectDevice(context, wanted)
-  if (selected.platform === 'android') return selected.target
-  const { name, udid, os } = selected.target
-  throw new LoupeError(
-    'unsupported',
-    `This command doesn't work on an iOS simulator yet. The device is ${name} (${udid}, ${os}). For an Android device, give its serial or its AVD name in the "device" option.`,
-  )
-}
