@@ -7,14 +7,18 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 /**
  * Connects a client to `node <bin> mcp`. The SDK gives the server only a
  * small part of the environment by default, so the server gets all of it
- * here: it needs ANDROID_HOME to find adb. The server's stderr goes to
- * `stderrFile`. With `pin`, the client asks for that protocol version;
- * with none, it speaks 2025-11-25.
+ * here, and `extraEnv` on top: it needs ANDROID_HOME to find adb, and on
+ * iOS the LOUPE_STATE_DIR of the smoke run to find its runner. The
+ * server's stderr goes to `stderrFile`. With `pin`, the client asks for
+ * that protocol version; with none, it speaks 2025-11-25.
  */
-export async function connectMcp(bin, stderrFile, pin) {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([, value]) => value !== undefined),
-  )
+export async function connectMcp(bin, stderrFile, pin, extraEnv = {}) {
+  const env = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([, value]) => value !== undefined),
+    ),
+    ...extraEnv,
+  }
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [bin, 'mcp'],

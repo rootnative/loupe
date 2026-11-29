@@ -40,8 +40,11 @@
 // --mirror-of` on each (each defect fails `mirrored`), then `expo-rtl off`
 // (app.json byte for byte). Then `sweep --direction ltr,rtl` and `sweep
 // --reload-every 2` in Expo Go, and `dismiss` on `/sheets`: the app's
-// alert, the share sheet, and the keyboard as `next`. A failed check of
-// these parts doesn't stop the run; the run fails at its end.
+// alert, the share sheet, and the keyboard as `next`. Last, `loupe mcp`
+// with the run's runner: the tools, the instructions, the skill, a
+// `screenshot` with its image, a `sweep` with its notes and images, `ui`
+// with `out`, a `wait` that runs out, and a cancelled `sweep`. A failed
+// check of these parts doesn't stop the run; the run fails at its end.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -62,6 +65,7 @@ import { connect } from 'node:net'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
+import { SkillsClient } from '@modelcontextprotocol/client/ext/skills'
 import {
   PORT,
   PROBE_APP,
@@ -70,6 +74,7 @@ import {
   warmMetro,
 } from './lib/expo-go.mjs'
 import { RUNNER_DIR } from './lib/ios-runner.mjs'
+import { connectMcp, firstJson } from './lib/mcp.mjs'
 import {
   EXPO_GO_IOS,
   installExpoGoIos,
@@ -291,6 +296,7 @@ async function checkProbeApp() {
     checkSweepDirection()
     checkSweepReload()
     checkSheets()
+    await checkMcp()
   } finally {
     await stopMetro(metro)
   }
@@ -848,6 +854,212 @@ function checkSheets() {
       : JSON.stringify(keyboard.error),
   )
   inExpoGo('open-url', `exp://127.0.0.1:${PORT}/--/`)
+}
+
+/**
+ * `loupe mcp` as an MCP client starts it, with the state folder of this
+ * run, so the server takes the runner that the CLI started. In both
+ * protocol versions: the tools with object output schemas, the
+ * instructions, the skill, and the simulator ready in `devices`. Then in
+ * 2025-11-25: `screenshot` gives its PNG as an image block; a `sweep` of
+ * the centred pattern sends a progress note after each screen and gives
+ * its contact sheets as images; `ui` with `out` writes the tree; a `wait`
+ * that runs out is a tool error with its code; and a `sweep` that the
+ * client cancels after its first note turns the simulator back to
+ * portrait, with no report.
+ */
+async function checkMcp() {
+  const clients = []
+  const onSimulator = { device: udid, app: EXPO_GO_IOS }
+  try {
+    for (const protocol of ['2025-11-25', '2026-07-28']) {
+      const client = await connectMcp(
+        BIN,
+        path.join(out, `mcp-${protocol}.stderr.txt`),
+        protocol === '2026-07-28' ? protocol : undefined,
+        { LOUPE_STATE_DIR: state },
+      )
+      clients.push(client)
+      const { tools } = await client.listTools()
+      const skills = await new SkillsClient(client).list()
+      const devices = await client.callTool({ name: 'devices', arguments: {} })
+      const names = tools.map((tool) => tool.name)
+      const simulator = (devices.structuredContent?.devices ?? []).find(
+        (device) => device.udid === udid,
+      )
+      checkGate(
+        `mcp ${protocol}: the tools with their schemas, the instructions, the skill, and the simulator`,
+        client.getNegotiatedProtocolVersion() === protocol &&
+          ['check', 'screenshot', 'sweep'].every((name) =>
+            names.includes(name),
+          ) &&
+          tools.every((tool) => tool.outputSchema?.type === 'object') &&
+          (client.getInstructions() ?? '').includes(
+            'Ask the user before you start an emulator',
+          ) &&
+          skills.skills.map((skill) => skill.frontmatter.name).join() ===
+            'loupe' &&
+          simulator?.state === 'ready',
+        `${tools.length} tools; the simulator ${simulator?.state ?? 'not listed'}`,
+      )
+    }
+    const [client] = clients
+    const long = { timeout: 600_000, resetTimeoutOnProgress: true }
+
+    const file = path.join(out, 'mcp-screenshot.png')
+    const shot = await client.callTool(
+      {
+        name: 'screenshot',
+        arguments: { out: file, scale: 0.5, ...onSimulator },
+      },
+      long,
+    )
+    const image = shot.content.find((block) => block.type === 'image')
+    checkGate(
+      'mcp screenshot: the result holds the PNG file as an image block',
+      !shot.isError &&
+        image !== undefined &&
+        existsSync(file) &&
+        Buffer.from(image.data, 'base64').equals(readFileSync(file)),
+      existsSync(file)
+        ? `${pngSize(file).width} px wide`
+        : JSON.stringify(firstJson(shot)),
+    )
+
+    const updates = []
+    const swept = await client.callTool(
+      {
+        name: 'sweep',
+        arguments: {
+          url: [
+            patternLink('centred', 'defect'),
+            patternLink('centred', 'fixed'),
+          ],
+          orientation: 'portrait,landscape-left',
+          out: path.join(out, 'mcp-sweep'),
+          ...onSimulator,
+        },
+      },
+      { ...long, onprogress: (update) => updates.push(update) },
+    )
+    const failed = swept.structuredContent?.failures ?? []
+    const sheets = (swept.structuredContent?.variants ?? []).map(
+      ({ sheet }) => sheet,
+    )
+    const images = swept.content.filter((block) => block.type === 'image')
+    checkGate(
+      'mcp sweep: 4 screens, the defect found, the contact sheets as images, and a note after each screen',
+      !swept.isError &&
+        swept.structuredContent?.screens === 4 &&
+        failed.length > 0 &&
+        failed.every(
+          ({ number, error, findings }) =>
+            number === 1 && !error && findings.length > 0,
+        ) &&
+        images.length === sheets.length &&
+        images.every((block, index) =>
+          Buffer.from(block.data, 'base64').equals(readFileSync(sheets[index])),
+        ) &&
+        updates.length === 4 &&
+        updates.every(
+          (update, index) =>
+            update.progress === index + 1 && update.total === 4,
+        ),
+      swept.isError
+        ? JSON.stringify(firstJson(swept))
+        : `${failed.length} failed; ${images.length} images; ${updates.map((update) => update.message).join('; ') || 'no notes'}`,
+    )
+
+    const kept = path.join(out, 'mcp-ui.json')
+    const read = await client.callTool({
+      name: 'ui',
+      arguments: { out: kept, ...onSimulator },
+    })
+    let saved
+    try {
+      saved = JSON.parse(readFileSync(kept, 'utf8'))
+    } catch {
+      saved = undefined
+    }
+    checkGate(
+      'mcp ui with out: the tree in the file, for check --mirror-of',
+      !read.isError &&
+        read.structuredContent?.file === kept &&
+        saved?.nodes?.length > 0,
+      saved
+        ? `${saved.nodes.length} top nodes`
+        : JSON.stringify(firstJson(read)),
+    )
+
+    const missing = await client.callTool({
+      name: 'wait',
+      arguments: {
+        text: 'loupe smoke: no such text',
+        timeout: 1000,
+        ...onSimulator,
+      },
+    })
+    const code = firstJson(missing)?.error?.code
+    checkGate(
+      'mcp wait: a wait that runs out is a tool error with its code',
+      missing.isError === true && code === 'timeout',
+      code,
+    )
+
+    const folder = path.join(out, 'mcp-cancel')
+    const controller = new AbortController()
+    let noted = () => {}
+    const firstNote = new Promise((resolve) => (noted = resolve))
+    const cancelled = client
+      .callTool(
+        {
+          name: 'sweep',
+          arguments: {
+            url: [
+              patternLink('centred', 'defect'),
+              patternLink('centred', 'fixed'),
+              patternLink('centred', 'defect'),
+            ],
+            orientation: 'landscape-left',
+            out: folder,
+            ...onSimulator,
+          },
+        },
+        { ...long, signal: controller.signal, onprogress: () => noted() },
+      )
+      .then(
+        () => 'answered',
+        () => 'rejected',
+      )
+    // A sweep that ends with no note must not leave the run waiting.
+    await Promise.race([firstNote, cancelled])
+    controller.abort()
+    const outcome = await cancelled
+    // The server runs one call at a time, so this call waits until the
+    // cancelled sweep has put the look back. The iOS sweep puts back the
+    // device orientation, so the runner reads that.
+    await client.callTool({ name: 'devices', arguments: {} }, long)
+    const { orientation } = await ask(record.port, {
+      id: 1,
+      cmd: 'orientation',
+      token: record.token,
+    })
+    const passed =
+      outcome === 'rejected' &&
+      orientation === 'portrait' &&
+      !existsSync(path.join(folder, 'report.json'))
+    if (!passed) keepScreen('mcp-cancel.png')
+    checkGate(
+      'mcp sweep, cancelled after its first screen: the simulator in portrait again, with no report',
+      passed,
+      `the device in ${orientation}; the call ${outcome}`,
+    )
+  } catch (error) {
+    keepScreen('mcp-error.png')
+    checkGate('mcp', false, error instanceof Error ? error.message : error)
+  } finally {
+    for (const client of clients) await client.close().catch(() => undefined)
+  }
 }
 
 // The package of a release has the runner here.
