@@ -1,6 +1,13 @@
 import { connect, type Socket } from 'node:net'
 import { LoupeError } from '../../core/errors'
-import { DEFAULT_TIMEOUT_MS } from '../../core/exec'
+
+/**
+ * How long loupe waits for the answer to one request. XCUITest answers
+ * after the app is idle, and on a busy Mac one tree took more than 30 s
+ * (M3.12: Springboard's tree at a load average of 100 on an 8 GB Intel
+ * Mac, and XCUITest tried again). A runner that hangs still fails.
+ */
+const REQUEST_TIMEOUT_MS = 120_000
 
 /** One request to the runner: a command and its fields. */
 export interface RunnerRequest {
@@ -70,9 +77,33 @@ interface Waiting {
   reject: (error: LoupeError) => void
 }
 
+/**
+ * XCUITest's error for an element that went away while it read the
+ * screen: the screen changed under the read (M3.12: Expo Go while it
+ * started).
+ */
+const SCREEN_CHANGED = /kAXErrorInvalidUIElement/
+/**
+ * XCUITest's error when the app's main thread stays busy for 60 s while it
+ * reads the screen (M3.12: Expo Go while it loaded an app, on a busy Mac).
+ */
+const APP_BUSY = /XCTPerformOnMainRunLoop work timed out/
+
 function failure(cmd: string, answer: Record<string, unknown>): LoupeError {
   const reason =
     typeof answer.error === 'string' ? answer.error : 'It gave no reason.'
+  if (SCREEN_CHANGED.test(reason)) {
+    return new LoupeError(
+      'not_idle',
+      `The screen changed while the iOS runner did "${cmd}": an element went away. Try again when the screen keeps still.`,
+    )
+  }
+  if (APP_BUSY.test(reason)) {
+    return new LoupeError(
+      'not_idle',
+      `The app was too busy for the iOS runner to do "${cmd}" in 60 s. Try again when the screen keeps still.`,
+    )
+  }
   return new LoupeError(
     'tool_failed',
     `The iOS runner couldn't do "${cmd}": ${reason}`,
@@ -117,7 +148,7 @@ function clientOf(socket: Socket, token?: string): RunnerClient {
   socket.on('close', () => fail('The iOS runner closed the connection.'))
 
   return {
-    request(message, { timeout = DEFAULT_TIMEOUT_MS } = {}) {
+    request(message, { timeout = REQUEST_TIMEOUT_MS } = {}) {
       if (waiting) {
         throw new LoupeError(
           'internal',

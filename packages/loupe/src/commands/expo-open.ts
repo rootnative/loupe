@@ -11,7 +11,7 @@ import {
   showInExpoGo,
 } from '../drivers/android/expo'
 import {
-  probeRouteInExpoGoIos,
+  probeInExpoGoIos,
   readExpoGoVersionIos,
   showInExpoGoIos,
   terminateExpoGoIos,
@@ -205,9 +205,9 @@ async function showAppIos(
   if (sdk) warnings.push(sdk)
 
   return withRunner(context, target, async (runner) => {
-    const openRoute = reload
-      ? (route ?? (await probeRouteInExpoGoIos(runner, target)))
-      : route
+    // The app before the stop: its route, and whether it has the probe.
+    const before = reload ? await probeInExpoGoIos(runner, target) : undefined
+    const openRoute = reload ? (route ?? before?.route) : route
     context.progress?.({
       progress: 4,
       total: STEPS,
@@ -223,6 +223,7 @@ async function showAppIos(
       route: openRoute,
       direction,
       timeout,
+      probe: before !== undefined,
     })
     context.progress?.({ progress: STEPS, total: STEPS })
     return {

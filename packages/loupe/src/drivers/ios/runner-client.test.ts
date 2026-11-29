@@ -116,6 +116,46 @@ describe('connectRunner', () => {
     })
   })
 
+  it('fails with not_idle when an element went away during the read', async () => {
+    // M3.12: Expo Go while it started.
+    const client = await connected((request, socket) => {
+      send(socket, {
+        id: request.id,
+        ok: false,
+        error:
+          'Error Domain=com.apple.dt.xctest.automation-support.error Code=8 "Error getting element frame kAXErrorInvalidUIElement"',
+      })
+    })
+
+    await expect(
+      client.request({ cmd: 'tree', app: 'host.exp.Exponent' }),
+    ).rejects.toMatchObject({
+      code: 'not_idle',
+      message:
+        'The screen changed while the iOS runner did "tree": an element went away. Try again when the screen keeps still.',
+    })
+  })
+
+  it('fails with not_idle when the app stays busy through the read', async () => {
+    // M3.12: Expo Go while it loaded an app, on a busy Mac.
+    const client = await connected((request, socket) => {
+      send(socket, {
+        id: request.id,
+        ok: false,
+        error:
+          'Error Domain=com.apple.dt.xctest.automation-support.error Code=7 "XCTPerformOnMainRunLoop work timed out after 60.0s"',
+      })
+    })
+
+    await expect(
+      client.request({ cmd: 'tree', app: 'host.exp.Exponent' }),
+    ).rejects.toMatchObject({
+      code: 'not_idle',
+      message:
+        'The app was too busy for the iOS runner to do "tree" in 60 s. Try again when the screen keeps still.',
+    })
+  })
+
   it('fails with timeout, and a late answer is not the next answer', async () => {
     const client = await connected((request, socket) => {
       if (request.cmd === 'tree') {

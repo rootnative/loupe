@@ -183,6 +183,66 @@ describe('showInExpoGoIos', () => {
     })
   })
 
+  it('reads no Springboard tree while Expo Go runs in front with no window yet', async () => {
+    // M3.12 on a busy Mac: Springboard's tree took more than 30 s. Here
+    // the first two reads of Expo Go find no window; XCUITest says that
+    // it runs in front.
+    const { context } = simulator()
+    const requests: RunnerRequest[] = []
+    let reads = 0
+    const runner: RunnerClient = {
+      request: async (message) => {
+        requests.push(message)
+        if (message.cmd === 'state') {
+          return { ok: true, state: 'runningForeground' }
+        }
+        if (message.cmd === 'display') {
+          reads += 1
+          return reads <= 2
+            ? { ok: true, orientation: 'portrait', state: 'notRunning' }
+            : {
+                ok: true,
+                orientation: 'portrait',
+                state: 'runningForeground',
+                frame: FRAME,
+                scale: 3,
+              }
+        }
+        if (message.cmd === 'tree') return { ok: true, tree: APP() }
+        return { ok: true }
+      },
+      close: () => undefined,
+    }
+
+    const shown = await showInExpoGoIos(context, runner, TARGET, {
+      link: LINK,
+      route: '/centred/defect',
+      ...FAST,
+    })
+
+    expect(shown.probe).toMatchObject({ route: '/centred/defect' })
+    expect(
+      requests.filter(({ cmd, app }) => cmd === 'tree' && app === SPRINGBOARD),
+    ).toEqual([])
+  })
+
+  it('waits for the probe when the app had one before the stop', async () => {
+    // M3.12: expo-rtl took a screen a moment before the app with its probe
+    // as the app. With the probe seen before, a screen with no probe is
+    // not the app yet, also when it keeps still.
+    const { context } = simulator()
+    const noProbe = () => withoutProbe(APP())
+    const { runner } = expoRunner([noProbe(), noProbe(), noProbe(), APP()])
+    const shown = await showInExpoGoIos(context, runner, TARGET, {
+      link: LINK,
+      route: '/centred/defect',
+      ...FAST,
+      probe: true,
+    })
+
+    expect(shown.probe).toMatchObject({ route: '/centred/defect' })
+  })
+
   it('gives timeout with the last screen it saw', async () => {
     const { context } = simulator()
     const { runner } = expoRunner([LOADING()])

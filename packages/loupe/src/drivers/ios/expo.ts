@@ -115,6 +115,17 @@ export interface ShowOptionsIos {
   openAgain?: number
   /** Milliseconds between two reads. */
   interval?: number
+  /**
+   * True when the app showed the probe before a stop: loupe then waits for
+   * the probe, and takes no screen with no probe for the app.
+   */
+  probe?: boolean
+}
+
+/** True when XCUITest says that Expo Go runs in front. */
+async function runsInFront(runner: RunnerClient): Promise<boolean> {
+  const { state } = await runner.request({ cmd: 'state', app: EXPO_GO_IOS })
+  return state === 'runningForeground'
 }
 
 /** The tree of Expo Go, or undefined while it isn't in front or can't be read. */
@@ -136,14 +147,14 @@ async function readExpoGoIos(
 }
 
 /**
- * The route that the app's probe shows now. Undefined with no probe, and
- * with Expo Go not in front.
+ * The report of the app's probe now. Undefined with no probe, and with
+ * Expo Go not in front.
  */
-export async function probeRouteInExpoGoIos(
+export async function probeInExpoGoIos(
   runner: RunnerClient,
   target: IosTarget,
-): Promise<string | undefined> {
-  return (await readExpoGoIos(runner, target))?.probe?.report?.route
+): Promise<ProbeReport | undefined> {
+  return (await readExpoGoIos(runner, target))?.probe?.report
 }
 
 /**
@@ -166,6 +177,7 @@ export async function showInExpoGoIos(
     timeout,
     openAgain = OPEN_AGAIN_MS,
     interval = READ_INTERVAL,
+    probe: expectProbe = false,
   }: ShowOptionsIos,
 ): Promise<ShownInExpoGoIos> {
   const start = Date.now()
@@ -184,7 +196,10 @@ export async function showInExpoGoIos(
     let loading = false
 
     if (!ui) {
-      if (!answered) {
+      // Expo Go that runs in front with no window yet is starting: no link
+      // alert can be over it, and Springboard's tree is slow on a busy Mac
+      // (more than 30 s in M3.12).
+      if (!answered && !(await runsInFront(runner))) {
         answered =
           (await answerLinkAlert(context, runner, target, EXPO_GO_IOS)) !==
           undefined
@@ -209,6 +224,11 @@ export async function showInExpoGoIos(
       } else if (screen === 'loading') {
         loading = true
         last = "Expo Go's loading screen"
+      } else if (!ui.probe?.report && expectProbe) {
+        // In M3.12, expo-rtl took a screen a moment before the app with its
+        // probe as the app, and couldn't see the direction.
+        appShows = true
+        last = 'the app with no probe yet'
       } else if (!ui.probe?.report && !hasAppContent(ui.nodes, 'ios')) {
         last = 'a screen with no text, label or touch yet'
       } else if (!ui.probe?.report) {
