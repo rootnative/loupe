@@ -30,9 +30,11 @@ export interface IosBackground {
 /** How long an app takes to leave the front, or to come back. */
 const SWITCH_TIMEOUT_MS = 10_000
 /**
- * iOS can miss a home press: in CI run 46259947157, Settings stayed in
- * front for 10 s after one, right after a scroll. After this time loupe
- * presses home once more.
+ * iOS can miss a home press right after a drag: in CI run 46259947157,
+ * Settings stayed in front for 10 s after one press, and in run
+ * 46270078136 after two presses 5 s apart. After this time loupe tries
+ * the next way: home once more, then Springboard's activate, which isn't
+ * a button press.
  */
 const HOME_AGAIN_MS = 3000
 const POLL_MS = 250
@@ -90,16 +92,28 @@ export async function foregroundIos(
   return { way, tried: [way], ms: Date.now() - start }
 }
 
+export interface BackgroundTiming {
+  /** How long loupe waits after a way before it tries the next one. */
+  homeAgain: number
+  /** How long the last way gets. */
+  limit: number
+}
+
 /**
  * Sends `app` to the background with the home button, after a check that
- * it's in front, and waits until it leaves. With `forMs`, brings it back
- * after that time (see `foregroundIos`).
+ * it's in front, and waits until it leaves. iOS can miss the press, so
+ * loupe presses again, then activates Springboard. With `forMs`, brings
+ * the app back after that time (see `foregroundIos`).
  */
 export async function backgroundIos(
   runner: RunnerClient,
   target: IosTarget,
   app: string,
   forMs?: number,
+  timing: BackgroundTiming = {
+    homeAgain: HOME_AGAIN_MS,
+    limit: SWITCH_TIMEOUT_MS,
+  },
 ): Promise<IosBackground> {
   if (app === SPRINGBOARD) {
     throw new LoupeError(
@@ -110,16 +124,34 @@ export async function backgroundIos(
   await readIosDisplay(runner, target, app)
   const pressHome = () =>
     runner.request({ cmd: 'home' }, { timeout: REQUEST_TIMEOUT_MS })
-  await pressHome()
-  const home = Date.now()
-  if (!(await until(runner, app, false, HOME_AGAIN_MS))) {
-    await pressHome()
-    if (!(await until(runner, app, false))) {
-      throw new LoupeError(
-        'timeout',
-        `${app} stayed in front of ${target.name} after the home button, pressed two times.`,
-      )
-    }
+  const ways = [
+    pressHome,
+    pressHome,
+    () =>
+      runner.request(
+        { cmd: 'activate', app: SPRINGBOARD },
+        { timeout: REQUEST_TIMEOUT_MS },
+      ),
+  ]
+  let home = 0
+  let left = false
+  for (const [index, way] of ways.entries()) {
+    await way()
+    if (index === 0) home = Date.now()
+    const last = index === ways.length - 1
+    left = await until(
+      runner,
+      app,
+      false,
+      last ? timing.limit : timing.homeAgain,
+    )
+    if (left) break
+  }
+  if (!left) {
+    throw new LoupeError(
+      'timeout',
+      `${app} stayed in front of ${target.name} after the home button, pressed two times, and after loupe activated the home screen.`,
+    )
   }
   if (forMs === undefined) return { app }
 

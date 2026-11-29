@@ -496,7 +496,8 @@ const gateFailures = []
 
 /**
  * A check that doesn't stop the script, so that one run shows each screen
- * of the gate. The script fails at its end when one failed.
+ * of the gate, and gets past a step that iOS can make fail now and then.
+ * The script fails at its end when one failed.
  */
 function checkGate(what, passed, detail = '') {
   console.log(
@@ -1637,7 +1638,11 @@ try {
     '--app',
     SETTINGS,
   )
-  check(
+  // iOS missed the home button in some runs here (two presses in a row in
+  // runs 46270078136 and 46271225298), so these checks don't stop the run:
+  // the Expo part still runs, and the run fails at its end.
+  if (!away.ok) keepScreen('background-settings.png')
+  checkGate(
     'background --for sends Settings away and brings it back',
     away.ok &&
       away.data.away >= 1500 &&
@@ -1648,14 +1653,15 @@ try {
       : JSON.stringify(away.error),
   )
   const gone = loupe('background', '--device', udid, '--app', SETTINGS)
-  check(
+  if (!gone.ok) keepScreen('background-settings-2.png')
+  checkGate(
     'background with no --for leaves the home screen in front',
     gone.ok && gone.data.back === undefined && (await untilHome(record)),
     gone.ok ? '' : JSON.stringify(gone.error),
   )
   const returned = loupe('foreground', SETTINGS, '--device', udid)
   const stays = loupe('foreground', SETTINGS, '--device', udid)
-  check(
+  checkGate(
     'foreground brings Settings back, then finds it in front',
     returned.ok &&
       returned.data.way === 'activate' &&
@@ -1861,7 +1867,7 @@ try {
   })
   check('the runner stops on quit', quit.ok === true)
   check(
-    'each check of the gate parts passed',
+    'each check that let the run go on passed',
     gateFailures.length === 0,
     gateFailures.join('; '),
   )
