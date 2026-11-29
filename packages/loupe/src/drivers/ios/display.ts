@@ -4,7 +4,7 @@ import {
   type Orientation,
   type RotateOptions,
 } from '../../core/display'
-import { LoupeError } from '../../core/errors'
+import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { type IosTarget } from '../select'
 import { type RunnerClient } from './runner-client'
 
@@ -97,20 +97,36 @@ function sizeOf(frame: unknown): Size | undefined {
     : undefined
 }
 
+/**
+ * How long loupe waits for the window of an app that runs in front but
+ * has no frame yet: an app that iOS has just put in front (Expo Go in CI
+ * run 46278058377, Safari right after a tap on its icon in run
+ * 46280811683).
+ */
+const WINDOW_WAIT_MS = 5000
+const WINDOW_POLL_MS = 250
+
 async function readIosScreen(
   runner: RunnerClient,
   target: IosTarget,
   app: string,
+  windowWait = WINDOW_WAIT_MS,
 ): Promise<IosScreen> {
-  const answer = await runner.request({ cmd: 'display', app })
+  const deadline = Date.now() + windowWait
+  let answer = await runner.request({ cmd: 'display', app })
   requireInFront(target, app, answer)
-  const size = sizeOf(answer.frame)
-  // An app that iOS has just put in front can have no frame yet (Expo Go
-  // in CI run 46278058377): it isn't in front for a read.
+  let size = sizeOf(answer.frame)
+  while (!size && Date.now() < deadline) {
+    throwIfCancelled(target.signal)
+    await sleep(WINDOW_POLL_MS)
+    answer = await runner.request({ cmd: 'display', app })
+    requireInFront(target, app, answer)
+    size = sizeOf(answer.frame)
+  }
   if (!size) {
     throw new LoupeError(
       'app_not_in_front',
-      `${nameOf(app)} runs in front of ${target.name}, but has no window yet: it's starting. Try again in a moment.`,
+      `${nameOf(app)} runs in front of ${target.name}, but has no window after ${windowWait / 1000} s: it's still starting. Try again in a moment.`,
     )
   }
   const scale = typeof answer.scale === 'number' ? answer.scale : 0
@@ -165,8 +181,13 @@ export async function readIosDisplay(
   runner: RunnerClient,
   target: IosTarget,
   app: string,
+  windowWait?: number,
 ): Promise<DisplayState> {
-  return displayOf(target, app, await readIosScreen(runner, target, app))
+  return displayOf(
+    target,
+    app,
+    await readIosScreen(runner, target, app, windowWait),
+  )
 }
 
 /** Reads to make while the screen turns, before `not_idle`. */

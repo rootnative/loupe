@@ -49,7 +49,9 @@ function recordedDisplay(file: string, app: string): RunnerAnswer {
 }
 
 /** A runner whose each `display` answer is this one. */
-const displayRunner = (answer: RunnerAnswer) => fakeRunner({ display: answer })
+/** A list answers each read in order, and its last answer repeats. */
+const displayRunner = (answer: RunnerAnswer | RunnerAnswer[]) =>
+  fakeRunner({ display: answer })
 
 const PORTRAIT = {
   size: { width: 402, height: 874 },
@@ -141,22 +143,29 @@ describe('readIosDisplay', () => {
     })
   })
 
-  it('gives app_not_in_front for an app in front with no window yet', async () => {
+  it('waits for the window of an app that iOS has just put in front', async () => {
     const answer = recordedDisplay('1-safari-portrait', SAFARI)
-    const noFrame = displayRunner({ ...answer, frame: undefined })
-    const zeroFrame = displayRunner({
-      ...answer,
-      frame: { x: 0, y: 0, width: 0, height: 0 },
-    })
+    const { runner } = displayRunner([
+      { ...answer, frame: undefined },
+      { ...answer, frame: { x: 0, y: 0, width: 0, height: 0 } },
+      answer,
+    ])
 
-    for (const { runner } of [noFrame, zeroFrame]) {
-      await expect(
-        readIosDisplay(runner, TARGET, SAFARI),
-      ).rejects.toMatchObject({
-        code: 'app_not_in_front',
-        message: `${SAFARI} runs in front of iPhone 16 Pro, but has no window yet: it's starting. Try again in a moment.`,
-      })
-    }
+    expect(await readIosDisplay(runner, TARGET, SAFARI, 2000)).toMatchObject({
+      orientation: 'portrait',
+    })
+  })
+
+  it('gives app_not_in_front when the window never comes', async () => {
+    const answer = recordedDisplay('1-safari-portrait', SAFARI)
+    const { runner } = displayRunner({ ...answer, frame: undefined })
+
+    await expect(
+      readIosDisplay(runner, TARGET, SAFARI, 300),
+    ).rejects.toMatchObject({
+      code: 'app_not_in_front',
+      message: `${SAFARI} runs in front of iPhone 16 Pro, but has no window after 0.3 s: it's still starting. Try again in a moment.`,
+    })
   })
 
   it('gives tool_failed with no scale', async () => {
