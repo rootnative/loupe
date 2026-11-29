@@ -105,11 +105,19 @@ async function readIosScreen(
   const answer = await runner.request({ cmd: 'display', app })
   requireInFront(target, app, answer)
   const size = sizeOf(answer.frame)
+  // An app that iOS has just put in front can have no frame yet (Expo Go
+  // in CI run 46278058377): it isn't in front for a read.
+  if (!size) {
+    throw new LoupeError(
+      'app_not_in_front',
+      `${nameOf(app)} runs in front of ${target.name}, but has no window yet: it's starting. Try again in a moment.`,
+    )
+  }
   const scale = typeof answer.scale === 'number' ? answer.scale : 0
-  if (!size || scale <= 0) {
+  if (scale <= 0) {
     throw new LoupeError(
       'tool_failed',
-      `The iOS runner on ${target.name} didn't give the frame of ${app} and the scale of the screen.`,
+      `The iOS runner on ${target.name} didn't give the scale of the screen.`,
     )
   }
   return { size, scale, device: answer.orientation }

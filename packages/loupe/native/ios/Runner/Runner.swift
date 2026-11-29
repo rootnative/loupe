@@ -156,6 +156,13 @@ final class Handler {
     reply["ok"] = reply["error"] == nil
     if let id { reply["id"] = id }
     reply["ms"] = Int(Date().timeIntervalSince(started) * 1000)
+    // For a value that JSON can't hold, such as an infinite number,
+    // JSONSerialization raises an NSException, which Swift can't catch and
+    // which ends the runner (CI run 46278058377). So check first.
+    if !JSONSerialization.isValidJSONObject(reply) {
+      reply = ["ok": false, "error": "The answer had a value that JSON can't hold."]
+      if let id { reply["id"] = id }
+    }
     let data =
       (try? JSONSerialization.data(withJSONObject: reply))
       ?? Data("{\"ok\":false,\"error\":\"The answer isn't valid JSON.\"}".utf8)
@@ -178,7 +185,7 @@ final class Handler {
     case "state":
       return ["state": name(of: app(request).state)]
     case "frame":
-      return ["frame": json(app(request).frame)]
+      return ["frame": json(app(request).frame) ?? NSNull()]
     case "display":
       return display(request)
     case "tap":
@@ -251,11 +258,11 @@ final class Handler {
       // about the app in front. Its tree has this group only while the home
       // screen shows (iOS 18.5, 18.6 and 26.2).
       reply["home"] = app.otherElements["Home screen icons"].exists
-      reply["frame"] = json(app.frame)
+      if let frame = json(app.frame) { reply["frame"] = frame }
     } else if state == .runningForeground {
       // For an app in the background, the frame takes up to 47 s, and it's
       // in portrait.
-      reply["frame"] = json(app.frame)
+      if let frame = json(app.frame) { reply["frame"] = frame }
     }
     return reply
   }
@@ -265,7 +272,7 @@ final class Handler {
     if let element = try element(in: app, request) {
       let frame = element.frame
       element.tap()
-      return ["frame": json(frame)]
+      return ["frame": json(frame) ?? NSNull()]
     }
     coordinate(app, try point(request, "x", "y")).tap()
     return [:]
@@ -310,7 +317,12 @@ final class Handler {
   }
 
   private func node(_ element: XCUIElementSnapshot) -> [String: Any] {
-    var entry: [String: Any] = ["type": name(of: element.elementType), "frame": json(element.frame)]
+    // An element with no place on the screen goes out with a zero frame,
+    // which the rules skip.
+    var entry: [String: Any] = [
+      "type": name(of: element.elementType),
+      "frame": json(element.frame) ?? ["x": 0, "y": 0, "width": 0, "height": 0],
+    ]
     if !element.identifier.isEmpty { entry["identifier"] = element.identifier }
     if !element.label.isEmpty { entry["label"] = element.label }
     if !element.title.isEmpty { entry["title"] = element.title }
@@ -325,11 +337,13 @@ final class Handler {
     return entry
   }
 
-  private func json(_ rect: CGRect) -> [String: Double] {
-    [
-      "x": Double(rect.origin.x), "y": Double(rect.origin.y),
-      "width": Double(rect.width), "height": Double(rect.height),
-    ]
+  /// A frame as JSON, or nil for a null or infinite one: an app that iOS
+  /// has just put in front can have no frame yet, and JSON has no
+  /// infinity.
+  private func json(_ rect: CGRect) -> [String: Double]? {
+    let values = [rect.origin.x, rect.origin.y, rect.width, rect.height].map { Double($0) }
+    guard !rect.isNull, values.allSatisfy({ $0.isFinite }) else { return nil }
+    return ["x": values[0], "y": values[1], "width": values[2], "height": values[3]]
   }
 
   private let orientations: [String: UIDeviceOrientation] = [

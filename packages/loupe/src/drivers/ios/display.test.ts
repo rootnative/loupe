@@ -141,19 +141,32 @@ describe('readIosDisplay', () => {
     })
   })
 
-  it('gives tool_failed with no frame or no scale', async () => {
+  it('gives app_not_in_front for an app in front with no window yet', async () => {
     const answer = recordedDisplay('1-safari-portrait', SAFARI)
     const noFrame = displayRunner({ ...answer, frame: undefined })
-    const noScale = displayRunner({ ...answer, scale: undefined })
+    const zeroFrame = displayRunner({
+      ...answer,
+      frame: { x: 0, y: 0, width: 0, height: 0 },
+    })
 
-    for (const { runner } of [noFrame, noScale]) {
+    for (const { runner } of [noFrame, zeroFrame]) {
       await expect(
         readIosDisplay(runner, TARGET, SAFARI),
       ).rejects.toMatchObject({
-        code: 'tool_failed',
-        message: `The iOS runner on iPhone 16 Pro didn't give the frame of ${SAFARI} and the scale of the screen.`,
+        code: 'app_not_in_front',
+        message: `${SAFARI} runs in front of iPhone 16 Pro, but has no window yet: it's starting. Try again in a moment.`,
       })
     }
+  })
+
+  it('gives tool_failed with no scale', async () => {
+    const answer = recordedDisplay('1-safari-portrait', SAFARI)
+    const { runner } = displayRunner({ ...answer, scale: undefined })
+
+    await expect(readIosDisplay(runner, TARGET, SAFARI)).rejects.toMatchObject({
+      code: 'tool_failed',
+      message: `The iOS runner on iPhone 16 Pro didn't give the scale of the screen.`,
+    })
   })
 })
 
