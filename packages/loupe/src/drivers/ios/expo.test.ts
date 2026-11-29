@@ -49,9 +49,10 @@ const shot = () => ({
 /**
  * A simulator after `simctl openurl`: Springboard's link alert first (when
  * `alert`), and Expo Go in front once the alert has its answer. Expo Go
- * shows `screens` in order, one for each read; the last one stays.
+ * shows `screens` in order, one for each read, and the last one stays; or
+ * what the function gives at each read.
  */
-function expoRunner(screens: unknown[], alert = false) {
+function expoRunner(screens: unknown[] | (() => unknown), alert = false) {
   const requests: RunnerRequest[] = []
   let alertShows = alert
   const runner: RunnerClient = {
@@ -83,6 +84,8 @@ function expoRunner(screens: unknown[], alert = false) {
                 : NO_ALERT,
             }
           }
+          if (typeof screens === 'function')
+            return { ok: true, tree: screens() }
           return {
             ok: true,
             tree: screens.length > 1 ? screens.shift() : screens[0],
@@ -154,6 +157,30 @@ describe('showInExpoGoIos', () => {
 
     expect(shown.probe).toBeUndefined()
     expect(shown.closed).toEqual([])
+  })
+
+  it('opens the link again while the loading screen stays, as round 11 needed after each restart', async () => {
+    let opened = 0
+    const { context } = fakeContext((call) => {
+      if (call.args.join(' ') !== `simctl openurl ${TARGET.udid} ${LINK}`) {
+        return undefined
+      }
+      opened += 1
+      return {}
+    })
+    const { runner } = expoRunner(() => (opened < 2 ? LOADING() : APP()))
+    const shown = await showInExpoGoIos(context, runner, TARGET, {
+      link: LINK,
+      route: '/centred/defect',
+      ...FAST,
+      openAgain: 20,
+    })
+
+    expect(shown).toMatchObject({
+      opens: 2,
+      reopens: ["Expo Go's loading screen"],
+      probe: { route: '/centred/defect' },
+    })
   })
 
   it('gives timeout with the last screen it saw', async () => {

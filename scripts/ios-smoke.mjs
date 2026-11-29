@@ -26,6 +26,16 @@
 // Expo Go; `expo-open` gives `no_handler` with no Expo Go on the
 // simulator.
 //
+// Then it installs Expo Go for the probe app's SDK and starts Metro for
+// apps/probe-app on localhost. `expo-open` answers the link alert of iOS,
+// closes the developer menu, and shows the probe app on `/` with Expo Go's
+// version; `ui` gives the probe's report; `insets` comes from the probe in
+// three orientations; `check` takes the safe area from the probe; `theme`
+// waits for the probe; `background --for` keeps the app's run on
+// `/appstate`; `expo-reload` starts a new run on the same route;
+// `expo-rtl on` shows RTL, and `expo-rtl off` puts app.json back byte for
+// byte.
+//
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
 //
@@ -45,8 +55,20 @@ import { connect } from 'node:net'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
+import {
+  PORT,
+  PROBE_APP,
+  startMetro,
+  stopMetro,
+  warmMetro,
+} from './lib/expo-go.mjs'
 import { RUNNER_DIR } from './lib/ios-runner.mjs'
-import { iosRuntime, toolText } from './lib/ios.mjs'
+import {
+  EXPO_GO_IOS,
+  installExpoGoIos,
+  iosRuntime,
+  toolText,
+} from './lib/ios.mjs'
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -70,6 +92,7 @@ const SIMULATOR = 'loupe-ios-smoke'
 const HOME = 'com.apple.springboard'
 const SAFARI = 'com.apple.mobilesafari'
 const SETTINGS = 'com.apple.Preferences'
+const EDGES = ['top', 'right', 'bottom', 'left']
 mkdirSync(out, { recursive: true })
 
 function check(what, passed, detail = '') {
@@ -162,6 +185,316 @@ const sameSize = (a, b) => a.width === b.width && a.height === b.height
 
 const flat = (nodes) =>
   nodes.flatMap((node) => [node, ...flat(node.children ?? [])])
+
+/** Keeps a screenshot of the simulator for a failed check, through simctl. */
+function keepScreen(name) {
+  spawnSync(
+    'xcrun',
+    ['simctl', 'io', udid, 'screenshot', path.join(out, name)],
+    { timeout: 60_000 },
+  )
+}
+
+/** `check`, with a screenshot kept first when it fails. */
+function checkShown(what, passed, detail, shot) {
+  if (!passed) keepScreen(shot)
+  check(what, passed, detail)
+}
+
+/** One CLI call on the simulator, for the app in Expo Go. */
+const inExpoGo = (...args) =>
+  loupe(...args, '--device', udid, '--app', EXPO_GO_IOS)
+
+/** One Expo command on the simulator, with Metro's port. */
+const expoCommand = (...args) =>
+  loupe(
+    ...args,
+    '--port',
+    String(PORT),
+    '--timeout',
+    '180000',
+    '--device',
+    udid,
+  )
+
+/**
+ * How many times an Expo command opened the link, what it saw before each
+ * new open, and its warnings, for the log.
+ */
+function opensOf(result) {
+  const { opens, reopens = [], warnings = [] } = result.data ?? {}
+  return [
+    `opened ${opens} times`,
+    ...reopens.map((seen) => `again after ${seen}`),
+    ...warnings.map((warning) => `warning: ${warning}`),
+  ].join('; ')
+}
+
+/** What the probe app shows on /appstate: its run, AppStates and links. */
+function appState() {
+  const read = inExpoGo('ui')
+  const nodes = read.ok ? flat(read.data.nodes) : []
+  const text = (id) => nodes.find((node) => node.id === id)?.text
+  return { run: text('run'), states: text('app-states'), links: text('links') }
+}
+
+/**
+ * The probe app in Expo Go: Expo Go for its SDK from the Expo versions
+ * list, Metro on localhost (the simulator shares the Mac's network), then
+ * each part that needs the probe.
+ */
+async function checkProbeApp() {
+  const installed = await installExpoGoIos(udid, path.join(out, 'expo-go'))
+  console.log(
+    `Expo Go ${installed.version} for SDK ${installed.sdk} is in after ${installed.ms} ms (${installed.archs}).`,
+  )
+  const metro = startMetro(path.join(out, 'metro.log'))
+  try {
+    console.log(
+      `Metro is warm for iOS after ${await warmMetro(metro, 'ios')} ms.`,
+    )
+    checkFirstOpen(installed.version)
+    await checkProbeInsets()
+    checkProbeRules()
+    checkProbeTheme()
+    await checkAppState()
+    checkExpoReload()
+    checkExpoRtl()
+  } finally {
+    await stopMetro(metro)
+  }
+}
+
+/**
+ * The first open in a fresh Expo Go: iOS asks "Open in “Expo Go”?" once
+ * for each simulator, and Expo Go shows its developer menu once. Expo Go
+ * never comes to the front with no answer to the alert, so a pass proves
+ * that loupe answered it. `expoGo` proves the version that loupe reads
+ * from `simctl appinfo`.
+ */
+function checkFirstOpen(version) {
+  const opened = loupe(
+    'expo-open',
+    '--port',
+    String(PORT),
+    '--timeout',
+    '300000',
+    '--device',
+    udid,
+  )
+  checkShown(
+    'expo-open shows the probe app on / in a fresh Expo Go',
+    opened.ok &&
+      opened.data.probe &&
+      opened.data.route === '/' &&
+      opened.data.expoGo === version &&
+      opened.data.warnings.length === 0,
+    opened.ok
+      ? `after ${opened.data.ms} ms; Expo Go ${opened.data.expoGo}; closed ${opened.data.closed.join(', ') || 'nothing'}; ${opensOf(opened)}`
+      : JSON.stringify(opened.error),
+    'expo-open.png',
+  )
+  const screen = inExpoGo('ui')
+  const nodes = screen.ok ? flat(screen.data.nodes) : []
+  check(
+    'ui gives the report of the probe, with no probe node in the tree',
+    screen.ok &&
+      screen.data.probe?.route === '/' &&
+      !nodes.some((node) => node.label?.startsWith('loupe:')),
+    screen.ok
+      ? `route ${screen.data.probe?.route}, ${nodes.length} nodes`
+      : JSON.stringify(screen.error),
+  )
+}
+
+/**
+ * `insets` from the probe in each orientation. The probe can be a moment
+ * behind a rotate: loupe then gives a warning, so the script reads again,
+ * 5 times at most.
+ */
+async function checkProbeInsets() {
+  const safeAreas = {}
+  for (const orientation of ['portrait', 'landscape-left', 'landscape-right']) {
+    const turned = inExpoGo('rotate', orientation)
+    let reading
+    let reads = 0
+    do {
+      if (reads > 0) await sleep(1000)
+      reading = inExpoGo('insets')
+      reads += 1
+    } while (reads < 5 && reading.ok && reading.data.warnings.length > 0)
+    const area = reading.data?.safeArea
+    checkShown(
+      `insets in ${orientation} come from the probe`,
+      turned.ok &&
+        reading.ok &&
+        reading.data.orientation === orientation &&
+        reading.data.source === 'probe' &&
+        reading.data.warnings.length === 0,
+      reading.ok
+        ? `${EDGES.map((edge) => area[edge]).join('/')} pt after ${reads} reads; ${reading.data.warnings.join('; ') || 'no warning'}`
+        : JSON.stringify(reading.error ?? turned.error),
+      `insets-${orientation}.png`,
+    )
+    safeAreas[orientation] = area
+  }
+  const portrait = safeAreas.portrait
+  const left = safeAreas['landscape-left']
+  const right = safeAreas['landscape-right']
+  const same = (a, b) => Math.abs(a - b) < 0.01
+  check(
+    'insets: the top and bottom in portrait, and the two landscapes mirror each other',
+    portrait.top > 0 &&
+      portrait.bottom > 0 &&
+      same(portrait.left, 0) &&
+      same(portrait.right, 0) &&
+      same(left.left, right.right) &&
+      same(left.right, right.left) &&
+      same(left.top, right.top) &&
+      same(left.bottom, right.bottom) &&
+      left.left > 0,
+    ['portrait', 'landscape-left', 'landscape-right']
+      .map(
+        (name) =>
+          `${name} ${EDGES.map((edge) => safeAreas[name][edge]).join('/')}`,
+      )
+      .join(', '),
+  )
+  inExpoGo('rotate', 'portrait')
+}
+
+/** `check` on the probe app's safe-area panel: `inset` runs on the probe. */
+function checkProbeRules() {
+  const checked = inExpoGo('check', '--rules', 'inset')
+  const inset = checked.ok ? checked.data.results[0] : undefined
+  checkShown(
+    'check takes the safe area from the probe, and the panel that fills it passes inset',
+    checked.ok &&
+      checked.data.safeAreaSource === 'probe' &&
+      inset?.rule === 'inset' &&
+      inset.passed &&
+      inset.checked > 0,
+    checked.ok
+      ? `${inset?.checked} checked, ${inset?.findings.length} findings`
+      : JSON.stringify(checked.error),
+    'check-probe.png',
+  )
+}
+
+/** `theme` dark, then light again, each shown by the probe's colour scheme. */
+function checkProbeTheme() {
+  const dark = inExpoGo('theme', 'dark')
+  const read = loupe('theme', '--device', udid)
+  const light = inExpoGo('theme', 'light')
+  const shown = (result) =>
+    result.ok
+      ? `${result.data.source}, ${result.data.ms} ms`
+      : result.error.code
+  checkShown(
+    'theme: dark, then light, each shown by the probe',
+    dark.data?.was === 'light' &&
+      dark.data.source === 'probe' &&
+      read.data?.theme === 'dark' &&
+      light.data?.was === 'dark' &&
+      light.data.source === 'probe',
+    `dark (${shown(dark)}), then light (${shown(light)})`,
+    'theme.png',
+  )
+}
+
+/**
+ * `background --for` must bring Expo Go back with the same run of the
+ * probe app, more AppStates that end in background, active, and no new
+ * link. Round 11 saw "inactive background active" after Home.
+ */
+async function checkAppState() {
+  inExpoGo('open-url', `exp://127.0.0.1:${PORT}/--/appstate`)
+  inExpoGo('wait', '--id', 'run')
+  const before = appState()
+  const away = inExpoGo('background', '--for', '1500')
+  let after = appState()
+  for (let read = 0; read < 10 && after.states === before.states; read += 1) {
+    await sleep(500)
+    after = appState()
+  }
+  checkShown(
+    'background --for 1500: the probe app is back in the same run',
+    away.data?.back?.way === 'activate' &&
+      before.run !== undefined &&
+      after.run === before.run &&
+      after.links === before.links &&
+      after.states?.startsWith(`${before.states} `) &&
+      after.states.endsWith(' background active'),
+    `${away.data?.back?.way ?? away.error?.code}; ${before.run}, ${before.states} → ${after.run}, ${after.states}; ${after.links}`,
+    'background-expo-go.png',
+  )
+}
+
+/**
+ * `expo-reload` with no route, on /appstate: Expo Go stops, and the probe
+ * app starts again with a new run, on the same route.
+ */
+function checkExpoReload() {
+  const before = appState()
+  const reloaded = expoCommand('expo-reload')
+  inExpoGo('wait', '--id', 'run')
+  const after = appState()
+  checkShown(
+    'expo-reload: the probe app starts again on the same route',
+    reloaded.ok &&
+      reloaded.data.route === '/appstate' &&
+      reloaded.data.warnings.length === 0 &&
+      before.run !== undefined &&
+      after.run !== undefined &&
+      after.run !== before.run,
+    reloaded.ok
+      ? `after ${reloaded.data.ms} ms; ${opensOf(reloaded)}; ${before.run} → ${after.run}`
+      : JSON.stringify(reloaded.error),
+    'expo-reload.png',
+  )
+}
+
+/**
+ * `expo-rtl on` shows the probe app in RTL; `expo-rtl off`, also after a
+ * failure, puts app.json back byte for byte, deletes the record, and shows
+ * the app in LTR.
+ */
+function checkExpoRtl() {
+  const appJsonFile = path.join(PROBE_APP, 'app.json')
+  const record = path.join(PROBE_APP, '.expo', 'loupe-rtl.json')
+  const appJson = readFileSync(appJsonFile, 'utf8')
+  try {
+    const on = expoCommand('expo-rtl', 'on', '--route', '/mirrored/defect')
+    checkShown(
+      'expo-rtl on: the probe app in RTL',
+      on.ok &&
+        on.data.changed &&
+        on.data.direction === 'rtl' &&
+        on.data.route === '/mirrored/defect' &&
+        on.data.warnings.length === 0 &&
+        existsSync(record),
+      on.ok
+        ? `after ${on.data.ms} ms; ${opensOf(on)}`
+        : JSON.stringify(on.error),
+      'expo-rtl-on.png',
+    )
+  } finally {
+    const off = expoCommand('expo-rtl', 'off')
+    checkShown(
+      'expo-rtl off: app.json as before, no record, and the probe app in LTR',
+      off.ok &&
+        off.data.changed &&
+        off.data.direction === 'ltr' &&
+        off.data.warnings.length === 0 &&
+        readFileSync(appJsonFile, 'utf8') === appJson &&
+        !existsSync(record),
+      off.ok
+        ? `after ${off.data.ms} ms; ${opensOf(off)}`
+        : JSON.stringify(off.error),
+      'expo-rtl-off.png',
+    )
+  }
+}
 
 // The package of a release has the runner here.
 const packaged = path.resolve('packages/loupe', RUNNER_DIR)
@@ -362,7 +695,22 @@ try {
     '--app',
     SAFARI,
   )
-  const editing = loupe('ui', '--device', udid, '--app', SAFARI)
+  let editing = loupe('ui', '--device', udid, '--app', SAFARI)
+  // On a new simulator, Safari can show a first-time popover over the field
+  // when it gets the focus ("Safari search now shows personalized
+  // suggestions…"), and the popover then takes the typing. Its Continue
+  // closes it, and the address needs a tap again.
+  const popover =
+    editing.ok &&
+    flat(editing.data.nodes).some(
+      (node) => node.type === 'button' && node.label === 'Continue',
+    )
+  if (popover) {
+    loupe('tap', '--label', 'Continue', '--device', udid, '--app', SAFARI)
+    loupe('tap', '--label', 'Address', '--device', udid, '--app', SAFARI)
+    editing = loupe('ui', '--device', udid, '--app', SAFARI)
+    console.log("note: Safari's first-time popover showed; loupe closed it")
+  }
   const field = editing.ok
     ? flat(editing.data.nodes).find(
         (node) => node.type === 'textField' && node.label === 'Address',
@@ -701,17 +1049,16 @@ try {
   )
 
   // The Info.plist of an app, as simctl appinfo prints it: open-url reads
-  // the app's name there for the link alert, and the Expo commands read
-  // the version of Expo Go.
+  // the app's name there for the link alert. Safari, a system app, has no
+  // version there; expo-open proves the version of Expo Go below.
   const safariInfo = toolText('xcrun', ['simctl', 'appinfo', udid, SAFARI])
   writeFileSync(path.join(out, 'appinfo-safari.txt'), safariInfo)
   const infoLines = safariInfo
     .split('\n')
-    .filter((line) => /CFBundle(Display)?Name|ShortVersion/.test(line))
+    .filter((line) => /CFBundle(Display)?Name/.test(line))
   check(
-    "simctl appinfo gives the app's name and version in the form loupe reads",
-    /\bCFBundle(?:Display)?Name = (?:"[^"]*"|[^;\s]+);/.test(safariInfo) &&
-      /\bCFBundleShortVersionString = "?[^";\s]+"?;/.test(safariInfo),
+    "simctl appinfo gives the app's name in the form loupe reads",
+    /\bCFBundle(?:Display)?Name = (?:"[^"]*"|[^;\s]+);/.test(safariInfo),
     infoLines.join(' | ').trim() || 'no such line',
   )
 
@@ -939,6 +1286,7 @@ try {
       expo.error.message.includes('press "i" in "npx expo start"'),
     JSON.stringify(expo.error),
   )
+  await checkProbeApp()
 
   const quit = await ask(record.port, {
     id: 1,

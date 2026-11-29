@@ -20,7 +20,10 @@ import { type IosUi, readIosUi } from './ui'
 import { waitStillIos } from './wait'
 
 // A link can get lost while Expo Go starts: the Android rounds opened it
-// again after 20 s, and so did round 11 on iOS.
+// again after 20 s, and so did round 11 on iOS. There, after a restart,
+// Expo Go kept "Opening project..." until a second open 4 times out of 5,
+// and then showed the app in about a second: so on iOS, the loading
+// screen counts as stuck too.
 const OPEN_AGAIN_MS = 20_000
 const READ_INTERVAL = 500
 
@@ -156,6 +159,7 @@ export async function showInExpoGoIos(
     throwIfCancelled(target.signal)
     const ui = await readExpoGoIos(runner, target)
     let appShows = false
+    let loading = false
 
     if (!ui) {
       if (!answered) {
@@ -181,6 +185,7 @@ export async function showInExpoGoIos(
         closed.push(screen)
         last = `Expo Go's ${screen === 'onboarding' ? 'onboarding sheet' : 'developer menu'}`
       } else if (screen === 'loading') {
+        loading = true
         last = "Expo Go's loading screen"
       } else if (!ui.probe?.report && !hasAppContent(ui.nodes, 'ios')) {
         last = 'a screen with no text, label or touch yet'
@@ -209,7 +214,7 @@ export async function showInExpoGoIos(
       }
     }
 
-    const stuck = !ui || appShows
+    const stuck = !ui || appShows || loading
     if (stuck && Date.now() - openedAt >= openAgain) {
       await openLinkIos(context, target, link)
       opens += 1
