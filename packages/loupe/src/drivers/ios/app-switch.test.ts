@@ -23,28 +23,28 @@ const AWAY = { state: 'runningBackgroundSuspended' }
 const FAST = { homeAgain: 1, limit: 1 }
 
 /**
- * A simulator that misses each home press, as iOS did twice in CI right
- * after a drag. With `activates`, Springboard's activate sends the app
- * away.
+ * A simulator where XCUITest's state of the app stays `runningForeground`,
+ * as in CI run 46273087149, while the home screen shows after
+ * `showsAfter` home presses (never with Infinity).
  */
-function deafToHome(activates: boolean) {
+function staleState(showsAfter: number) {
   const requests: RunnerRequest[] = []
-  let away = false
+  let pressed = 0
   const runner: RunnerClient = {
     request: async (message) => {
       requests.push(message)
+      if (message.cmd === 'home') pressed += 1
+      if (message.cmd === 'display' && message.app === SPRINGBOARD) {
+        return { ok: true, ...DISPLAY, home: pressed >= showsAfter }
+      }
       if (message.cmd === 'display') return { ok: true, ...DISPLAY }
-      if (message.cmd === 'activate' && activates) away = true
-      if (message.cmd === 'state') return { ok: true, ...(away ? AWAY : FRONT) }
+      if (message.cmd === 'state') return { ok: true, ...FRONT }
       return { ok: true }
     },
     close: () => undefined,
   }
-  const ways = () =>
-    requests
-      .filter(({ cmd }) => cmd === 'home' || cmd === 'activate')
-      .map(({ cmd, app }) => (app ? `${cmd} ${String(app)}` : cmd))
-  return { runner, ways }
+  const presses = () => requests.filter(({ cmd }) => cmd === 'home').length
+  return { runner, presses }
 }
 
 describe('foregroundIos', () => {
@@ -89,28 +89,42 @@ describe('backgroundIos', () => {
     expect(await backgroundIos(runner, TARGET, SETTINGS)).toEqual({
       app: SETTINGS,
     })
-    expect(requests.map(({ cmd }) => cmd)).toEqual(['display', 'home', 'state'])
+    expect(requests.map(({ cmd }) => cmd)).toEqual([
+      'display',
+      'home',
+      'display',
+      'state',
+    ])
   })
 
-  it('presses home again, then activates the home screen, when iOS misses the presses', async () => {
-    const { runner, ways } = deafToHome(true)
+  it('takes the home screen as proof that the app left, while XCUITest still says it runs in front', async () => {
+    const { runner, presses } = staleState(1)
 
     expect(
       await backgroundIos(runner, TARGET, SETTINGS, undefined, FAST),
     ).toEqual({ app: SETTINGS })
-    expect(ways()).toEqual(['home', 'home', `activate ${SPRINGBOARD}`])
+    expect(presses()).toBe(1)
   })
 
-  it('gives timeout when the app stays in front after each way', async () => {
-    const { runner, ways } = deafToHome(false)
+  it("presses home once more when the home screen doesn't show", async () => {
+    const { runner, presses } = staleState(2)
+
+    expect(
+      await backgroundIos(runner, TARGET, SETTINGS, undefined, FAST),
+    ).toEqual({ app: SETTINGS })
+    expect(presses()).toBe(2)
+  })
+
+  it('gives timeout when the app stays in front after two presses', async () => {
+    const { runner, presses } = staleState(Infinity)
 
     await expect(
       backgroundIos(runner, TARGET, SETTINGS, undefined, FAST),
     ).rejects.toMatchObject({
       code: 'timeout',
-      message: `${SETTINGS} stayed in front of iPhone 16 Pro after the home button, pressed two times, and after loupe activated the home screen.`,
+      message: `${SETTINGS} stayed in front of iPhone 16 Pro after the home button, pressed two times.`,
     })
-    expect(ways()).toHaveLength(3)
+    expect(presses()).toBe(2)
   })
 
   it('brings the app back after the time', async () => {

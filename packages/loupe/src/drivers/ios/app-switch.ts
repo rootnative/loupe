@@ -30,11 +30,10 @@ export interface IosBackground {
 /** How long an app takes to leave the front, or to come back. */
 const SWITCH_TIMEOUT_MS = 10_000
 /**
- * iOS can miss a home press right after a drag: in CI run 46259947157,
- * Settings stayed in front for 10 s after one press, and in run
- * 46270078136 after two presses 5 s apart. After this time loupe tries
- * the next way: home once more, then Springboard's activate, which isn't
- * a button press.
+ * After this time with the app still in front, loupe presses home once
+ * more. CI runs 46259947157, 46270078136 and 46271225298 looked like
+ * missed presses; run 46273087149 showed the home screen at that moment
+ * (see `leftFront`). The second press stays as a guard.
  */
 const HOME_AGAIN_MS = 3000
 const POLL_MS = 250
@@ -50,19 +49,38 @@ async function inFront(runner: RunnerClient, app: string): Promise<boolean> {
   return state === 'runningForeground'
 }
 
+/** Reads until `test` gives true, for `limit` ms at most. */
+async function untilTrue(
+  test: () => Promise<boolean>,
+  limit: number,
+): Promise<boolean> {
+  const deadline = Date.now() + limit
+  for (;;) {
+    if (await test()) return true
+    if (Date.now() >= deadline) return false
+    await sleep(POLL_MS)
+  }
+}
+
 /** Reads until `inFront` gives `wanted`, for `limit` ms at most. */
-async function until(
+const until = (
   runner: RunnerClient,
   app: string,
   wanted: boolean,
   limit = SWITCH_TIMEOUT_MS,
-): Promise<boolean> {
-  const deadline = Date.now() + limit
-  for (;;) {
-    if ((await inFront(runner, app)) === wanted) return true
-    if (Date.now() >= deadline) return false
-    await sleep(POLL_MS)
-  }
+): Promise<boolean> =>
+  untilTrue(async () => (await inFront(runner, app)) === wanted, limit)
+
+/**
+ * True when `app` left the front: the home screen shows, or XCUITest says
+ * that the app doesn't run in front. XCUITest's state of an app can say
+ * `runningForeground` long after the app left: in CI run 46273087149 it
+ * did for more than 16 s, while the home screen showed. The home screen
+ * comes from Springboard's tree, which XCUITest reads at each request.
+ */
+async function leftFront(runner: RunnerClient, app: string): Promise<boolean> {
+  const { home } = await runner.request({ cmd: 'display', app: SPRINGBOARD })
+  return home === true || !(await inFront(runner, app))
 }
 
 /**
@@ -93,17 +111,17 @@ export async function foregroundIos(
 }
 
 export interface BackgroundTiming {
-  /** How long loupe waits after a way before it tries the next one. */
+  /** How long loupe waits after the first press before the second one. */
   homeAgain: number
-  /** How long the last way gets. */
+  /** How long the second press gets. */
   limit: number
 }
 
 /**
  * Sends `app` to the background with the home button, after a check that
- * it's in front, and waits until it leaves. iOS can miss the press, so
- * loupe presses again, then activates Springboard. With `forMs`, brings
- * the app back after that time (see `foregroundIos`).
+ * it's in front, and waits until it leaves: until the home screen shows,
+ * or XCUITest says so. With `forMs`, brings the app back after that time
+ * (see `foregroundIos`).
  */
 export async function backgroundIos(
   runner: RunnerClient,
@@ -124,34 +142,17 @@ export async function backgroundIos(
   await readIosDisplay(runner, target, app)
   const pressHome = () =>
     runner.request({ cmd: 'home' }, { timeout: REQUEST_TIMEOUT_MS })
-  const ways = [
-    pressHome,
-    pressHome,
-    () =>
-      runner.request(
-        { cmd: 'activate', app: SPRINGBOARD },
-        { timeout: REQUEST_TIMEOUT_MS },
-      ),
-  ]
-  let home = 0
-  let left = false
-  for (const [index, way] of ways.entries()) {
-    await way()
-    if (index === 0) home = Date.now()
-    const last = index === ways.length - 1
-    left = await until(
-      runner,
-      app,
-      false,
-      last ? timing.limit : timing.homeAgain,
-    )
-    if (left) break
-  }
-  if (!left) {
-    throw new LoupeError(
-      'timeout',
-      `${app} stayed in front of ${target.name} after the home button, pressed two times, and after loupe activated the home screen.`,
-    )
+  const left = () => leftFront(runner, app)
+  await pressHome()
+  const home = Date.now()
+  if (!(await untilTrue(left, timing.homeAgain))) {
+    await pressHome()
+    if (!(await untilTrue(left, timing.limit))) {
+      throw new LoupeError(
+        'timeout',
+        `${app} stayed in front of ${target.name} after the home button, pressed two times.`,
+      )
+    }
   }
   if (forMs === undefined) return { app }
 

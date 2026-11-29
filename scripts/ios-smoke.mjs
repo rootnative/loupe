@@ -831,7 +831,13 @@ function checkSheets() {
   )
 
   inExpoGo('tap', '--id', 'open-share')
-  const sheet = inExpoGo('wait', '--label', 'Close', '--timeout', '15000')
+  const sheet = inExpoGo(
+    'wait',
+    '--id',
+    'header.closeButton',
+    '--timeout',
+    '15000',
+  )
   const shareClosed = inExpoGo('dismiss')
   const afterShare = sheetStatus()
   if (!shareClosed.ok) keepScreen('share-sheet.png')
@@ -1638,9 +1644,10 @@ try {
     '--app',
     SETTINGS,
   )
-  // iOS missed the home button in some runs here (two presses in a row in
-  // runs 46270078136 and 46271225298), so these checks don't stop the run:
-  // the Expo part still runs, and the run fails at its end.
+  // These checks failed in some runs here: XCUITest's state of Settings
+  // said runningForeground while the home screen showed (run
+  // 46273087149). They don't stop the run: the Expo part still runs, and
+  // the run fails at its end.
   if (!away.ok) keepScreen('background-settings.png')
   checkGate(
     'background --for sends Settings away and brings it back',
@@ -1692,11 +1699,13 @@ try {
     '--app',
     SAFARI,
   )
-  // The share sheet shows in Safari's tree only once it has loaded.
+  // The share sheet shows in Safari's tree only once it has loaded. Its
+  // Close by id: while the page loads, Safari's stop button
+  // (`StopButton`) has the label Close too (run 46273087149).
   const sheet = loupe(
     'wait',
-    '--label',
-    'Close',
+    '--id',
+    'header.closeButton',
     '--timeout',
     '15000',
     '--device',
