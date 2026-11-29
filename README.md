@@ -2,14 +2,14 @@
 
 Layout checks for iOS and Android, built for AI agents.
 
-loupe drives an emulator or a device, opens each screen of your app, and
-gives your agent exact numbers: element frames, safe areas, cutouts, and
-edges, in dp. Your agent can then say "pass" or "fail" with evidence, not
-with a guess from a screenshot.
+loupe drives a simulator, an emulator or a device, opens each screen of
+your app, and gives your agent exact numbers: element frames, safe areas,
+cutouts, and edges, in dp (pt on iOS). Your agent can then say "pass" or
+"fail" with evidence, not with a guess from a screenshot.
 
-> loupe is in alpha, and it drives Android only for now. On an iOS simulator,
-> only `devices` and `screenshot` work. A new version can change the
-> commands, their options, and their JSON.
+> loupe is in alpha. On an iOS simulator, each command works but `pinch`
+> and `drag --shot`. A new version can change the commands, their options,
+> and their JSON.
 
 ## The packages
 
@@ -31,8 +31,10 @@ and the profile screens of my app in portrait and landscape, and tell me
 each layout failure." The [package README](packages/loupe#readme) has the
 setup for other clients, the skill, the CLI, and each command.
 
-loupe needs Node.js 20.19 or later, `adb` from the Android SDK platform
-tools, and an emulator or a device with Android 11 (API level 30) or later.
+loupe needs Node.js 20.19 or later. For Android, it needs `adb` from the
+Android SDK platform tools, and an emulator or a device with Android 11
+(API level 30) or later. For iOS, it needs a Mac with Xcode 16.4 or later,
+and a simulator with iOS 18.5 or later.
 
 ## What loupe finds
 
