@@ -6,6 +6,7 @@ import {
   noElement,
   notStill,
   sameRegion,
+  untilElapsed,
   waitForElement,
   waitForStill,
   withWaited,
@@ -197,5 +198,21 @@ describe('the words', () => {
       'Tapped\nThen waited 0.5 s until still (2 screenshots).',
     )
     expect(withWaited('Tapped', undefined)).toBe('Tapped')
+  })
+})
+
+describe('untilElapsed', () => {
+  it('returns only once the time has passed on the clock of Date.now', async () => {
+    for (const ms of [1, 5, 20]) {
+      const start = Date.now()
+      await untilElapsed(start, ms)
+      expect(Date.now() - start).toBeGreaterThanOrEqual(ms)
+    }
+  })
+
+  it('returns at once when the time has already passed', async () => {
+    const start = Date.now()
+    await untilElapsed(start - 1000, 500)
+    expect(Date.now() - start).toBeLessThan(50)
   })
 })

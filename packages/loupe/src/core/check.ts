@@ -426,8 +426,10 @@ function sizeAlong(frame: Rect, edge: Edge): number {
  * each element to the screen, so loupe can tell only from the siblings: an
  * element that touches a screen edge and is shorter along that axis than
  * two or more siblings in its row (or column) of its type, which agree on
- * one size, is cut. Inside a scroll view, its axis doesn't count. On API 30
- * the tree can end before the screen edge; there this rule sees nothing.
+ * one size, is cut. XCUITest gives the whole frame, past the edge, so loupe
+ * measures only the part on the screen: the same rule then holds on iOS.
+ * Inside a scroll view, its axis doesn't count. On API 30 the tree can end
+ * before the screen edge; there this rule sees nothing.
  */
 export function checkOverflow(screen: CheckedScreen): RuleResult {
   const checked = place(screen).filter(
@@ -450,7 +452,8 @@ export function checkOverflow(screen: CheckedScreen): RuleResult {
           .map((sibling) => sizeAlong(sibling.frame, edge))
         const full = Math.max(...sizes)
         const same = sizes.filter((size) => full - size <= 1).length
-        const visible = sizeAlong(node.frame, edge)
+        const shown = intersection(node.frame, screenRect(screen))
+        const visible = sizeAlong(shown ?? node.frame, edge)
         if (same >= 2 && visible < full - 1) {
           return [
             {

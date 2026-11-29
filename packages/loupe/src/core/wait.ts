@@ -259,3 +259,14 @@ export function describeWaited({ ms, frames, reads, element }: Waited): string {
   if (frames !== undefined) parts.push(`until still (${frames} screenshots)`)
   return `waited ${round2(ms / 1000)} s ${parts.join(', then ')}`
 }
+
+/**
+ * Waits until `ms` have passed since `start`, a time from `Date.now()`. A
+ * timer can end up to 1 ms early on that clock, so it reads the clock again.
+ */
+export async function untilElapsed(start: number, ms: number): Promise<void> {
+  for (let left = ms - (Date.now() - start); left > 0;) {
+    await sleep(left)
+    left = ms - (Date.now() - start)
+  }
+}

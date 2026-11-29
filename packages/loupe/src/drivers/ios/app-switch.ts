@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { LoupeError } from '../../core/errors'
+import { untilElapsed } from '../../core/wait'
 import { type IosTarget } from '../select'
 import { readIosDisplay, SPRINGBOARD } from './display'
 import { type RunnerClient } from './runner-client'
@@ -122,7 +123,7 @@ export async function backgroundIos(
   }
   if (forMs === undefined) return { app }
 
-  await sleep(Math.max(0, forMs - (Date.now() - home)))
+  await untilElapsed(home, forMs)
   const away = Date.now() - home
   return { app, away, back: await foregroundIos(runner, target, app) }
 }

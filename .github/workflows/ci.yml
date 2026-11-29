@@ -108,7 +108,9 @@ jobs:
     # job ran. Xcode 16.4 is the oldest Xcode on the image, and a build from
     # it also runs with Xcode 26. `macos-15` has it; `macos-latest` doesn't.
     runs-on: macos-15
-    timeout-minutes: 40
+    # The smoke run opens the probe app in Expo Go and runs the gate:
+    # each restart of Expo Go on iOS takes up to 40 s (round 11).
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:

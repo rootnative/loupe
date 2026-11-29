@@ -32,9 +32,16 @@
 // version; `ui` gives the probe's report; `insets` comes from the probe in
 // three orientations; `check` takes the safe area from the probe; `theme`
 // waits for the probe; `background --for` keeps the app's run on
-// `/appstate`; `expo-reload` starts a new run on the same route;
-// `expo-rtl on` shows RTL, and `expo-rtl off` puts app.json back byte for
-// byte.
+// `/appstate`; `expo-reload` starts a new run on the same route.
+//
+// The gate: one `sweep` of the patterns, both variants, in portrait and
+// landscape-left (each defect fails its rule, each fixed twin passes every
+// rule); `ui --out` of the RTL screens in LTR; `expo-rtl on`, `check
+// --mirror-of` on each (each defect fails `mirrored`), then `expo-rtl off`
+// (app.json byte for byte). Then `sweep --direction ltr,rtl` and `sweep
+// --reload-every 2` in Expo Go, and `dismiss` on `/sheets`: the app's
+// alert, the share sheet, and the keyboard as `next`. A failed check of
+// these parts doesn't stop the run; the run fails at its end.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -93,6 +100,26 @@ const HOME = 'com.apple.springboard'
 const SAFARI = 'com.apple.mobilesafari'
 const SETTINGS = 'com.apple.Preferences'
 const EDGES = ['top', 'right', 'bottom', 'left']
+const VARIANTS = ['defect', 'fixed']
+
+// The gate: the rule that the defect of each probe app pattern must fail in
+// LTR. Its fixed twin passes every rule. The two `sides` screens differ only
+// in RTL, so in LTR both pass.
+const GATE_RULES = {
+  inset: 'inset',
+  sheet: 'inset',
+  sides: undefined,
+  overflow: 'overflow',
+  target: 'touch-target',
+  centred: 'centred',
+}
+// The screens of the RTL part, each against its LTR screen: [orientation,
+// pattern]. In RTL, the defect of each must fail `mirrored`.
+const MIRROR_SCREENS = [
+  ['portrait', 'mirrored'],
+  ['landscape-left', 'mirrored'],
+  ['landscape-left', 'sides'],
+]
 mkdirSync(out, { recursive: true })
 
 function check(what, passed, detail = '') {
@@ -123,7 +150,7 @@ function loupe(...args) {
   } catch {
     throw new Error(`loupe ${args[0]} gave no JSON (exit ${result.status}).`)
   }
-  return { ...json, ms }
+  return { ...json, ms, exit: result.status }
 }
 
 /** One request to the runner with no loupe between, and its answer. */
@@ -259,7 +286,11 @@ async function checkProbeApp() {
     checkProbeTheme()
     await checkAppState()
     checkExpoReload()
-    checkExpoRtl()
+    checkGateSweep()
+    checkGateRtl(saveLtrScreens())
+    checkSweepDirection()
+    checkSweepReload()
+    checkSheets()
   } finally {
     await stopMetro(metro)
   }
@@ -454,23 +485,177 @@ function checkExpoReload() {
   )
 }
 
+/** The failed checks of the gate parts: the script fails at its end. */
+const gateFailures = []
+
 /**
- * `expo-rtl on` shows the probe app in RTL; `expo-rtl off`, also after a
- * failure, puts app.json back byte for byte, deletes the record, and shows
- * the app in LTR.
+ * A check that doesn't stop the script, so that one run shows each screen
+ * of the gate. The script fails at its end when one failed.
  */
-function checkExpoRtl() {
+function checkGate(what, passed, detail = '') {
+  console.log(
+    `${passed ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`,
+  )
+  if (!passed) gateFailures.push(what)
+}
+
+function patternLink(pattern, variant) {
+  return `exp://127.0.0.1:${PORT}/--/${pattern}/${variant}`
+}
+
+/** Opens a pattern screen, and waits for its caption. */
+function openPattern(pattern, variant) {
+  return inExpoGo(
+    'open-url',
+    patternLink(pattern, variant),
+    '--wait-text',
+    `${pattern} · ${variant}`,
+  )
+}
+
+/** The report.json of a sweep, or undefined. */
+function readReport(folder) {
+  try {
+    return JSON.parse(readFileSync(path.join(folder, 'report.json'), 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+/** The rules that failed, each with its findings, for the log. */
+function failedOf(screenCheck) {
+  const failed = (screenCheck?.results ?? []).filter(({ passed }) => !passed)
+  return {
+    rules: failed.map(({ rule }) => rule),
+    detail:
+      failed
+        .map(
+          ({ rule, findings }) =>
+            `${rule} (${findings.map(({ message }) => message).join(' | ')})`,
+        )
+        .join('; ') || 'each rule passed',
+  }
+}
+
+/**
+ * One screen of the gate: a fixed twin passes every rule, and a defect
+ * fails `rule`.
+ */
+function checkGateScreen(name, variant, rule, { failed, error }) {
+  if (error) {
+    checkGate(`gate: ${name}`, false, error)
+  } else if (variant === 'fixed' || !rule) {
+    checkGate(
+      `gate: ${name} passes every rule`,
+      failed.rules.length === 0,
+      failed.detail,
+    )
+  } else {
+    checkGate(
+      `gate: ${name} fails ${rule}`,
+      failed.rules.includes(rule),
+      failed.detail,
+    )
+  }
+}
+
+/**
+ * The LTR part of the gate: one `sweep` of each pattern but `mirrored`,
+ * both variants, in portrait and landscape-left.
+ */
+function checkGateSweep() {
+  const folder = path.join(out, 'gate')
+  const links = Object.keys(GATE_RULES).flatMap((pattern) =>
+    VARIANTS.map((variant) => patternLink(pattern, variant)),
+  )
+  const swept = inExpoGo(
+    'sweep',
+    ...links.flatMap((link) => ['--url', link]),
+    '--orientation',
+    'portrait,landscape-left',
+    '--out',
+    folder,
+  )
+  const report = readReport(folder)
+  const screens = report?.screens ?? []
+  checkShown(
+    `gate: sweep of ${links.length} links in 2 orientations`,
+    swept.exit === 1 && screens.length === links.length * 2,
+    `exit ${swept.exit}; ${screens.length} screens${swept.ok ? '' : `; ${JSON.stringify(swept.error)}`}`,
+    'gate.png',
+  )
+  const orientations = Object.fromEntries(
+    report.variants.map(({ name, orientation }) => [name, orientation]),
+  )
+  for (const screen of screens) {
+    const [pattern, variant] = screen.url.split('/--/')[1].split('/')
+    checkGateScreen(
+      `${pattern}/${variant} in ${orientations[screen.variant]}`,
+      variant,
+      GATE_RULES[pattern],
+      { failed: failedOf(screen.check), error: screen.error?.code },
+    )
+  }
+}
+
+/**
+ * Saves `ui --out` of each screen of the RTL part, in LTR, for `check
+ * --mirror-of`. Gives each file by `<pattern>/<variant> <orientation>`.
+ */
+function saveLtrScreens() {
+  const files = {}
+  for (const [orientation, pattern] of MIRROR_SCREENS) {
+    inExpoGo('rotate', orientation)
+    for (const variant of VARIANTS) {
+      const name = `${pattern}/${variant} ${orientation}`
+      const file = path.join(
+        out,
+        `ltr-${pattern}-${variant}-${orientation}.json`,
+      )
+      const opened = openPattern(pattern, variant)
+      const screen = inExpoGo('ui', '--out', file)
+      const probe = screen.data?.probe
+      const saved =
+        opened.ok &&
+        probe?.route === `/${pattern}/${variant}` &&
+        probe.direction === 'ltr' &&
+        screen.data.orientation === orientation &&
+        existsSync(file)
+      checkGate(
+        `gate: ${name} saved in LTR`,
+        saved,
+        screen.ok
+          ? `${probe?.route} ${probe?.direction} ${screen.data.orientation}`
+          : JSON.stringify(screen.error ?? opened.error),
+      )
+      if (saved) files[name] = file
+    }
+  }
+  inExpoGo('rotate', 'portrait')
+  return files
+}
+
+/**
+ * The RTL part of the gate. `expo-rtl on` writes forcesRTL in the probe
+ * app's app.json and opens the app again in RTL. Then `check --mirror-of`
+ * on each screen against its LTR file. At the end, also after a failure,
+ * `expo-rtl off` must put app.json back byte for byte, delete the record,
+ * and show the app in LTR.
+ */
+function checkGateRtl(files) {
   const appJsonFile = path.join(PROBE_APP, 'app.json')
   const record = path.join(PROBE_APP, '.expo', 'loupe-rtl.json')
   const appJson = readFileSync(appJsonFile, 'utf8')
+  const [, firstPattern] = MIRROR_SCREENS[0]
+  const route = `/${firstPattern}/defect`
   try {
-    const on = expoCommand('expo-rtl', 'on', '--route', '/mirrored/defect')
+    const on = expoCommand('expo-rtl', 'on', '--route', route)
     checkShown(
       'expo-rtl on: the probe app in RTL',
       on.ok &&
         on.data.changed &&
         on.data.direction === 'rtl' &&
-        on.data.route === '/mirrored/defect' &&
+        on.data.route === route &&
         on.data.warnings.length === 0 &&
         existsSync(record),
       on.ok
@@ -478,6 +663,24 @@ function checkExpoRtl() {
         : JSON.stringify(on.error),
       'expo-rtl-on.png',
     )
+    for (const [orientation, pattern] of MIRROR_SCREENS) {
+      inExpoGo('rotate', orientation)
+      for (const variant of VARIANTS) {
+        const name = `${pattern}/${variant} in ${orientation}, RTL`
+        const file = files[`${pattern}/${variant} ${orientation}`]
+        if (!file) {
+          checkGate(`gate: ${name}`, false, 'no LTR screen to compare')
+          continue
+        }
+        openPattern(pattern, variant)
+        const checked = inExpoGo('check', '--mirror-of', file)
+        checkGateScreen(name, variant, 'mirrored', {
+          failed: failedOf(checked.data),
+          error: checked.ok ? undefined : JSON.stringify(checked.error),
+        })
+      }
+    }
+    inExpoGo('rotate', 'portrait')
   } finally {
     const off = expoCommand('expo-rtl', 'off')
     checkShown(
@@ -494,6 +697,157 @@ function checkExpoRtl() {
       'expo-rtl-off.png',
     )
   }
+}
+
+/**
+ * `sweep --direction ltr,rtl` on the centred pattern in portrait: 4 screens
+ * with no error in 2 variants, one per direction. At the end app.json is
+ * as before, byte for byte, with no record, and the probe app shows LTR.
+ */
+function checkSweepDirection() {
+  const folder = path.join(out, 'sweep-direction')
+  const appJsonFile = path.join(PROBE_APP, 'app.json')
+  const record = path.join(PROBE_APP, '.expo', 'loupe-rtl.json')
+  const appJson = readFileSync(appJsonFile, 'utf8')
+  const swept = inExpoGo(
+    'sweep',
+    '--url',
+    patternLink('centred', 'defect'),
+    '--url',
+    patternLink('centred', 'fixed'),
+    '--direction',
+    'ltr,rtl',
+    '--port',
+    String(PORT),
+    '--out',
+    folder,
+  )
+  const report = readReport(folder)
+  const screens = report?.screens ?? []
+  const after = inExpoGo('ui').data?.probe
+  const passed =
+    report !== undefined &&
+    screens.length === 4 &&
+    screens.every(({ error }) => !error) &&
+    report.variants.map(({ direction }) => direction).join() === 'ltr,rtl' &&
+    report.warnings.length === 0 &&
+    readFileSync(appJsonFile, 'utf8') === appJson &&
+    !existsSync(record) &&
+    after?.direction === 'ltr'
+  if (!passed) keepScreen('sweep-direction.png')
+  checkGate(
+    'sweep --direction ltr,rtl: each screen in both directions, then app.json back',
+    passed,
+    report
+      ? `${screens.map(({ number, variant, error, passed: ok, ms }) => `${number} ${variant} ${error?.code ?? (ok ? 'passed' : 'failed')} ${ms} ms`).join(', ')}; ${report.warnings.join('; ') || 'no warning'}; then ${after?.direction ?? 'no probe'}`
+      : JSON.stringify(swept.error),
+  )
+}
+
+/**
+ * `sweep --reload-every 2` on 3 links: loupe stops Expo Go before the
+ * third link and opens it cold; no screen has an error.
+ */
+function checkSweepReload() {
+  const folder = path.join(out, 'sweep-reload')
+  const swept = inExpoGo(
+    'sweep',
+    '--url',
+    patternLink('centred', 'defect'),
+    '--url',
+    patternLink('centred', 'fixed'),
+    '--url',
+    patternLink('centred', 'defect'),
+    '--reload-every',
+    '2',
+    '--out',
+    folder,
+  )
+  const report = readReport(folder)
+  const screens = report?.screens ?? []
+  const passed =
+    screens.length === 3 &&
+    screens.map(({ reloaded }) => reloaded).join() === 'false,false,true' &&
+    screens.every(({ error }) => !error) &&
+    report.warnings.length === 0
+  if (!passed) keepScreen('sweep-reload.png')
+  checkGate(
+    'sweep --reload-every 2: link 3 after a restart, with no error',
+    passed,
+    report
+      ? screens
+          .map(
+            ({ number, reloaded, passed: ok, error, ms }) =>
+              `${number}${reloaded ? ' restarted' : ''} ${error?.code ?? (ok ? 'passed' : 'failed')} ${ms} ms`,
+          )
+          .join(', ')
+      : JSON.stringify(swept.error),
+  )
+}
+
+/** The status lines of the probe app on /sheets. */
+function sheetStatus() {
+  const read = inExpoGo('ui')
+  const nodes = read.ok ? flat(read.data.nodes) : []
+  const text = (id) => nodes.find((node) => node.id === id)?.text
+  return { share: text('share'), alert: text('alert') }
+}
+
+/** `layer/way label` of each layer that `dismiss` closed. */
+const closedOf = (result) =>
+  (result.data?.closed ?? [])
+    .map(
+      ({ layer, way, label }) => `${layer}/${way}${label ? ` ${label}` : ''}`,
+    )
+    .join(', ')
+
+/**
+ * `dismiss` in the probe app on /sheets: the app's alert by its Cancel,
+ * the share sheet, and the keyboard, which iOS can't hide with a key, as
+ * `next`.
+ */
+function checkSheets() {
+  inExpoGo(
+    'open-url',
+    `exp://127.0.0.1:${PORT}/--/sheets`,
+    '--wait-text',
+    'backs 0',
+  )
+  inExpoGo('tap', '--id', 'open-alert', '--wait-text', 'Probe alert')
+  const alertClosed = inExpoGo('dismiss')
+  const afterAlert = sheetStatus()
+  checkGate(
+    "dismiss closes the app's alert with its Cancel",
+    closedOf(alertClosed) === 'app-dialog/tap-button Cancel' &&
+      afterAlert.alert === 'alert cancel',
+    `${closedOf(alertClosed) || JSON.stringify(alertClosed.error)}; ${afterAlert.alert}`,
+  )
+
+  inExpoGo('tap', '--id', 'open-share')
+  const sheet = inExpoGo('wait', '--label', 'Close', '--timeout', '15000')
+  const shareClosed = inExpoGo('dismiss')
+  const afterShare = sheetStatus()
+  if (!shareClosed.ok) keepScreen('share-sheet.png')
+  checkGate(
+    'dismiss closes the share sheet over the probe app',
+    sheet.ok &&
+      shareClosed.data?.closed[0]?.layer === 'share-sheet' &&
+      afterShare.share === 'share dismissedAction',
+    `${closedOf(shareClosed) || JSON.stringify(shareClosed.error ?? sheet.error)}; ${afterShare.share}`,
+  )
+
+  inExpoGo('tap', '--id', 'field')
+  const keyboard = inExpoGo('dismiss')
+  checkGate(
+    'dismiss leaves the keyboard, and names it as next',
+    keyboard.ok &&
+      keyboard.data.closed.length === 0 &&
+      keyboard.data.next === 'keyboard',
+    keyboard.ok
+      ? `next ${keyboard.data.next}; ${(keyboard.data.warnings ?? []).join('; ')}`
+      : JSON.stringify(keyboard.error),
+  )
+  inExpoGo('open-url', `exp://127.0.0.1:${PORT}/--/`)
 }
 
 // The package of a release has the runner here.
@@ -1294,6 +1648,11 @@ try {
     token: record.token,
   })
   check('the runner stops on quit', quit.ok === true)
+  check(
+    'each check of the gate parts passed',
+    gateFailures.length === 0,
+    gateFailures.join('; '),
+  )
   console.log('All checks passed.')
 } finally {
   if (record) {

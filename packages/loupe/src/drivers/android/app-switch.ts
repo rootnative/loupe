@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { LoupeError } from '../../core/errors'
+import { untilElapsed } from '../../core/wait'
 import { type AndroidTarget } from './devices'
 import { readWindowDisplay } from './display'
 import { isAppWindow, notRespondingAdvice, readInFront } from './foreground'
@@ -195,7 +196,7 @@ export async function backgroundAndroid(
   }
   if (forMs === undefined) return { app: inFront }
 
-  await sleep(Math.max(0, forMs - (Date.now() - left)))
+  await untilElapsed(left, forMs)
   const away = Date.now() - left
   const back = await foregroundAndroid(target, inFront, timing)
   return { app: inFront, away, back }

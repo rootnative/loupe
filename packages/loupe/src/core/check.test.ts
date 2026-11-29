@@ -358,6 +358,28 @@ describe('checkOverflow', () => {
     ])
   })
 
+  it('finds the cut item on iOS, where the frame goes on past the edge', () => {
+    // A row 1200 pt wide on a screen 900 pt wide: XCUITest gives each item
+    // its whole frame, so "Five" is 200 pt wide, and 100 pt of it shows.
+    const wide = root(
+      ['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map((text, index) =>
+        node([index * 200, 50, 200, 30], { type: 'staticText', text }),
+      ),
+      'application',
+    )
+
+    expect(
+      checkOverflow({ ...screen([wide]), platform: 'ios' }).findings,
+    ).toEqual([
+      {
+        element: expect.objectContaining({ text: 'Five' }),
+        message:
+          '"Five" is cut at the right edge of the screen: 100 pt shows, and its siblings are 200 pt.',
+        details: { visible: 100, siblings: 200 },
+      },
+    ])
+  })
+
   it('needs two siblings in its row that agree on a size', () => {
     const labels = root([
       node([60, 30, 57, 20], { text: 'Top start' }),
