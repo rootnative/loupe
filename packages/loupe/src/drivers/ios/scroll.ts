@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { type CommandContext } from '../../core/context'
 import { type Selector } from '../../core/element'
-import { viewContent } from '../../core/scroll'
+import { scrollStroke, scrollViewFor, viewContent } from '../../core/scroll'
 import {
   type ScrollOptions,
   scrollTo,
@@ -12,7 +12,7 @@ import { type IosTarget } from '../select'
 import { requireIosApp } from './display'
 import { withRunner } from './runner'
 import { type RunnerClient } from './runner-client'
-import { dragIos } from './touch'
+import { dragIos, swipeIos } from './touch'
 import { readIosUi } from './ui'
 
 /**
@@ -41,6 +41,72 @@ async function settle(
     last = now
     await sleep(SETTLE_POLL_MS)
   }
+}
+
+/** A swipe this fast lets the list fling on after the lift. */
+const FLING_MS = 100
+
+/** The most fast swipes that bring a scroll view back to its top. */
+const MAX_FLINGS = 3
+
+export interface ScrolledOnceIos {
+  /** The frame of the scroll view. */
+  frame: Rect
+  /** What the view showed before the scroll, from `viewContent`. */
+  top: string
+}
+
+/**
+ * Drags the largest vertical scroll view down by one stroke, as
+ * `scroll-to` does. Gives undefined when the screen has none, or when the
+ * view shows the same after the drag.
+ */
+export async function scrollOnceIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+): Promise<ScrolledOnceIos | undefined> {
+  const ui = await readIosUi(runner, target, app)
+  const view = scrollViewFor(ui.nodes, 'down', ui.display.size, 'ios')
+  if (!view) return undefined
+
+  const top = viewContent(ui.nodes, view.frame, 'ios', app)
+  const { from, to } = scrollStroke(view.frame, 'down')
+  await dragIos(runner, target, app, from, to, STROKE)
+  await settle(runner, target, app, view.frame)
+  const after = await readIosUi(runner, target, app)
+  return viewContent(after.nodes, view.frame, 'ios', app) === top
+    ? undefined
+    : { frame: view.frame, top }
+}
+
+/**
+ * Swipes fast toward the top until the view shows what it showed before
+ * the scroll, `MAX_FLINGS` times at most, and less when the view stops
+ * moving. Gives a warning when the top doesn't come back.
+ */
+export async function flingToTopIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  { frame, top }: ScrolledOnceIos,
+): Promise<string[]> {
+  const { from, to } = scrollStroke(frame, 'up')
+  let shown: string | undefined
+  let flings = 0
+  while (flings < MAX_FLINGS) {
+    await swipeIos(runner, target, app, from, to, FLING_MS)
+    await settle(runner, target, app, frame)
+    flings += 1
+    const { nodes } = await readIosUi(runner, target, app)
+    const now = viewContent(nodes, frame, 'ios', app)
+    if (now === top) return []
+    if (now === shown) break
+    shown = now
+  }
+  return [
+    `The scroll view didn't show its top again after ${flings} fast ${flings === 1 ? 'swipe' : 'swipes'} up, so the next check of this link can start lower down.`,
+  ]
 }
 
 /** Drags the scroll view until the element shows (see `scrollTo`). */

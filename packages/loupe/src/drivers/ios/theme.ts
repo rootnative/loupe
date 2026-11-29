@@ -40,6 +40,25 @@ export function readThemeIos(
 }
 
 /**
+ * Puts an appearance back with no wait and no check of the app in front:
+ * for a command that changed it and ends.
+ */
+export async function restoreThemeIos(
+  context: CommandContext,
+  target: IosTarget,
+  theme: Theme,
+): Promise<void> {
+  if ((await appearance(context, target)) === theme) return
+  const now = await appearance(context, target, theme)
+  if (now !== theme) {
+    throw new LoupeError(
+      'tool_failed',
+      `iOS kept the appearance ${now} on ${target.name}, not ${theme}.`,
+    )
+  }
+}
+
+/**
  * Sets the appearance of the simulator with `simctl ui … appearance`, after
  * a check that `app` is in front, and reads it back. Then, when the screen
  * has the probe, waits until the probe shows the theme, as on Android (see

@@ -30,18 +30,16 @@ schema, so this skill doesn't repeat them. loupe works on Android 11
 1. Run `devices`. Only a device in the state `ready` takes commands.
 2. When two or more devices are ready, give `device` in each call: the
    serial or the AVD name of an Android device. On an iOS simulator (its
-   UDID or its name), only `devices`, `screenshot`, `rotate`, `ui`,
-   `insets`, `wait`, `tap`, `double-tap`, `hold`, `swipe`, `drag`, `type`,
-   `key`, `open-url`, `background`, `foreground`, `theme`, `dismiss`,
-   `scroll-to`, `check` and `measure` work so far, and each other command
-   gives `unsupported`. The first of them on a simulator starts loupe's
+   UDID or its name), each command works but `pinch`, `drag --shot`,
+   `sweep --direction`, `expo-open`, `expo-reload` and `expo-rtl`, which
+   give `unsupported`. The first command on a simulator starts loupe's
    runner there, which can take more than 5 minutes on a busy Mac. loupe
    waits up to 10 minutes for it. `insets` on iOS reads only the app's
    probe. In the iOS tree, a static text has its words in `text`, `id` is
    the testID, and a touchable view with no role (a plain `Pressable`) isn't
-   `clickable`. `pinch` and `drag --shot` stay on Android. On iOS, `dismiss`
-   closes an alert only with a button that cancels it (Cancel, Close, Not
-   Now, Don’t Allow), and stops at the keyboard.
+   `clickable`. On iOS, `dismiss` closes an alert only with a button that
+   cancels it (Cancel, Close, Not Now, Don’t Allow), and stops at the
+   keyboard.
 3. Give `app` in each call that reads or touches the screen. For Expo Go,
    it's `host.exp.exponent` on Android and `host.exp.Exponent` on iOS. On
    an iOS simulator, loupe needs it, and `com.apple.springboard` is the

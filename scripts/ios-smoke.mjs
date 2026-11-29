@@ -19,10 +19,11 @@
 // `drag --shot` and `pinch` give `unsupported`; `background` and
 // `foreground` switch Settings, and `open-url` opens a page in Safari;
 // `dismiss` closes its share sheet; `check` runs the rules on Safari with no
-// probe; `measure` reads a row and an element there; `theme` sets dark and
-// light; `rotate` turns Safari to landscape-right and back, gives
-// `orientation_locked` for the home screen and turns the device back, and
-// needs `app`; a command with no iOS part gives `unsupported`.
+// probe; `measure` reads a row and an element there; `sweep` checks Safari
+// in two orientations; `theme` sets dark and light; `rotate` turns Safari to
+// landscape-right and back, gives `orientation_locked` for the home screen
+// and turns the device back, and needs `app`; a command with no iOS part
+// gives `unsupported`.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -873,21 +874,41 @@ try {
       ? `${rowMeasure.data.line.runs.length} runs; Share at x ${shareMeasure.data.element.frame.x}`
       : JSON.stringify(rowMeasure.error ?? shareMeasure.error),
   )
+  const sweepOut = path.join(out, 'sweep')
   const swept = loupe(
     'sweep',
     '--url',
     'https://example.com',
+    '--orientation',
+    'portrait,landscape-left',
     '--out',
-    path.join(out, 'sweep'),
+    sweepOut,
     '--device',
     udid,
     '--app',
     SAFARI,
   )
+  const afterSweep = await ask(record.port, {
+    id: 1,
+    cmd: 'orientation',
+    token: record.token,
+  })
+  check(
+    'sweep checks Safari in two orientations, writes its files, and turns back',
+    swept.ok &&
+      swept.data.screens === 2 &&
+      existsSync(path.join(sweepOut, 'report.json')) &&
+      swept.data.variants.length === 2 &&
+      afterSweep.orientation === 'portrait',
+    swept.ok
+      ? `${swept.data.screens} screens, ${swept.data.failed} failed, the device in ${afterSweep.orientation}`
+      : JSON.stringify(swept.error),
+  )
+  const expo = loupe('expo-open', '--device', udid)
   check(
     'a command with no iOS part gives unsupported',
-    swept.ok === false && swept.error.code === 'unsupported',
-    swept.error?.code,
+    expo.ok === false && expo.error.code === 'unsupported',
+    expo.error?.code,
   )
 
   const quit = await ask(record.port, {

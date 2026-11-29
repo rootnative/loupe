@@ -200,6 +200,28 @@ function shows({ size, device }: IosScreen, wanted: Orientation): boolean {
     : isLandscape(size) && device === DEVICE[wanted]
 }
 
+/**
+ * The orientation of the device: what `rotate` sets, and what a sweep puts
+ * back. `unknown` and the flat ones count as portrait.
+ */
+export async function readDeviceOrientation(
+  runner: RunnerClient,
+): Promise<Orientation> {
+  const { orientation } = await runner.request({ cmd: 'orientation' })
+  return settable(orientation)
+}
+
+/** Sets the device orientation with no read-back: to put one back. */
+export async function setDeviceOrientation(
+  runner: RunnerClient,
+  orientation: Orientation,
+): Promise<void> {
+  await runner.request(
+    { cmd: 'orientation', set: DEVICE[orientation] },
+    { timeout: SET_TIMEOUT_MS },
+  )
+}
+
 /** The device orientation to put back: `unknown` and the flat ones are portrait. */
 function settable(device: unknown): Orientation {
   const found = Object.entries(DEVICE).find(([, name]) => name === device)

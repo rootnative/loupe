@@ -167,9 +167,8 @@ export async function selectDevice(
 }
 
 /**
- * The device for a command that works only on Android so far. An iOS
- * simulator gives `unsupported`. Keep the list of commands in its message
- * true when a command gets its iOS part.
+ * The device for a command that works only on Android so far: the Expo
+ * commands that open Expo Go. An iOS simulator gives `unsupported`.
  */
 export async function selectAndroidOnly(
   context: CommandContext,
@@ -180,6 +179,6 @@ export async function selectAndroidOnly(
   const { name, udid, os } = selected.target
   throw new LoupeError(
     'unsupported',
-    `This command doesn't work on an iOS simulator yet: only "devices", "screenshot", "rotate", "ui", "insets", "wait", "tap", "double-tap", "hold", "swipe", "drag", "type", "key", "open-url", "background", "foreground", "theme", "dismiss", "scroll-to", "check" and "measure" do. The device is ${name} (${udid}, ${os}). For an Android device, give its serial or its AVD name in the "device" option.`,
+    `This command doesn't work on an iOS simulator yet. The device is ${name} (${udid}, ${os}). For an Android device, give its serial or its AVD name in the "device" option.`,
   )
 }

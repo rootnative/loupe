@@ -7,13 +7,12 @@ gives your agent exact numbers: element frames, safe areas, cutouts, and
 edges, in dp. Your agent can then say "pass" or "fail" with evidence, not
 with a guess from a screenshot.
 
-> loupe is in alpha, and it drives Android only for now. On an iOS
-> simulator, only `devices`, `screenshot`, `rotate`, `ui`, `insets`, `wait`,
-> `tap`, `double-tap`, `hold`, `swipe`, `drag`, `type`, `key`, `open-url`,
-> `background`, `foreground`, `theme`, `dismiss`, `scroll-to`, `check` and
-> `measure` work, and each of them but `devices` needs `--app` (the bundle
-> id of the app in front, or `com.apple.springboard` for the home screen). A
-> new version can change the commands, their options, and their JSON.
+> loupe is in alpha. On an iOS simulator, each command works but `pinch`,
+> `drag --shot`, `sweep --direction`, `expo-open`, `expo-reload` and
+> `expo-rtl`, which give `unsupported`. Each command on a simulator but
+> `devices` needs `--app`: the bundle id of the app in front, or
+> `com.apple.springboard` for the home screen. A new version can change the
+> commands, their options, and their JSON.
 
 
 
@@ -154,7 +153,7 @@ Each finding gives the element and its numbers in dp.
 | `devices` | List the Android emulators and devices, the AVDs that don't run, and on a Mac the iOS simulators. |
 | `open-url` | Open a link (a deep link or a web page), and wait until it opens. On an iOS simulator, with `--app`: loupe waits until that app is in front, and answers iOS's "Open in …?" for it. |
 | `check` | Check the screen for layout defects with the rules above. It works on an iOS simulator too, with `--app`; there the `inset` rule needs the probe. |
-| `sweep` | Open each link in each orientation and theme, check each screen, and write a report, the screenshots, and a contact sheet of each variant. |
+| `sweep` | Open each link in each orientation and theme, check each screen, and write a report, the screenshots, and a contact sheet of each variant. It works on an iOS simulator too, with `--app`, but not `--direction` yet. |
 | `screenshot` | Save the screen as a PNG file, upright in each orientation. It works on an iOS simulator too, with `--app`. |
 | `ui` | Read the accessibility tree of the screen, with frames in dp (pt on iOS). It works on an iOS simulator too, with `--app`. |
 | `insets` | Read the safe-area insets and the cutout of the current orientation. On an iOS simulator, with `--app`, it reads the safe area from the probe only. |

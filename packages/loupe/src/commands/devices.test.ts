@@ -156,9 +156,7 @@ describe('a device command on a Mac', () => {
       'darwin',
     )
 
-    for (const [name, input] of [
-      ['sweep', { url: ['https://example.com'], out: 'sweep-out' }],
-    ] as const) {
+    for (const [name, input] of [['expo-open', {}]] as const) {
       expect(
         await runCommand(
           registry,
@@ -210,6 +208,7 @@ describe('a device command on a Mac', () => {
       ['scroll-to', { text: 'General' }],
       ['check', {}],
       ['measure', { row: 100 }],
+      ['sweep', { url: ['https://example.com'], out: 'sweep-out' }],
     ] as const) {
       expect(
         await runCommand(

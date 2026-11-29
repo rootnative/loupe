@@ -15,7 +15,10 @@ import {
   sweepVariantSchema,
 } from '../core/sweep'
 import { DEFAULT_WAIT_TIMEOUT, timeoutField } from '../core/wait'
-import { selectAndroidOnly } from '../drivers/select'
+import { requireIosApp } from '../drivers/ios/display'
+import { withRunner } from '../drivers/ios/runner'
+import { iosSweepDriver } from '../drivers/ios/sweep'
+import { selectDevice } from '../drivers/select'
 import { requireAppOnDevice } from '../drivers/android/foreground'
 import { androidSweepDriver } from '../drivers/android/sweep'
 import { requireAppJson } from '../expo/app-config'
@@ -190,44 +193,65 @@ export const sweepCommand = defineCommand({
       SWEEP_DIRECTIONS,
       'a direction',
     )
-    const port = input.port ?? DEFAULT_PORT
-    if (directions) {
-      if (input.app !== EXPO_GO) {
+    const sweepInput = {
+      urls: input.url,
+      orientations,
+      themes,
+      out: input.out,
+      scroll: input.scroll,
+      reloadEvery: input.reloadEvery,
+      directions,
+    }
+    const waitTimeout = input.waitTimeout ?? DEFAULT_WAIT_TIMEOUT
+    const selected = await selectDevice(context, input.device)
+    let report
+    if (selected.platform === 'ios') {
+      const { target } = selected
+      if (directions) {
         throw new LoupeError(
-          'invalid_input',
-          `direction needs the app in Expo Go: app ${EXPO_GO}. loupe sets the direction in app.json, as expo-rtl does.`,
+          'unsupported',
+          `A sweep with direction doesn't work on an iOS simulator yet: it comes with the Expo helpers on iOS. The device is ${target.name}.`,
         )
       }
-      // Before the first screen, so a project that loupe can't switch
-      // fails at once, not after the screens of the first direction.
-      const { projectRoot, dynamicConfigPath } = await expoProject(
-        context,
-        port,
+      const app = requireIosApp(target, input.app)
+      report = await withRunner(context, target, (runner) =>
+        sweep(
+          iosSweepDriver(context, runner, target, app, rules, { waitTimeout }),
+          sweepInput,
+          context,
+        ),
       )
-      await requireAppJson(projectRoot, 'on', dynamicConfigPath)
+    } else {
+      const port = input.port ?? DEFAULT_PORT
+      if (directions) {
+        if (input.app !== EXPO_GO) {
+          throw new LoupeError(
+            'invalid_input',
+            `direction needs the app in Expo Go: app ${EXPO_GO}. loupe sets the direction in app.json, as expo-rtl does.`,
+          )
+        }
+        // Before the first screen, so a project that loupe can't switch
+        // fails at once, not after the screens of the first direction.
+        const { projectRoot, dynamicConfigPath } = await expoProject(
+          context,
+          port,
+        )
+        await requireAppJson(projectRoot, 'on', dynamicConfigPath)
+      }
+      const { target } = selected
+      requireAppOnDevice(target, input.app)
+      report = await sweep(
+        androidSweepDriver(
+          target,
+          input.app,
+          rules,
+          { waitTimeout },
+          directions ? { context, port } : undefined,
+        ),
+        sweepInput,
+        context,
+      )
     }
-
-    const target = await selectAndroidOnly(context, input.device)
-    requireAppOnDevice(target, input.app)
-    const report = await sweep(
-      androidSweepDriver(
-        target,
-        input.app,
-        rules,
-        { waitTimeout: input.waitTimeout ?? DEFAULT_WAIT_TIMEOUT },
-        directions ? { context, port } : undefined,
-      ),
-      {
-        urls: input.url,
-        orientations,
-        themes,
-        out: input.out,
-        scroll: input.scroll,
-        reloadEvery: input.reloadEvery,
-        directions,
-      },
-      context,
-    )
 
     const failures = report.screens
       .filter((screen) => !screen.passed)
