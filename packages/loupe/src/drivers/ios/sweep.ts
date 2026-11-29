@@ -1,9 +1,15 @@
 import { type RuleName } from '../../core/check'
 import { type CommandContext } from '../../core/context'
 import { LoupeError } from '../../core/errors'
-import { type SweepDriver } from '../../core/sweep'
+import {
+  type SweepDirection,
+  type SweepDriver,
+  type SweepMetro,
+} from '../../core/sweep'
 import { type Theme } from '../../core/theme'
 import { DEFAULT_WAIT_INTERVAL, notStill } from '../../core/wait'
+import { EXPO_GO_IOS, routeOfLink } from '../../expo/expo-go'
+import { directionOf, switchRtl } from '../../expo/rtl'
 import { type IosTarget } from '../select'
 import { checkIos } from './check'
 import {
@@ -12,6 +18,7 @@ import {
   rotateIos,
   setDeviceOrientation,
 } from './display'
+import { showInExpoGoIos, terminateExpoGoIos } from './expo'
 import { openUrlIos } from './open-url'
 import { type RunnerClient } from './runner-client'
 import { captureIos } from './screenshot'
@@ -25,6 +32,8 @@ export interface IosSweepTiming {
   waitTimeout: number
   /** Milliseconds to wait for the screen to turn. Default: 5000. */
   rotateTimeout?: number
+  /** Milliseconds for Expo Go to show the app after a restart. Default: 120000. */
+  coldTimeout?: number
 }
 
 /** The message of a failed restore, as a warning. */
@@ -43,8 +52,8 @@ async function orWarning(restore: () => Promise<unknown>): Promise<string[]> {
  * and sets the appearance only when they differ, with the app's screen
  * open, so an app that keeps its own orientation gives
  * `orientation_locked` for that screen. The look it puts back at the end is
- * the device orientation and the appearance. The layout direction comes
- * with the Expo helpers on iOS.
+ * the device orientation and the appearance. With `metro`, it sets the
+ * direction of the app in Expo Go as `expo-rtl` does, and puts it back.
  */
 export function iosSweepDriver(
   context: CommandContext,
@@ -52,27 +61,55 @@ export function iosSweepDriver(
   target: IosTarget,
   app: string,
   rules: readonly RuleName[],
-  { waitTimeout, rotateTimeout = 5000 }: IosSweepTiming,
+  { waitTimeout, rotateTimeout = 5000, coldTimeout = 120_000 }: IosSweepTiming,
+  metro?: SweepMetro,
 ): SweepDriver {
+  let lastUrl: string | undefined
+
+  /** Opens the link in a stopped Expo Go, and waits for the app. */
+  const openCold = (url: string, direction?: SweepDirection) =>
+    showInExpoGoIos(context, runner, target, {
+      link: url,
+      route: routeOfLink(url),
+      direction,
+      timeout: coldTimeout,
+    })
+
+  const needMetro = (): SweepMetro => {
+    if (!metro || app !== EXPO_GO_IOS) {
+      throw new LoupeError(
+        'invalid_input',
+        `A sweep with direction needs the app in Expo Go: app ${EXPO_GO_IOS}.`,
+      )
+    }
+    return metro
+  }
+
   return {
     look: async () => ({
       orientation: await readDeviceOrientation(runner),
       theme: await readThemeIos(context, target),
     }),
-    open: async (url, { direction }) => {
-      if (direction) {
-        throw new LoupeError(
-          'unsupported',
-          `A sweep with direction doesn't work on an iOS simulator yet. The device is ${target.name}.`,
-        )
+    open: async (url, { cold, direction }) => {
+      lastUrl = url
+      // A cold Expo Go shows its loading screen and its developer menu, and
+      // can lose the link.
+      if (cold && app === EXPO_GO_IOS) {
+        await openCold(url, direction)
+        return
       }
       await openUrlIos(context, runner, target, app, url)
     },
-    setDirection: async () => {
-      throw new LoupeError(
-        'unsupported',
-        `A sweep with direction doesn't work on an iOS simulator yet. The device is ${target.name}.`,
+    setDirection: async (direction) => {
+      const { context: metroContext, port } = needMetro()
+      const change = await switchRtl(
+        metroContext,
+        port,
+        direction === 'rtl' ? 'on' : 'off',
       )
+      if (!change.changed) return { restarted: false }
+      await terminateExpoGoIos(context, target)
+      return { restarted: true }
     },
     reload: async () => {
       await createSimctl(context).text(['terminate', target.udid, app])
@@ -135,6 +172,16 @@ export function iosSweepDriver(
         ? await orWarning(() =>
             restoreThemeIos(context, target, look.theme as Theme),
           )
+        : []),
+      // app.json goes back as it was, and the app opens its last link again
+      // in that direction.
+      ...(changed.direction && metro
+        ? await orWarning(async () => {
+            const change = await switchRtl(metro.context, metro.port, 'off')
+            if (!change.changed) return
+            await terminateExpoGoIos(context, target)
+            if (lastUrl) await openCold(lastUrl, directionOf(change))
+          })
         : []),
     ],
   }

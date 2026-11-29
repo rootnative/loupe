@@ -1,8 +1,22 @@
-import { describe, expect, it } from 'vitest'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { RECORD_PATH } from '../../expo/app-config'
 import { byCommand, fakeContext } from '../../testing/fake-exec'
+import { fakeFetch } from '../../testing/fake-fetch'
+import {
+  liveManifest,
+  PROBE_APP_JSON,
+  removeExpoProjects,
+  tempExpoProject,
+} from '../../testing/expo-project'
+import { recordedIosText } from '../../testing/fixtures'
 import { fakeRunner } from '../../testing/ios-runner'
+import { metroRoutes } from '../../testing/metro'
 import { type IosTarget } from '../select'
 import { iosSweepDriver } from './sweep'
+
+afterAll(removeExpoProjects)
 
 const TARGET: IosTarget = {
   udid: 'AAAAAAAA-0000-4000-8000-000000000001',
@@ -10,6 +24,8 @@ const TARGET: IosTarget = {
   os: 'iOS 18.6',
 }
 const SAFARI = 'com.apple.mobilesafari'
+const EXPO_GO = 'host.exp.Exponent'
+const LINK = 'exp://127.0.0.1:8081/--/centred/defect'
 const APPEARANCE = `xcrun simctl ui ${TARGET.udid} appearance`
 const TIMING = { waitTimeout: 1000 }
 
@@ -94,13 +110,128 @@ describe('iosSweepDriver', () => {
     )
   })
 
-  it('gives unsupported for a direction, which comes with the Expo helpers', async () => {
+  it('needs the app in Expo Go and its Metro for a direction', async () => {
     const { context } = fakeContext(byCommand({}))
     const { runner } = fakeRunner({})
-    const driver = iosSweepDriver(context, runner, TARGET, SAFARI, [], TIMING)
+    const metro = { context, port: 8081 }
 
-    await expect(driver.setDirection('rtl')).rejects.toMatchObject({
-      code: 'unsupported',
+    for (const driver of [
+      iosSweepDriver(context, runner, TARGET, EXPO_GO, [], TIMING),
+      iosSweepDriver(context, runner, TARGET, SAFARI, [], TIMING, metro),
+    ]) {
+      await expect(driver.setDirection('rtl')).rejects.toMatchObject({
+        code: 'invalid_input',
+        message: `A sweep with direction needs the app in Expo Go: app ${EXPO_GO}.`,
+      })
+    }
+  })
+
+  it('turns RTL on in app.json, stops Expo Go, opens the next link cold until the probe shows RTL, and puts it all back', async () => {
+    const root = tempExpoProject()
+    const { context, calls } = expoGoSimulator()
+    const { fetch } = fakeFetch({ ...metroRoutes(), '/': liveManifest(root) })
+    const metro = { context: { ...context, fetch }, port: 8081 }
+    const { runner, requests } = fakeRunner({
+      display: display('portrait', 402, 874),
+      tree: [
+        { tree: probeApp('rtl') },
+        { tree: probeApp('rtl') },
+        { tree: probeApp('ltr') },
+      ],
     })
+    const driver = iosSweepDriver(
+      context,
+      runner,
+      TARGET,
+      EXPO_GO,
+      [],
+      TIMING,
+      metro,
+    )
+
+    expect(await driver.setDirection('rtl')).toEqual({ restarted: true })
+    const appJson = JSON.parse(
+      readFileSync(path.join(root, 'app.json'), 'utf8'),
+    )
+    expect(appJson.expo.extra).toMatchObject({
+      supportsRTL: true,
+      forcesRTL: true,
+    })
+    expect(simctlOf(calls)).toEqual([`terminate ${TARGET.udid} ${EXPO_GO}`])
+
+    await driver.open(LINK, { cold: true, direction: 'rtl' })
+    // The cold open reads Expo Go's screen: no wait for the app state alone.
+    expect(requests.some(({ cmd }) => cmd === 'state')).toBe(false)
+    expect(simctlOf(calls).at(-1)).toBe(`openurl ${TARGET.udid} ${LINK}`)
+
+    expect(
+      await driver.restore(
+        { orientation: 'portrait', theme: 'light' },
+        { orientation: false, theme: false, direction: true },
+      ),
+    ).toEqual([])
+    expect(readFileSync(path.join(root, 'app.json'), 'utf8')).toBe(
+      PROBE_APP_JSON,
+    )
+    expect(existsSync(path.join(root, RECORD_PATH))).toBe(false)
+    // The way back: one more stop, and the last link again, until LTR.
+    expect(simctlOf(calls).slice(-2)).toEqual([
+      `terminate ${TARGET.udid} ${EXPO_GO}`,
+      `openurl ${TARGET.udid} ${LINK}`,
+    ])
+  })
+
+  it('keeps Expo Go running when the direction is already there', async () => {
+    const root = tempExpoProject()
+    const { context, calls } = expoGoSimulator()
+    const { fetch } = fakeFetch({ ...metroRoutes(), '/': liveManifest(root) })
+    const { runner } = fakeRunner({})
+    const driver = iosSweepDriver(
+      context,
+      runner,
+      TARGET,
+      EXPO_GO,
+      [],
+      TIMING,
+      {
+        context: { ...context, fetch },
+        port: 8081,
+      },
+    )
+
+    expect(await driver.setDirection('ltr')).toEqual({ restarted: false })
+    expect(simctlOf(calls)).toEqual([])
   })
 })
+
+/** The simulator's answers to a stop of Expo Go and to the link. */
+function expoGoSimulator() {
+  return fakeContext(
+    byCommand({
+      [`xcrun simctl terminate ${TARGET.udid} ${EXPO_GO}`]: {},
+      [`xcrun simctl openurl ${TARGET.udid} ${LINK}`]: {},
+    }),
+  )
+}
+
+const simctlOf = (calls: { file: string; args: string[] }[]) =>
+  calls
+    .filter(({ file, args }) => file === 'xcrun' && args[0] === 'simctl')
+    .map(({ args }) => args.slice(1).join(' '))
+
+/**
+ * Round 11's `/centred/defect` in Expo Go, with the probe's direction set
+ * to `direction`.
+ */
+function probeApp(direction: 'ltr' | 'rtl'): unknown {
+  const text = recordedIosText(
+    'intel/b/screens/centred-defect/portrait.tree.json',
+  )
+  const { tree } = JSON.parse(text) as { tree: unknown }
+  return JSON.parse(
+    JSON.stringify(tree).replaceAll(
+      '\\"direction\\":\\"ltr\\"',
+      `\\"direction\\":\\"${direction}\\"`,
+    ),
+  )
+}

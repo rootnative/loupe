@@ -1,7 +1,10 @@
 import { type RuleName } from '../../core/check'
-import { type CommandContext } from '../../core/context'
 import { LoupeError } from '../../core/errors'
-import { type SweepDirection, type SweepDriver } from '../../core/sweep'
+import {
+  type SweepDirection,
+  type SweepDriver,
+  type SweepMetro,
+} from '../../core/sweep'
 import { DEFAULT_WAIT_INTERVAL, notStill } from '../../core/wait'
 import { EXPO_GO, routeOfLink } from '../../expo/expo-go'
 import { directionOf, switchRtl } from '../../expo/rtl'
@@ -24,12 +27,6 @@ export interface SweepTiming {
   rotateTimeout?: number
   /** Milliseconds for Expo Go to show the app after a restart. Default: 120000. */
   coldTimeout?: number
-}
-
-/** The Metro of the app in Expo Go, for a sweep with directions. */
-export interface SweepMetro {
-  context: CommandContext
-  port: number
 }
 
 /** The message of a failed restore, as a warning. */

@@ -22,8 +22,9 @@
 // probe; `measure` reads a row and an element there; `sweep` checks Safari
 // in two orientations; `theme` sets dark and light; `rotate` turns Safari to
 // landscape-right and back, gives `orientation_locked` for the home screen
-// and turns the device back, and needs `app`; `expo-open` gives
-// `no_handler` with no Expo Go on the simulator.
+// and turns the device back, and needs `app`; `sweep --direction` needs
+// Expo Go; `expo-open` gives `no_handler` with no Expo Go on the
+// simulator.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode.
@@ -911,6 +912,24 @@ try {
     swept.ok
       ? `${swept.data.screens} screens, ${swept.data.failed} failed, the device in ${afterSweep.orientation}`
       : JSON.stringify(swept.error),
+  )
+  const safariRtl = loupe(
+    'sweep',
+    '--url',
+    'https://example.com',
+    '--direction',
+    'rtl',
+    '--device',
+    udid,
+    '--app',
+    SAFARI,
+  )
+  check(
+    'sweep with a direction needs Expo Go, by its iOS bundle id',
+    safariRtl.ok === false &&
+      safariRtl.error.code === 'invalid_input' &&
+      safariRtl.error.message.includes('app host.exp.Exponent'),
+    JSON.stringify(safariRtl.error),
   )
   const expo = loupe('expo-open', '--device', udid)
   check(

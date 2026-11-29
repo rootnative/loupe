@@ -22,7 +22,7 @@ import { selectDevice } from '../drivers/select'
 import { requireAppOnDevice } from '../drivers/android/foreground'
 import { androidSweepDriver } from '../drivers/android/sweep'
 import { requireAppJson } from '../expo/app-config'
-import { EXPO_GO } from '../expo/expo-go'
+import { EXPO_GO, EXPO_GO_IOS, expoGoOf } from '../expo/expo-go'
 import { DEFAULT_PORT, portField } from '../expo/metro'
 import { expoProject } from '../expo/rtl'
 
@@ -129,7 +129,7 @@ export const sweepCommand = defineCommand({
       .regex(LIST, 'The directions are a comma list.')
       .optional()
       .describe(
-        `The layout directions to check, as a comma list of ${SWEEP_DIRECTIONS.join(', ')}. Only for an app in Expo Go (app ${EXPO_GO}): loupe sets each one in app.json as expo-rtl does, opens the app again, and puts app.json back at the end. Left out: only the direction that the app has.`,
+        `The layout directions to check, as a comma list of ${SWEEP_DIRECTIONS.join(', ')}. Only for an app in Expo Go (app ${EXPO_GO}, or ${EXPO_GO_IOS} on iOS): loupe sets each one in app.json as expo-rtl does, opens the app again, and puts app.json back at the end. Left out: only the direction that the app has.`,
       ),
     port: portField.describe(
       `The port of Metro on this machine (npx expo start), for direction. ${DEFAULT_PORT} by default.`,
@@ -185,7 +185,7 @@ export const sweepCommand = defineCommand({
     if (input.reloadEvery !== undefined && input.app === undefined) {
       throw new LoupeError(
         'invalid_input',
-        'reloadEvery needs app: the package that loupe stops before each N-th link.',
+        'reloadEvery needs app: the app that loupe stops before each N-th link, its package on Android or its bundle id on iOS.',
       )
     }
     const directions = listOf<SweepDirection>(
@@ -204,50 +204,48 @@ export const sweepCommand = defineCommand({
     }
     const waitTimeout = input.waitTimeout ?? DEFAULT_WAIT_TIMEOUT
     const selected = await selectDevice(context, input.device)
+    const port = input.port ?? DEFAULT_PORT
+    if (directions) {
+      const expoGo = expoGoOf(selected.platform)
+      if (input.app !== expoGo) {
+        throw new LoupeError(
+          'invalid_input',
+          `direction needs the app in Expo Go: app ${expoGo}. loupe sets the direction in app.json, as expo-rtl does.`,
+        )
+      }
+      // Before the first screen, so a project that loupe can't switch
+      // fails at once, not after the screens of the first direction.
+      const { projectRoot, dynamicConfigPath } = await expoProject(
+        context,
+        port,
+      )
+      await requireAppJson(projectRoot, 'on', dynamicConfigPath)
+    }
+    const metro = directions ? { context, port } : undefined
     let report
     if (selected.platform === 'ios') {
       const { target } = selected
-      if (directions) {
-        throw new LoupeError(
-          'unsupported',
-          `A sweep with direction doesn't work on an iOS simulator yet: it comes with the Expo helpers on iOS. The device is ${target.name}.`,
-        )
-      }
       const app = requireIosApp(target, input.app)
       report = await withRunner(context, target, (runner) =>
         sweep(
-          iosSweepDriver(context, runner, target, app, rules, { waitTimeout }),
+          iosSweepDriver(
+            context,
+            runner,
+            target,
+            app,
+            rules,
+            { waitTimeout },
+            metro,
+          ),
           sweepInput,
           context,
         ),
       )
     } else {
-      const port = input.port ?? DEFAULT_PORT
-      if (directions) {
-        if (input.app !== EXPO_GO) {
-          throw new LoupeError(
-            'invalid_input',
-            `direction needs the app in Expo Go: app ${EXPO_GO}. loupe sets the direction in app.json, as expo-rtl does.`,
-          )
-        }
-        // Before the first screen, so a project that loupe can't switch
-        // fails at once, not after the screens of the first direction.
-        const { projectRoot, dynamicConfigPath } = await expoProject(
-          context,
-          port,
-        )
-        await requireAppJson(projectRoot, 'on', dynamicConfigPath)
-      }
       const { target } = selected
       requireAppOnDevice(target, input.app)
       report = await sweep(
-        androidSweepDriver(
-          target,
-          input.app,
-          rules,
-          { waitTimeout },
-          directions ? { context, port } : undefined,
-        ),
+        androidSweepDriver(target, input.app, rules, { waitTimeout }, metro),
         sweepInput,
         context,
       )

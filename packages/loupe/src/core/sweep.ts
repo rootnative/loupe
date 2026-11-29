@@ -35,10 +35,15 @@ export interface Scrolled {
   back(): Promise<string[]>
 }
 
+/** The Metro of the app in Expo Go, for a sweep with directions. */
+export interface SweepMetro {
+  context: CommandContext
+  port: number
+}
+
 /** What a sweep needs from a device. Each call is for the app under test. */
 export interface SweepDriver {
   look(): Promise<DeviceLook>
-  /** With `cold`, the app is stopped, and the open starts it. */
   /**
    * With `cold`, the app is stopped, and the open starts it; with
    * `direction`, a cold open waits until the app shows that direction.
@@ -64,12 +69,12 @@ export interface SweepDriver {
    * when the screen has none, or when the view doesn't move.
    */
   scroll(): Promise<Scrolled | undefined>
-  /** Puts back what the sweep changed. Gives a warning for what stays. */
   /**
    * Sets the layout direction of the app. Gives `restarted` when the app
    * stopped for it, so the next open starts it.
    */
   setDirection(direction: SweepDirection): Promise<{ restarted: boolean }>
+  /** Puts back what the sweep changed. Gives a warning for what stays. */
   restore(
     look: DeviceLook,
     changed: { orientation: boolean; theme: boolean; direction: boolean },
