@@ -1068,3 +1068,50 @@ describe('sweep, a theme that the app does not show', () => {
     ])
   })
 })
+
+describe('sweep, a screen that never keeps still', () => {
+  const moving = new LoupeError('timeout', "The screen didn't keep still.")
+
+  it("checks it with a warning when the probe showed the link's route", async () => {
+    const { driver } = fakeDriver({
+      probe: { [A]: ['/a'] },
+      errors: { [A]: moving },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A],
+      out: path.join(out, 'moving'),
+      routeOf,
+    })
+
+    expect(report.screens[0]).toMatchObject({
+      passed: true,
+      check: { passed: true },
+      warnings: [
+        expect.stringMatching(
+          /^The screen didn't keep still, but the app's probe showed the route of the link, so loupe checked it/,
+        ),
+      ],
+    })
+    expect(report.screens[0]).not.toHaveProperty('error')
+  })
+
+  it('keeps the error with no probe route, and for an error that is not timeout', async () => {
+    const noRoute = fakeDriver({ errors: { [A]: moving } })
+    const notIdle = fakeDriver({
+      probe: { [A]: ['/a'] },
+      errors: { [A]: new LoupeError('not_idle', 'The tree moved.') },
+    })
+
+    for (const { driver } of [noRoute, notIdle]) {
+      const report = await sweep(driver, {
+        urls: [A],
+        out: path.join(out, 'moving-error'),
+        routeOf,
+      })
+
+      expect(report.screens[0]?.error).toBeDefined()
+      expect(report.screens[0]?.check).toBeUndefined()
+    }
+  })
+})

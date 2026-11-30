@@ -125,6 +125,9 @@ back at the end. Each variant name then ends with its direction:
   result also holds each contact sheet as an image.
 - A screen that loupe can't open or check gets its error in the report,
   and the sweep goes on.
+- A screen that never keeps still, such as one with a loading indicator,
+  gets its check with a warning when the probe showed the route of its
+  link. With no probe route, it gets `timeout` and no check.
 - When the app's probe keeps the other colour scheme, the app doesn't
   show that theme: `theme` gives `timeout` and puts the setting back, and
   a sweep gives each screen of that theme's variant the error, with no

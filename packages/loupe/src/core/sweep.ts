@@ -366,11 +366,17 @@ async function unchangedWarning(before: ScreenBefore): Promise<string[]> {
       ]
 }
 
+/** The warning of a screen that loupe checked while it moved. */
+const MOVING_WARNING =
+  "The screen didn't keep still, but the app's probe showed the route of the link, so loupe checked it: an animation that never stops, such as a loading indicator, can move an element between the reads of the check."
+
 /**
  * Runs `before`, waits until the screen keeps still, and checks it. Gives
- * the screenshot. When the probe in the checked tree shows a route other
- * than `route`, the screen gets `timeout` and no check: the check is of
- * another screen.
+ * the screenshot. A screen that doesn't keep still, but whose probe showed
+ * `route`, is checked all the same, with a warning: an animation that never
+ * stops would keep it out of each sweep. When the probe in the checked tree
+ * shows a route other than `route`, the screen gets `timeout` and no
+ * check: the check is of another screen.
  */
 async function checkScreen(
   driver: SweepDriver,
@@ -380,7 +386,22 @@ async function checkScreen(
 ): Promise<Buffer | undefined> {
   try {
     await before()
-    await driver.waitStill()
+    try {
+      await driver.waitStill()
+    } catch (error) {
+      const proven =
+        route !== undefined &&
+        screen.route !== undefined &&
+        sameRoute(screen.route, route)
+      if (!(
+        proven &&
+        error instanceof LoupeError &&
+        error.code === 'timeout'
+      )) {
+        throw error
+      }
+      screen.warnings.push(MOVING_WARNING)
+    }
     const checked = await driver.check()
     if (checked.route === undefined) delete screen.route
     else screen.route = checked.route
@@ -672,6 +693,8 @@ export async function sweep(
             if (scroll && !top.error) {
               const began = Date.now()
               const screen = screenOf(true)
+              // The same screen as the top one: its route stays proven.
+              if (top.route !== undefined) screen.route = top.route
               const shown = await checkScrolled(driver, screen, route)
               if (shown) {
                 await keep(screen, shown.png, began)
