@@ -23,6 +23,13 @@ import { waitStillAndroid } from './wait'
 // After a force-stop, the launcher stayed in front once after the link,
 // and a second open 20 s later showed the app (round 10, API 35).
 const OPEN_AGAIN_MS = 20_000
+/**
+ * The longest wait for a screen with no probe to keep still in one pass, so
+ * a link that Expo Go lost can still come again: on an iOS simulator, one
+ * wait took the whole time limit (262 s) on a home screen whose logo moves,
+ * after the link to another route was lost. The same holds here.
+ */
+const STILL_WINDOW_MS = 20_000
 const READ_INTERVAL = 500
 
 /** The version name of Expo Go on the device. With no Expo Go: `no_handler`. */
@@ -95,6 +102,8 @@ interface ShowOptions {
    * the probe, and takes no screen with no probe for the app.
    */
   probe?: boolean
+  /** The longest still wait of a screen with no probe, in ms. Default: 20 000. */
+  stillWindow?: number
 }
 
 /** The tree of Expo Go, or undefined while uiautomator can't read it. */
@@ -146,6 +155,7 @@ export async function showInExpoGo(
     timeout,
     openAgain = OPEN_AGAIN_MS,
     probe: expectProbe = false,
+    stillWindow = STILL_WINDOW_MS,
   }: ShowOptions,
 ): Promise<ShownInExpoGo> {
   const start = Date.now()
@@ -157,6 +167,8 @@ export async function showInExpoGo(
   let last = 'nothing yet'
   // True while the last read found Expo Go's screen moving all the time.
   let notIdle = false
+  // The last read found the app with no probe, and its screen moving.
+  let moving = false
   let sawProbe = false
   // The route that the app's probe showed at the last read, when it isn't
   // the route of the link.
@@ -171,6 +183,7 @@ export async function showInExpoGo(
       isAppWindow(focus, EXPO_GO) && !focus?.includes('LauncherActivity')
     let appShows = false
     otherRoute = undefined
+    moving = false
 
     if (!inExperience) {
       notIdle = false
@@ -210,10 +223,17 @@ export async function showInExpoGo(
       } else if (!ui.probe?.report) {
         appShows = true
         const remaining = Math.max(0, timeout - (Date.now() - start))
-        if (await stillAppInExpoGo(target, remaining)) {
+        const seen = await stillAppInExpoGo(
+          target,
+          Math.min(stillWindow, remaining),
+        )
+        if (seen === 'app') {
           return { opened, opens, reopens, closed, ms: Date.now() - start }
         }
-        last = 'the app with no probe, then another screen'
+        moving = seen === 'moving'
+        last = moving
+          ? "the app with no probe, and its screen didn't keep still"
+          : 'the app with no probe, then another screen'
       } else {
         const probe = ui.probe.report
         appShows = true
@@ -269,6 +289,12 @@ export async function showInExpoGo(
       `Expo Go shows a screen after loupe opened ${link}, but it didn't keep still in ${Math.round(timeout / 1000)} s, so uiautomator can't read it. An animation that never stops, or a long one, can cause this. Take a screenshot to see the screen, wait until the animation ends, or open a route with no such animation.`,
     )
   }
+  if (moving) {
+    throw new LoupeError(
+      'not_idle',
+      `Expo Go shows a screen after loupe opened ${link}, but it didn't keep still in ${Math.round(timeout / 1000)} s, and the app has no probe, so loupe can't tell that the app has shown. An animation that never stops, or a long one, can cause this. Take a screenshot to see the screen, wait until the animation ends, or open a route with no such animation.`,
+    )
+  }
   throw new LoupeError(
     'timeout',
     `Expo Go didn't show the app in ${Math.round(timeout / 1000)} s after loupe opened ${link} (${opens === 1 ? 'once' : `${opens} times`}). The last read: ${last}.${otherRouteAdvice(otherRoute, route, restartedFrom)}`,
@@ -276,37 +302,25 @@ export async function showInExpoGo(
 }
 
 /**
- * With no probe: true when the screen keeps still within `timeout`, and a
- * read after that still finds the app, not an Expo Go screen. The
- * onboarding sheet can come a moment after the app (CI 45599663119).
+ * With no probe: `app` when the screen keeps still within `timeout`, and a
+ * read after that still finds the app, not an Expo Go screen (the
+ * onboarding sheet can come a moment after the app, CI 45599663119);
+ * `moving` when it doesn't keep still; else `other`.
  */
 async function stillAppInExpoGo(
   target: AndroidTarget,
   timeout: number,
-): Promise<boolean> {
-  await waitStillInExpoGo(target, timeout)
-  const again = treeOf(await readExpoGo(target))
-  return (
-    again !== undefined &&
-    expoGoScreenOf(again.nodes) === undefined &&
-    !again.probe?.report &&
-    hasAppContent(again.nodes, 'android')
-  )
-}
-
-/** Waits until the screen keeps still, within `timeout`. */
-async function waitStillInExpoGo(
-  target: AndroidTarget,
-  timeout: number,
-): Promise<void> {
+): Promise<'app' | 'moving' | 'other'> {
   const still = await waitStillAndroid(target, EXPO_GO, {
     timeout,
     interval: READ_INTERVAL,
   })
-  if (!still.still) {
-    throw new LoupeError(
-      'timeout',
-      `The app shows in Expo Go, but its screen didn't keep still in ${Math.round(timeout / 1000)} s.`,
-    )
-  }
+  if (!still.still) return 'moving'
+  const again = treeOf(await readExpoGo(target))
+  return again !== undefined &&
+    expoGoScreenOf(again.nodes) === undefined &&
+    !again.probe?.report &&
+    hasAppContent(again.nodes, 'android')
+    ? 'app'
+    : 'other'
 }

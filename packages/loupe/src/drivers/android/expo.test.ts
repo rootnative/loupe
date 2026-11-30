@@ -94,6 +94,56 @@ describe('showInExpoGo', () => {
   })
 })
 
+describe('showInExpoGo, an app with no probe whose screen moves', () => {
+  it('waits for still in windows, opens the link again, and gives not_idle at the limit', async () => {
+    const noProbe = {
+      stdout: recordedText('api-36/expo/open/shown.ui-tty.txt').replace(
+        "content-desc='loupe:",
+        "content-desc='app:",
+      ),
+    }
+    // An animation: each screenshot differs from the one before.
+    const frames = [
+      recorded('api-36/check/ltr/rotation-0/centred-defect.png'),
+      recorded('api-36/check/ltr/rotation-0/centred-fixed.png'),
+    ]
+    let frame = 0
+    const table = byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [`${ADB} shell dumpsys window displays`]: recorded(DISPLAYS),
+      [`${ADB} exec-out uiautomator dump /dev/tty`]: noProbe,
+    })
+    const { context, calls } = fakeContext((call) => {
+      if (call.args.includes('am')) {
+        return recorded('api-36/extra/am-start-https.txt')
+      }
+      if (call.args.includes('screencap')) return frames[frame++ % 2]
+      return table(call)
+    })
+    const target = await selectAndroidDevice(context)
+
+    await expect(
+      showInExpoGo(target, {
+        link: 'exp://127.0.0.1:8081/--/appstate',
+        route: '/appstate',
+        timeout: 4000,
+        openAgain: 0,
+        stillWindow: 300,
+      }),
+    ).rejects.toMatchObject({
+      code: 'not_idle',
+      message: expect.stringContaining(
+        "and the app has no probe, so loupe can't tell that the app has shown",
+      ),
+    })
+    // With one wait for the whole limit, loupe opened the link once.
+    expect(
+      calls.filter((call) => call.args.includes('am')).length,
+    ).toBeGreaterThan(1)
+  }, 30_000)
+})
+
 describe('showInExpoGo, an app on another route', () => {
   const SHOWN = 'api-36/expo/open/shown.ui-tty.txt'
   const onTypography = {
