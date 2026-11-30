@@ -86,6 +86,48 @@ function requireInFront(
   }
 }
 
+/**
+ * The runner connections, one for each command, that found the home screen
+ * gone already. XCUITest's state of an app can still say
+ * `runningForeground` long after the app left (CI runs 46273087149 and
+ * 46284702756: more than 16 s), so the first display read of each command
+ * also asks Springboard whether the home screen shows. Later reads of the
+ * command trust the state.
+ */
+const homeRead = new WeakSet<RunnerClient>()
+
+async function requireNoHomeScreen(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+): Promise<void> {
+  if (app === SPRINGBOARD || homeRead.has(runner)) return
+  const { home } = await runner.request({ cmd: 'display', app: SPRINGBOARD })
+  if (home === true) {
+    throw new LoupeError(
+      'app_not_in_front',
+      `The home screen shows on ${target.name}, so ${app} isn't in front, though XCUITest still says that it runs there. Open it, then try again.`,
+    )
+  }
+  homeRead.add(runner)
+}
+
+/**
+ * True when `app` runs in front: the home screen first, from Springboard,
+ * then XCUITest's state, which counts only with no home screen (see
+ * `homeRead`).
+ */
+export async function isInFrontIos(
+  runner: RunnerClient,
+  app: string,
+): Promise<boolean> {
+  const { home } = await runner.request({ cmd: 'display', app: SPRINGBOARD })
+  if (app === SPRINGBOARD) return home === true
+  if (home === true) return false
+  const { state } = await runner.request({ cmd: 'state', app })
+  return state === 'runningForeground'
+}
+
 function sizeOf(frame: unknown): Size | undefined {
   if (typeof frame !== 'object' || frame === null) return undefined
   const { width, height } = frame as Record<string, unknown>
@@ -115,6 +157,7 @@ async function readIosScreen(
   const deadline = Date.now() + windowWait
   let answer = await runner.request({ cmd: 'display', app })
   requireInFront(target, app, answer)
+  await requireNoHomeScreen(runner, target, app)
   let size = sizeOf(answer.frame)
   while (!size && Date.now() < deadline) {
     throwIfCancelled(target.signal)

@@ -28,6 +28,7 @@ describe('typeIos', () => {
     })
     expect(requests).toEqual([
       { cmd: 'display', app: SAFARI },
+      { cmd: 'display', app: 'com.apple.springboard' },
       { cmd: 'type', app: SAFARI, text: 'héllo 👋' },
     ])
   })

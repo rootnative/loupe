@@ -110,6 +110,7 @@ describe('backgroundIos', () => {
     })
     expect(requests.map(({ cmd }) => cmd)).toEqual([
       'display',
+      'display',
       'home',
       'display',
       'state',

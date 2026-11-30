@@ -71,7 +71,29 @@ describe('openUrlIos', () => {
     expect(calls.map(({ args }) => args.join(' '))).toEqual([
       `simctl openurl ${TARGET.udid} ${URL}`,
     ])
-    expect(requests.map(({ cmd }) => cmd)).toEqual(['state', 'tree', 'state'])
+    // Each front check reads Springboard's home screen, then the state.
+    expect(requests.map(({ cmd }) => cmd)).toEqual([
+      'display',
+      'state',
+      'tree',
+      'display',
+      'state',
+    ])
+  })
+
+  it('waits past a stale state while the home screen shows', async () => {
+    const { context } = fakeContext(byCommand({ [OPENURL]: {} }))
+    const { runner, requests } = fakeRunner({
+      [`display ${SPRINGBOARD}`]: [{ home: true }, { home: false }],
+      state: { state: 'runningForeground' },
+      tree: { tree: NO_ALERT },
+    })
+
+    expect(await openUrlIos(context, runner, TARGET, EXPO_GO, URL)).toEqual({
+      url: URL,
+    })
+    // The state said runningForeground at once, but the home screen showed.
+    expect(requests.filter(({ cmd }) => cmd === 'state')).toHaveLength(1)
   })
 
   it('answers the link alert with Open when it names the app', async () => {

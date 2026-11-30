@@ -65,6 +65,38 @@ const LANDSCAPE = {
 }
 
 describe('readIosDisplay', () => {
+  it('gives app_not_in_front while the home screen shows, though the state says that the app runs in front', async () => {
+    // CI run 46273087149: the state of Settings stayed runningForeground
+    // for more than 16 s after it left.
+    const { runner } = fakeRunner({
+      display: recordedDisplay('1-safari-portrait', SAFARI),
+      [`display ${SPRINGBOARD}`]: { home: true },
+    })
+
+    await expect(readIosDisplay(runner, TARGET, SAFARI)).rejects.toMatchObject({
+      code: 'app_not_in_front',
+      message:
+        "The home screen shows on iPhone 16 Pro, so com.apple.mobilesafari isn't in front, though XCUITest still says that it runs there. Open it, then try again.",
+    })
+  })
+
+  it('asks for the home screen once for each command, and again after a read that found it', async () => {
+    const { runner, requests } = fakeRunner({
+      display: recordedDisplay('1-safari-portrait', SAFARI),
+      [`display ${SPRINGBOARD}`]: [{ home: true }, { home: false }],
+    })
+    const homeReads = () =>
+      requests.filter(({ app }) => app === SPRINGBOARD).length
+
+    await expect(readIosDisplay(runner, TARGET, SAFARI)).rejects.toMatchObject({
+      code: 'app_not_in_front',
+    })
+    await readIosDisplay(runner, TARGET, SAFARI)
+    await readIosDisplay(runner, TARGET, SAFARI)
+
+    expect(homeReads()).toBe(2)
+  })
+
   it.each([
     ['1-safari-portrait', { orientation: 'portrait', ...PORTRAIT }],
     ['2-safari-landscapeLeft', { orientation: 'landscape-left', ...LANDSCAPE }],
@@ -79,7 +111,11 @@ describe('readIosDisplay', () => {
       const { runner, requests } = displayRunner(recordedDisplay(file, SAFARI))
 
       expect(await readIosDisplay(runner, TARGET, SAFARI)).toEqual(display)
-      expect(requests).toEqual([{ cmd: 'display', app: SAFARI }])
+      // The first read also asks whether the home screen shows.
+      expect(requests).toEqual([
+        { cmd: 'display', app: SAFARI },
+        { cmd: 'display', app: SPRINGBOARD },
+      ])
     },
   )
 
@@ -195,6 +231,7 @@ describe('rotateIos', () => {
           recordedDisplay('1-safari-portrait', SAFARI),
           recordedDisplay(file, SAFARI),
         ],
+        [`display ${SPRINGBOARD}`]: {},
       })
 
       expect(
@@ -202,6 +239,7 @@ describe('rotateIos', () => {
       ).toEqual({ orientation, ...LANDSCAPE })
       expect(requests).toEqual([
         { cmd: 'display', app: SAFARI },
+        { cmd: 'display', app: SPRINGBOARD },
         { cmd: 'orientation', set: device },
         { cmd: 'display', app: SAFARI },
       ])
@@ -214,6 +252,7 @@ describe('rotateIos', () => {
         recordedDisplay('3-safari-landscapeRight', SAFARI),
         recordedDisplay('4-safari-portrait', SAFARI),
       ],
+      [`display ${SPRINGBOARD}`]: {},
     })
 
     expect(await rotateIos(runner, TARGET, SAFARI, 'portrait', FAST)).toEqual({
@@ -231,7 +270,10 @@ describe('rotateIos', () => {
     expect(
       await rotateIos(runner, TARGET, SAFARI, 'landscape-left', FAST),
     ).toEqual({ orientation: 'landscape-left', ...LANDSCAPE })
-    expect(requests).toEqual([{ cmd: 'display', app: SAFARI }])
+    expect(requests).toEqual([
+      { cmd: 'display', app: SAFARI },
+      { cmd: 'display', app: SPRINGBOARD },
+    ])
   })
 
   it('turns an app that shows in landscape on a device in portrait', async () => {

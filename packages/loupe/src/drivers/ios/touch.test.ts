@@ -45,6 +45,7 @@ describe('tapIos', () => {
     })
     expect(requests).toEqual([
       { cmd: 'display', app: EXPO_GO },
+      { cmd: 'display', app: 'com.apple.springboard' },
       { cmd: 'tap', app: EXPO_GO, x: 168, y: 744 },
     ])
   })
@@ -72,7 +73,7 @@ describe('tapIos', () => {
       message:
         '(450, 25) is off the screen, which is 402 × 874 pt in portrait. Points are in pt, not px.',
     })
-    expect(requests.map(({ cmd }) => cmd)).toEqual(['display'])
+    expect(requests.map(({ cmd }) => cmd)).toEqual(['display', 'display'])
   })
 
   it('taps nothing while another app is in front', async () => {
@@ -127,7 +128,7 @@ describe('doubleTapIos and holdIos', () => {
     await expect(
       holdIos(runner, TARGET, EXPO_GO, { x: 10, y: 900 }, 1000),
     ).rejects.toMatchObject({ code: 'invalid_input' })
-    expect(requests.map(({ cmd }) => cmd)).toEqual(['display'])
+    expect(requests.map(({ cmd }) => cmd)).toEqual(['display', 'display'])
   })
 })
 
@@ -183,7 +184,7 @@ describe('swipeIos and dragIos', () => {
     await expect(
       swipeIos(runner, TARGET, EXPO_GO, FROM, { x: 201, y: 900 }, 300),
     ).rejects.toMatchObject({ code: 'invalid_input' })
-    expect(requests.map(({ cmd }) => cmd)).toEqual(['display'])
+    expect(requests.map(({ cmd }) => cmd)).toEqual(['display', 'display'])
   })
 })
 

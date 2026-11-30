@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { type CommandContext } from '../../core/context'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { type IosTarget } from '../select'
-import { SPRINGBOARD } from './display'
+import { isInFrontIos, SPRINGBOARD } from './display'
 import { type RunnerClient } from './runner-client'
 import { createSimctl } from './simctl'
 
@@ -139,10 +139,11 @@ export async function answerLinkAlert(
 }
 
 /**
- * Opens a link with `simctl openurl`, then waits until `app` runs in front.
- * The first link of a scheme makes iOS ask "Open in “<app>”?" on
- * Springboard: loupe answers Open only when the alert names `app`, by the
- * name that `simctl appinfo` gives.
+ * Opens a link with `simctl openurl`, then waits until `app` runs in front
+ * (`isInFrontIos`: XCUITest's state alone can stay stale). The first link
+ * of a scheme makes iOS ask "Open in “<app>”?" on Springboard: loupe
+ * answers Open only when the alert names `app`, by the name that `simctl
+ * appinfo` gives.
  */
 export async function openUrlIos(
   context: CommandContext,
@@ -157,8 +158,7 @@ export async function openUrlIos(
   const deadline = Date.now() + OPEN_TIMEOUT_MS
   for (;;) {
     throwIfCancelled(target.signal)
-    const { state } = await runner.request({ cmd: 'state', app })
-    if (state === 'runningForeground') {
+    if (await isInFrontIos(runner, app)) {
       return answered ? { url, alert: answered } : { url }
     }
     if (!answered) {
@@ -168,7 +168,7 @@ export async function openUrlIos(
     if (Date.now() >= deadline) {
       throw new LoupeError(
         'timeout',
-        `${app} didn't come to the front of ${target.name} in ${OPEN_TIMEOUT_MS / 1000} s after loupe opened ${url}. Its state is ${String(state)}.`,
+        `${app} didn't come to the front of ${target.name} in ${OPEN_TIMEOUT_MS / 1000} s after loupe opened ${url}.`,
       )
     }
     await sleep(POLL_MS)

@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { LoupeError } from '../../core/errors'
 import { untilElapsed } from '../../core/wait'
 import { type IosTarget } from '../select'
-import { readIosDisplay, SPRINGBOARD } from './display'
+import { isInFrontIos, readIosDisplay, SPRINGBOARD } from './display'
 import { type RunnerClient } from './runner-client'
 
 /**
@@ -40,21 +40,6 @@ const POLL_MS = 250
 /** XCUITest waits until the app is idle before it answers. */
 const REQUEST_TIMEOUT_MS = 60_000
 
-/**
- * True when `app` runs in front. The home screen comes first, from
- * Springboard's tree, which XCUITest reads at each request: while it
- * shows, no app is in front. XCUITest's state of an app can still say
- * `runningForeground` long after the app left (CI runs 46273087149 and
- * 46284702756: more than 16 s), so it counts only with no home screen.
- */
-async function inFront(runner: RunnerClient, app: string): Promise<boolean> {
-  const { home } = await runner.request({ cmd: 'display', app: SPRINGBOARD })
-  if (app === SPRINGBOARD) return home === true
-  if (home === true) return false
-  const { state } = await runner.request({ cmd: 'state', app })
-  return state === 'runningForeground'
-}
-
 /** Reads until `test` gives true, for `limit` ms at most. */
 async function untilTrue(
   test: () => Promise<boolean>,
@@ -75,7 +60,7 @@ const until = (
   wanted: boolean,
   limit = SWITCH_TIMEOUT_MS,
 ): Promise<boolean> =>
-  untilTrue(async () => (await inFront(runner, app)) === wanted, limit)
+  untilTrue(async () => (await isInFrontIos(runner, app)) === wanted, limit)
 
 /**
  * Brings `app` to the front: with `activate`, or the home button for the
@@ -86,7 +71,8 @@ export async function foregroundIos(
   target: IosTarget,
   app: string,
 ): Promise<IosBack> {
-  if (await inFront(runner, app)) return { way: 'in-front', tried: [], ms: 0 }
+  if (await isInFrontIos(runner, app))
+    return { way: 'in-front', tried: [], ms: 0 }
   const way: IosWayBack = app === SPRINGBOARD ? 'home' : 'activate'
   const start = Date.now()
   await runner.request(
@@ -136,7 +122,7 @@ export async function backgroundIos(
   await readIosDisplay(runner, target, app)
   const pressHome = () =>
     runner.request({ cmd: 'home' }, { timeout: REQUEST_TIMEOUT_MS })
-  const left = async () => !(await inFront(runner, app))
+  const left = async () => !(await isInFrontIos(runner, app))
   await pressHome()
   const home = Date.now()
   if (!(await untilTrue(left, timing.homeAgain))) {

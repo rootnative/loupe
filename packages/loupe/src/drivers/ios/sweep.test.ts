@@ -69,6 +69,8 @@ describe('iosSweepDriver', () => {
         display('landscapeLeft', 874, 402),
         display('portrait', 402, 874),
       ],
+      // The home screen doesn't show: its read keeps the list in order.
+      'display com.apple.springboard': {},
     })
     const driver = iosSweepDriver(context, runner, TARGET, SAFARI, [], TIMING)
 

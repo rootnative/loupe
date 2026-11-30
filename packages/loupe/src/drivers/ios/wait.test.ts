@@ -54,7 +54,10 @@ describe('waitStillIos', () => {
       still: true,
       frames: 2,
     })
+    // The first read of the command also asks whether the home screen
+    // shows; later reads trust XCUITest's state.
     expect(requests.map(({ cmd }) => cmd)).toEqual([
+      'display',
       'display',
       'screenshot',
       'display',

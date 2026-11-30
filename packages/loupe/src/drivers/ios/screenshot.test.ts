@@ -54,8 +54,11 @@ describe('captureIos', () => {
         scale: 3,
       },
     })
+    // The first read of the command also asks whether the home screen
+    // shows: XCUITest's state can stay stale.
     expect(requests).toEqual([
       { cmd: 'display', app: APP },
+      { cmd: 'display', app: SPRINGBOARD },
       { cmd: 'screenshot' },
       { cmd: 'display', app: APP },
     ])
@@ -123,12 +126,14 @@ describe('captureIos', () => {
     const png = pngHeader(1206, 2622)
     const { runner, requests } = fakeRunner({
       display: [display('landscapeLeft', 874, 402), PORTRAIT],
+      [`display ${SPRINGBOARD}`]: {},
       screenshot: shot(png),
     })
     const capture = await captureIos(runner, TARGET, APP)
 
     expect(capture.display.orientation).toBe('portrait')
     expect(requests.map((request) => request.cmd)).toEqual([
+      'display',
       'display',
       'screenshot',
       'display',
@@ -142,6 +147,7 @@ describe('captureIos', () => {
     const landscape = display('landscapeLeft', 874, 402)
     const { runner, requests } = fakeRunner({
       display: [PORTRAIT, landscape, PORTRAIT, landscape, PORTRAIT, landscape],
+      [`display ${SPRINGBOARD}`]: {},
       screenshot: shot(pngHeader(1206, 2622)),
     })
 

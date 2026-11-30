@@ -236,6 +236,7 @@ describe('readIosUi', () => {
     expect(ui.probe?.report?.route).toBe('/centred/defect')
     expect(requests).toEqual([
       { cmd: 'display', app: EXPO_GO },
+      { cmd: 'display', app: 'com.apple.springboard' },
       { cmd: 'tree', app: EXPO_GO },
       { cmd: 'display', app: EXPO_GO },
     ])
