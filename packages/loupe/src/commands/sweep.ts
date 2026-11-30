@@ -49,6 +49,17 @@ function listOf<T extends string>(
   return [...new Set(names as T[])]
 }
 
+const warnedSchema = sweepScreenSchema.pick({
+  number: true,
+  url: true,
+  route: true,
+  variant: true,
+  scrolled: true,
+  reloaded: true,
+  screenshot: true,
+  warnings: true,
+})
+
 const failureSchema = sweepScreenSchema
   .pick({
     number: true,
@@ -59,6 +70,7 @@ const failureSchema = sweepScreenSchema
     reloaded: true,
     screenshot: true,
     error: true,
+    warnings: true,
   })
   .extend({
     rules: z.array(z.string()).describe('The rules that failed.'),
@@ -72,6 +84,23 @@ const failureSchema = sweepScreenSchema
         'Each finding of those rules: the element, and a message with the numbers in dp. The report also has the numbers by name.',
       ),
   })
+
+/** The line that names one screen in the text of the result. */
+function whereOf({
+  number,
+  variant,
+  scrolled,
+  reloaded,
+  url,
+}: {
+  number: number
+  variant: string
+  scrolled: boolean
+  reloaded: boolean
+  url: string
+}): string {
+  return `  ${number} ${variant}${scrolled ? ' scrolled' : ''}${reloaded ? ' after a restart' : ''} ${url}`
+}
 
 export const sweepCommand = defineCommand({
   name: 'sweep',
@@ -165,7 +194,12 @@ export const sweepCommand = defineCommand({
     failures: z
       .array(failureSchema)
       .describe(
-        'The screens that failed, each with its findings or its error. The report also has the screens that passed, and the warnings of each rule.',
+        'The screens that failed, each with its findings or its error, and its own warnings. The report also has the screens that passed, and the warnings of each rule.',
+      ),
+    warned: z
+      .array(warnedSchema)
+      .describe(
+        "The screens that passed with a warning about the screen itself, for example that it didn't change after its link: then its check can be of the screen before. The warnings of each rule are in the report.",
       ),
     warnings: z.array(z.string()),
   }),
@@ -268,6 +302,7 @@ export const sweepCommand = defineCommand({
           screenshot,
           check,
           error,
+          warnings,
         }) => {
           const failed = (check?.results ?? []).filter(
             (result) => !result.passed,
@@ -289,8 +324,32 @@ export const sweepCommand = defineCommand({
               })),
             ),
             error,
+            warnings,
           }
         },
+      )
+    const warned = report.screens
+      .filter((screen) => screen.passed && screen.warnings.length > 0)
+      .map(
+        ({
+          number,
+          url,
+          route,
+          variant,
+          scrolled,
+          reloaded,
+          screenshot,
+          warnings,
+        }) => ({
+          number,
+          url,
+          route,
+          variant,
+          scrolled,
+          reloaded,
+          screenshot,
+          warnings,
+        }),
       )
     return {
       out: report.out,
@@ -300,6 +359,7 @@ export const sweepCommand = defineCommand({
       failed: failures.length,
       variants: report.variants,
       failures,
+      warned,
       warnings: report.warnings,
     }
   },
@@ -308,11 +368,12 @@ export const sweepCommand = defineCommand({
     variants.flatMap(({ sheet, scrolledSheet }) =>
       scrolledSheet ? [sheet, scrolledSheet] : [sheet],
     ),
-  format: ({ report, screens, failed, variants, failures, warnings }) =>
+  format: ({ report, screens, failed, variants, failures, warned, warnings }) =>
     [
-      failed === 0
+      (failed === 0
         ? `${screens} screens, each one passed.`
-        : `${failed} of ${screens} screens failed.`,
+        : `${failed} of ${screens} screens failed.`) +
+        (warned.length > 0 ? ` ${warned.length} passed with a warning.` : ''),
       ...variants.map(
         (variant) =>
           `${variant.name}: ${variant.failed === 0 ? 'pass' : `${variant.failed} failed`}, contact sheet ${variant.sheet}${variant.scrolledSheet ? `, scrolled ${variant.scrolledSheet}` : ''}`,
@@ -327,15 +388,24 @@ export const sweepCommand = defineCommand({
           rules,
           findings,
           error,
+          warnings: own,
         }) => {
-          const where = `  ${number} ${variant}${scrolled ? ' scrolled' : ''}${reloaded ? ' after a restart' : ''} ${url}`
-          if (error) return [`${where}: ${error.code}: ${error.message}`]
+          const where = whereOf({ number, variant, scrolled, reloaded, url })
+          const notes = own.map((warning) => `    warning: ${warning}`)
+          if (error) {
+            return [`${where}: ${error.code}: ${error.message}`, ...notes]
+          }
           return [
             `${where}: ${rules.join(', ')}`,
             ...findings.map(({ rule, message }) => `    ${rule}: ${message}`),
+            ...notes,
           ]
         },
       ),
+      ...warned.flatMap((screen) => [
+        `${whereOf(screen)}: passed, with a warning`,
+        ...screen.warnings.map((warning) => `    warning: ${warning}`),
+      ]),
       `Report: ${report}`,
       ...warnings.map((warning) => `Warning: ${warning}`),
     ].join('\n'),

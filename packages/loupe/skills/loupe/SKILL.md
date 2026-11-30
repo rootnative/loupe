@@ -115,7 +115,10 @@ back at the end. Each variant name then ends with its direction:
 `portrait-light-rtl`.
 
 - The result lists each screen that failed, with each finding and its
-  numbers. You don't need to check those screens again.
+  numbers. You don't need to check those screens again. `warned` lists
+  each screen that passed with a warning about the screen itself, for
+  example that it didn't change after its link: look at its screenshot,
+  because its check can be of the screen before.
 - A sweep writes to `out` (`loupe-sweep` by default): `report.json`, a
   screenshot of each screen, and a contact sheet of each variant. A red
   frame on the contact sheet marks a screen that failed. Over MCP, the

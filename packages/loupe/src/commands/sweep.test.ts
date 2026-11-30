@@ -269,6 +269,29 @@ describe('sweep', { timeout: 30_000 }, () => {
     ])
   })
 
+  it('lists a screen that passed with a warning about the screen', async () => {
+    const folder = path.join(out, 'warned')
+    // The app never moves, and it has no probe route: the check passes on
+    // the screen before, with the warning that the screen didn't change.
+    const { data } = await swept(
+      { url: [link('overflow/fixed')], out: folder, waitTimeout: 500 },
+      { lag: 1000, noRoute: true },
+    )
+
+    expect(data).toMatchObject({ passed: true, failures: [] })
+    expect(data.warned).toEqual([
+      expect.objectContaining({
+        number: 1,
+        url: link('overflow/fixed'),
+        warnings: [
+          expect.stringMatching(
+            /^The screen didn't change in \d+ ms after loupe opened the link/,
+          ),
+        ],
+      }),
+    ])
+  })
+
   it('runs only the rules of the list', async () => {
     const { data } = await swept({
       url: [link('centred/defect')],
@@ -469,8 +492,8 @@ describe('sweep', { timeout: 30_000 }, () => {
       out: '/tmp/s',
       report: '/tmp/s/report.json',
       passed: false,
-      screens: 2,
-      failed: 1,
+      screens: 3,
+      failed: 2,
       variants: [
         {
           name: 'portrait-light',
@@ -478,8 +501,8 @@ describe('sweep', { timeout: 30_000 }, () => {
           theme: 'light',
           sheet: '/tmp/s/portrait-light.png',
           scrolledSheet: '/tmp/s/portrait-light-scrolled.png',
-          screens: 2,
-          failed: 1,
+          screens: 3,
+          failed: 2,
         },
       ],
       failures: [
@@ -501,6 +524,7 @@ describe('sweep', { timeout: 30_000 }, () => {
               message: 'label "Close" is 24 × 24 dp.',
             },
           ],
+          warnings: [],
         },
         {
           number: 2,
@@ -511,20 +535,37 @@ describe('sweep', { timeout: 30_000 }, () => {
           rules: [],
           findings: [],
           error: { code: 'timeout', message: 'The screen kept moving.' },
+          warnings: ['loupe could not scroll back to the top.'],
+        },
+      ],
+      warned: [
+        {
+          number: 3,
+          url: 'app://c',
+          variant: 'portrait-light',
+          scrolled: false,
+          reloaded: false,
+          warnings: ["The screen didn't change after the link."],
         },
       ],
       warnings: [],
     })
     const text = sweepCommand.format?.(result)
 
+    expect(text?.split('\n')[0]).toBe(
+      '2 of 3 screens failed. 1 passed with a warning.',
+    )
     expect(text).toContain(
-      'portrait-light: 1 failed, contact sheet /tmp/s/portrait-light.png, scrolled /tmp/s/portrait-light-scrolled.png',
+      'portrait-light: 2 failed, contact sheet /tmp/s/portrait-light.png, scrolled /tmp/s/portrait-light-scrolled.png',
     )
     expect(text).toContain(
       [
         '  1 portrait-light scrolled app://a: touch-target',
         '    touch-target: label "Close" is 24 × 24 dp.',
         '  2 portrait-light after a restart app://b: timeout: The screen kept moving.',
+        '    warning: loupe could not scroll back to the top.',
+        '  3 portrait-light app://c: passed, with a warning',
+        "    warning: The screen didn't change after the link.",
       ].join('\n'),
     )
     expect(sweepCommand.images?.(result)).toEqual([
