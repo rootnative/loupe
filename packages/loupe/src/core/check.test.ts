@@ -604,6 +604,57 @@ describe('checkCentred', () => {
     }
   })
 
+  describe('a caption under each item of a row that starts at the left', () => {
+    // A demo screen of three FABs, each with its caption below it, in a
+    // row that is vertically centred: the middle caption sits between the
+    // caption on its left and the large FAB on its right.
+    const fab = (x: number, y: number, size: number, label: string) =>
+      node([x, y, size, size], {
+        type: 'android.view.ViewGroup',
+        label,
+        clickable: true,
+      })
+    const caption = (x: number, y: number, width: number, text: string) =>
+      node([x, y, width, 16], { text })
+    const row = (middle: number) =>
+      root([
+        node([50, 100, 850, 140], { type: 'android.view.ViewGroup' }),
+        fab(66, 128, 40, 'Small FAB'),
+        caption(58, 172, 48, 'Small'),
+        fab(130, 120, 56, 'Medium FAB'),
+        caption(middle, 180, 46, 'Medium'),
+        fab(230, 100, 96, 'Large FAB'),
+        caption(260, 200, 36, 'Large'),
+      ])
+
+    it('skips a caption centred under the item above it', () => {
+      expect(checkCentred(screen([row(135)]))).toMatchObject({
+        passed: true,
+        checked: 0,
+      })
+    })
+
+    it('checks a text that the item above it does not centre', () => {
+      expect(checkCentred(screen([row(145)]))).toMatchObject({
+        passed: false,
+        checked: 1,
+      })
+    })
+  })
+
+  it('finds a title and a subtitle off the centre together', () => {
+    const subtitle = node([520, 70, 120, 10], { text: 'Subtitle' })
+    const titled = bar(title(520))
+    const result = checkCentred(
+      screen([{ ...titled, children: [...(titled.children ?? []), subtitle] }]),
+    )
+
+    expect(result.passed).toBe(false)
+    expect(result.findings.map(({ element }) => element.text)).toContain(
+      'Title',
+    )
+  })
+
   it('skips a container that ends where the tree ends, short of the screen', () => {
     // On API 30 in landscape, the tree and the bar end at 814 dp.
     const short = {
