@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+## [0.0.0-alpha.5] - 2026-11-30
+
+A sweep now checks the screen of each link, and loupe gives no pass for a screen that it didn't check. With the probe of this release, `touch-target` counts each `hitSlop`.
+
 ### Added
 
 - **The start of the iOS runner sends its progress.** The first call on a simulator starts loupe's runner, which can take minutes, and sent nothing meanwhile, so an MCP client with a short limit for one call could cut it. Now loupe sends a progress note each 10 s while the runner starts: over MCP (with a progress token), and on the CLI as a line on stderr (in a terminal, or with `--progress`). Over MCP, the notes of one call always go up, also when the runner starts after the first steps of a command.
@@ -13,8 +17,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Changed
 
-- **A rule that couldn't run, and an empty screen, no longer pass.** On an iOS screen with no probe, `inset` gave `passed: true` with `checked: 0`, so an agent that read only `passed` took it for a pass. Now such a rule has `ran: false` and `passed: false`, so the check fails, and its warning says to render the probe or to leave `inset` out of `rules`. A screen with no element that has text, a label or a touch (blank, loading, or not drawn yet) passed each rule with nothing checked; now the check has `empty: true` and `passed: false`, with a warning. In `sweep`, the warnings of a failed screen now also say why when no finding does.
-- **`theme` gives `timeout` when the app doesn't show the theme.** When the app's probe kept the other colour scheme, `theme dark` ended with `ok` and only a warning, so a script went on and checked a light screen as a dark one. Now it gives `timeout`, and loupe first puts the setting back; the message says so. An app can keep one theme (for example `userInterfaceStyle` in Expo) or its own theme state. In `sweep`, the first link of each theme now checks the probe also when the setting is that theme already, and a theme that the app doesn't show gives each screen of that variant the error, with no check: the sweep goes on with the next variant.
+- **Breaking: a rule that couldn't run, and an empty screen, no longer pass.** On an iOS screen with no probe, `inset` gave `passed: true` with `checked: 0`, so an agent that read only `passed` took it for a pass. Now such a rule has `ran: false` and `passed: false`, so the check fails (exit 1), and its warning says why. To update: render `<LoupeProbe />` in the app, or leave `inset` out of `rules` for an app with no probe. A screen with no element that has text, a label or a touch (blank, loading, or not drawn yet) passed each rule with nothing checked; now the check has `empty: true` and `passed: false`, with a warning: wait until the screen shows, then check it again. In `sweep`, the warnings of a failed screen now also say why when no finding does.
+- **Breaking: `theme` gives `timeout` when the app doesn't show the theme.** When the app's probe kept the other colour scheme, `theme dark` ended with `ok` and only a warning, so a script went on and checked a light screen as a dark one. Now it gives `timeout`, and loupe first puts the setting back; the message says so. An app can keep one theme (for example `userInterfaceStyle` in Expo) or its own theme state. To update: don't set a theme that the app doesn't show, and leave it out of the `theme` list of a sweep; for an app with its own theme state, pass that theme to the probe's `colorScheme` prop. In `sweep`, the first link of each theme now checks the probe also when the setting is that theme already, and a theme that the app doesn't show gives each screen of that variant the error, with no check: the sweep goes on with the next variant.
 - **`touch-target` adds the `hitSlop` that the probe reports.** The UI tree doesn't show a `hitSlop`, so a chip of 32 dp with a `hitSlop` of 8 dp failed. A probe from this release reports the `hitSlop` of each view with a `testID`, a label or text inside it, and loupe adds it to the size of the element with the same `testID`, label or text. When more views match, loupe takes the smallest `hitSlop` of each side. An element under the minimum with its known `hitSlop` is a finding, also from 40 dp, and its message gives both sizes. An element that no view matches works as before.
 - **`touch-target` gives one warning line for each size.** A screen with many icon buttons of 40 dp gave one line for each button, so a real warning was hard to see. Now the elements of one size share a line, with the first 5 names and how many more: `7 elements are 40 × 40 dp: …`. One element of a size keeps its own line, as before.
 
@@ -125,7 +129,8 @@ loupe drives an Android emulator or device, measures each screen of your app in 
 - **The device:** `devices`, `open-url`, `rotate`, `theme`, `background`, `foreground`, and `dismiss`. `dismiss` closes a system sheet, a dialog, the keyboard, or an overlay of your app.
 - **The probe:** when your app renders `<LoupeProbe />` from `@rootnative/loupe-probe`, `insets` and the rules use the app's own safe area.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.4...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.5...HEAD
+[0.0.0-alpha.5]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.5
 [0.0.0-alpha.4]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.4
 [0.0.0-alpha.3]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.3
 [0.0.0-alpha.2]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.2
