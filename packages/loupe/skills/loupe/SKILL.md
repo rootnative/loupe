@@ -79,7 +79,11 @@ It doesn't drive an iPhone.
 5. To see the app in RTL, run `expo-rtl on`. It writes `supportsRTL` and
    `forcesRTL` in the app's app.json, keeps the file as it was, and opens
    the app again in RTL. When you're done, run `expo-rtl off`: it puts
-   app.json back.
+   app.json back. On iOS, `forcesRTL` turns only what React Native lays
+   out. A native UIKit part, such as a native tab bar, keeps the direction
+   of the simulator's language, so `mirrored` can report it. To check such
+   a part in RTL, ask the user to set an RTL language on the simulator
+   (Settings, General, Language & Region).
 
 ## Units
 
