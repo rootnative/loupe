@@ -87,13 +87,20 @@ describe('scrollAxisOf', () => {
     const list = (...children: UiNode[]) =>
       at(0, 0, 402, 874, { type: 'scrollView', scrollable: true, children })
 
-    it('takes x when the content goes past a side of the view', () => {
+    it('takes x when the content goes further past a side than past the bottom', () => {
       expect(scrollAxisOf(carousel, 'ios')).toBe('x')
     })
 
     it('takes y when the content goes only past the top or the bottom', () => {
       expect(scrollAxisOf(list(...rows), 'ios')).toBe('y')
       expect(scrollAxisOf(node('scrollView'), 'ios')).toBe('y')
+    })
+
+    it('takes y for a long list with one text past a side', () => {
+      // An iPhone demo screen: a text frame 7 pt past the right side, and
+      // rows far past the bottom.
+      const wide = at(89, 845, 320, 32, { type: 'staticText' })
+      expect(scrollAxisOf(list(...rows, wide), 'ios')).toBe('y')
     })
 
     it('leaves out the content of a scroll view inside it', () => {

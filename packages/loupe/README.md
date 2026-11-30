@@ -143,7 +143,8 @@ the end.
 
 ## The rules
 
-`check` and `sweep` run these rules:
+`check` and `sweep` run these rules. They look only at what shows: an
+element that its scroll view hides isn't checked.
 
 | Rule | Fails when |
 | --- | --- |

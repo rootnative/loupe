@@ -107,28 +107,44 @@ export function isScrollIndicator(node: UiNode, platform: Platform): boolean {
  * The axis of a scroll view. On Android it scrolls along x when its class
  * says so, else along y. The iOS tree doesn't name the axis, but XCUITest
  * gives the whole frame of each element, past the view too: a view whose
- * content goes past its left or right side scrolls along x (the carousel
- * of the probe app's overflow pattern, CI run 46291294494), else along y.
- * Content inside a scroll view in it doesn't count. A vertical view whose
- * rows are too wide counts as one along x.
+ * content goes further past its left or right side than past its top or
+ * bottom scrolls along x (the carousel of the probe app's overflow
+ * pattern, CI run 46291294494), else along y. So one wide text in a long
+ * list doesn't make the list horizontal. Content inside a scroll view in
+ * it doesn't count.
  */
 export function scrollAxisOf(node: UiNode, platform: Platform): Axis {
   if (platform === 'android') {
     return /HorizontalScrollView|ViewPager/.test(node.type) ? 'x' : 'y'
   }
-  return contentPastSides(node) ? 'x' : 'y'
+  const reach = contentReach(node)
+  return reach.x > reach.y + SIDE_TOLERANCE ? 'x' : 'y'
 }
 
 /** Half a point: closer than that is rounding. */
 const SIDE_TOLERANCE = 0.5
 
-function contentPastSides(view: UiNode): boolean {
-  const left = view.frame.x - SIDE_TOLERANCE
-  const right = view.frame.x + view.frame.width + SIDE_TOLERANCE
-  const past = ({ frame, scrollable, children }: UiNode): boolean =>
-    (frame.width > 0 && (frame.x < left || frame.x + frame.width > right)) ||
-    (!scrollable && (children ?? []).some(past))
-  return (view.children ?? []).some(past)
+/** How far the content of a view goes past it along each axis, in pt. */
+function contentReach(view: UiNode): Record<Axis, number> {
+  const { x, y, width, height } = view.frame
+  const reach = { x: 0, y: 0 }
+  const visit = ({ frame, scrollable, children }: UiNode): void => {
+    if (frame.width > 0 && frame.height > 0) {
+      reach.x = Math.max(
+        reach.x,
+        x - frame.x,
+        frame.x + frame.width - (x + width),
+      )
+      reach.y = Math.max(
+        reach.y,
+        y - frame.y,
+        frame.y + frame.height - (y + height),
+      )
+    }
+    if (!scrollable) for (const child of children ?? []) visit(child)
+  }
+  for (const child of view.children ?? []) visit(child)
+  return reach
 }
 
 function describeNode(node: UiNode): string {

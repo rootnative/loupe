@@ -140,6 +140,12 @@ interface Placed {
   siblings: readonly UiNode[]
   /** The axes of the scroll views around it. */
   scrollAxes: ReadonlySet<Axis>
+  /**
+   * The part of its frame that shows: on the screen, and inside each scroll
+   * view around it. Null when no part shows. XCUITest gives the whole frame
+   * of a row that its scroll view hides.
+   */
+  shown: Rect | null
 }
 
 /**
@@ -152,6 +158,7 @@ function place(screen: ScreenTree): Placed[] {
   const walk = (
     nodes: readonly UiNode[],
     scrollAxes: ReadonlySet<Axis>,
+    clip: Rect | null,
   ): void => {
     for (const node of nodes) {
       if (
@@ -160,29 +167,20 @@ function place(screen: ScreenTree): Placed[] {
       ) {
         continue
       }
-      placed.push({ node, siblings: nodes, scrollAxes })
+      const shown = clip && intersection(node.frame, clip)
+      placed.push({ node, siblings: nodes, scrollAxes, shown })
       const inner = node.scrollable
         ? new Set([...scrollAxes, scrollAxisOf(node, screen.platform)])
         : scrollAxes
-      walk(node.children ?? [], inner)
+      walk(node.children ?? [], inner, node.scrollable ? shown : clip)
     }
   }
-  walk(screen.nodes, new Set())
+  walk(screen.nodes, new Set(), screenRect(screen))
   return placed
 }
 
 function toElement({ type, text, label, id, frame }: UiNode): Element {
   return { type, text, label, id, frame }
-}
-
-/** True when the node has some area on the screen. */
-function onScreen(node: UiNode, screen: ScreenTree): boolean {
-  const { width, height } = node.frame
-  return (
-    width > 0 &&
-    height > 0 &&
-    intersection(node.frame, { x: 0, y: 0, ...screen.display.size }) !== null
-  )
 }
 
 /** Text, a label or a touch: a person can read it or use it. */
@@ -292,9 +290,10 @@ export function labelledOverlays(screen: ScreenTree): UiNode[] {
 
 /**
  * `inset`: an element with text, a label or a touch reaches past the safe
- * area into a bar or the cutout. Inside a scroll view, the edges along its
- * axis don't count: content scrolls under the bars on purpose. An overlay
- * (`isOverlay`) covers the insets on purpose, so only what it holds counts.
+ * area into a bar or the cutout. Only the part that shows counts (`shown`).
+ * Inside a scroll view, the edges along its axis don't count: content
+ * scrolls under the bars on purpose. An overlay (`isOverlay`) covers the
+ * insets on purpose, so only what it holds counts.
  */
 export function checkInset(screen: CheckedScreen): RuleResult {
   const { size } = screen.display
@@ -307,18 +306,20 @@ export function checkInset(screen: CheckedScreen): RuleResult {
   }
   const near = tolerance(screen)
   const checked = place(screen).filter(
-    ({ node }) =>
-      matters(node) && onScreen(node, screen) && !isOverlay(node, screen),
+    (item): item is Placed & { shown: Rect } =>
+      matters(item.node) &&
+      item.shown !== null &&
+      !isOverlay(item.node, screen),
   )
 
-  const findings = checked.flatMap(({ node, scrollAxes }): Finding[] => {
-    const reach = reachPast(node.frame, safe)
+  const findings = checked.flatMap(({ node, scrollAxes, shown }): Finding[] => {
+    const reach = reachPast(shown, safe)
     const edges = EDGES.filter(
       (edge) => reach[edge] > near && !scrollAxes.has(AXIS_OF[edge]),
     )
     if (edges.length === 0) return []
     const overCutout = (cutoutRects ?? []).some(
-      (rect) => intersection(node.frame, rect) !== null,
+      (rect) => intersection(shown, rect) !== null,
     )
     const parts = edges.map(
       (edge) =>
@@ -351,8 +352,8 @@ export function checkInset(screen: CheckedScreen): RuleResult {
  */
 export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const checked = place(screen).filter(
-    ({ node }) =>
-      (node.clickable || node.longClickable) && onScreen(node, screen),
+    ({ node, shown }) =>
+      (node.clickable || node.longClickable) && shown !== null,
   )
   const near = tolerance(screen)
   const areas = [screenRect(screen), treeArea(screen)]
@@ -427,18 +428,22 @@ function sizeAlong(frame: Rect, edge: Edge): number {
  * element that touches a screen edge and is shorter along that axis than
  * two or more siblings in its row (or column) of its type, which agree on
  * one size, is cut. XCUITest gives the whole frame, past the edge, so loupe
- * measures only the part on the screen: the same rule then holds on iOS.
+ * measures only the part that shows (`shown`): the same rule then holds on
+ * iOS. A scroll view that cuts an element isn't an edge of the screen.
  * Inside a scroll view, its axis doesn't count. On API 30 the tree can end
  * before the screen edge; there this rule sees nothing.
  */
 export function checkOverflow(screen: CheckedScreen): RuleResult {
-  const checked = place(screen).filter(
-    ({ node }) => matters(node) && onScreen(node, screen),
+  const placed = place(screen)
+  const shownOf = new Map(placed.map(({ node, shown }) => [node, shown]))
+  const checked = placed.filter(
+    (item): item is Placed & { shown: Rect } =>
+      matters(item.node) && item.shown !== null,
   )
 
   const findings = checked.flatMap(
-    ({ node, siblings, scrollAxes }): Finding[] => {
-      for (const edge of edgesTouched(node.frame, screenRect(screen), screen)) {
+    ({ node, siblings, scrollAxes, shown }): Finding[] => {
+      for (const edge of edgesTouched(shown, screenRect(screen), screen)) {
         if (scrollAxes.has(AXIS_OF[edge])) continue
         const sizes = siblings
           .filter(
@@ -446,14 +451,13 @@ export function checkOverflow(screen: CheckedScreen): RuleResult {
               sibling !== node &&
               sibling.type === node.type &&
               matters(sibling) &&
-              onScreen(sibling, screen) &&
+              Boolean(shownOf.get(sibling)) &&
               inLine(node.frame, sibling.frame, edge),
           )
           .map((sibling) => sizeAlong(sibling.frame, edge))
         const full = Math.max(...sizes)
         const same = sizes.filter((size) => full - size <= 1).length
-        const shown = intersection(node.frame, screenRect(screen))
-        const visible = sizeAlong(shown ?? node.frame, edge)
+        const visible = sizeAlong(shown, edge)
         if (same >= 2 && visible < full - 1) {
           return [
             {
@@ -541,12 +545,12 @@ function centringOf(
   const ink = inkOf(node, screen, drawn)
   const own = new Set(everyNode([node]))
   const beside = placed
+    .filter((item) => item.shown !== null)
     .map((item) => item.node)
     .filter(
       (other) =>
         !own.has(other) &&
         matters(other) &&
-        onScreen(other, screen) &&
         !containsRect(other.frame, frame, near) &&
         other.frame.y < frame.y + frame.height &&
         frame.y < other.frame.y + other.frame.height,
@@ -687,9 +691,9 @@ export function checkCentred(
     }
   }
 
-  for (const { node, scrollAxes } of placed) {
+  for (const { node, scrollAxes, shown } of placed) {
     if (named.has(node) || !node.text || scrollAxes.has('x')) continue
-    if (!onScreen(node, screen)) continue
+    if (!shown) continue
     const centring = centringOf(node, screen, placed, drawn)
     if (!centring?.left || !centring.right) continue
     const { ink, left, right, lefts, rights, container } = centring
@@ -825,8 +829,8 @@ export function checkMirrored(
     rectRight(frame) <= width - safeArea.right + near
   const elements = (tree: ScreenTree) =>
     place(tree)
+      .filter(({ node, shown }) => matters(node) && shown !== null)
       .map(({ node }) => node)
-      .filter((node) => matters(node) && onScreen(node, tree))
 
   const liveIsReference =
     screen.direction === 'ltr' && mirrorOf.direction !== 'ltr'

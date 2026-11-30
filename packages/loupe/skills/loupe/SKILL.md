@@ -134,7 +134,8 @@ back at the end. Each variant name then ends with its direction:
 ## The rules
 
 `check` runs each rule by default. Give `rules` (a comma list) to run
-fewer.
+fewer. The rules look only at what shows: an element that its scroll view
+hides isn't checked.
 
 | Rule | Fails when | What to look at |
 |---|---|---|

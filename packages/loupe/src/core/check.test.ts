@@ -442,6 +442,80 @@ describe('checkOverflow', () => {
   })
 })
 
+describe('an iOS scroll view that hides rows', () => {
+  // A demo screen on an iPhone 16 Pro in portrait: 402 × 874 pt, bottom
+  // inset 34 pt. XCUITest gives the rows that the scroll view hides their
+  // whole frames.
+  const iosScreen = (nodes: UiNode[]): CheckedScreen => ({
+    platform: 'ios',
+    display: {
+      orientation: 'portrait',
+      size: { width: 402, height: 874 },
+      pixels: { width: 1206, height: 2622 },
+      scale: 3,
+    },
+    app: 'host.exp.Exponent',
+    nodes,
+    insets: { safeArea: { top: 62, right: 0, bottom: 34, left: 0 } },
+  })
+  const at = (
+    frame: [number, number, number, number],
+    extra: Partial<UiNode> = {},
+  ): UiNode => node(frame, { type: 'other', ...extra })
+  /** A scroll view from below the header to `bottom`. */
+  const page = (bottom: number, ...children: UiNode[]): UiNode =>
+    at([0, 0, 402, 874], {
+      type: 'application',
+      children: [
+        at([0, 118, 402, bottom - 118], {
+          type: 'scrollView',
+          scrollable: true,
+          children,
+        }),
+      ],
+    })
+  const rows = [
+    at([56, 745, 48, 48], { label: 'Product updates', clickable: true }),
+    at([56, 801, 48, 48], { label: 'Security alerts', clickable: true }),
+    at([56, 857, 48, 48], { label: 'Weekly digest', clickable: true }),
+    at([112, 870.67, 94, 20.33], { type: 'staticText', text: 'Weekly digest' }),
+  ]
+  // A text whose frame goes 7 pt past the right side: with it, loupe took
+  // the list for a horizontal one.
+  const wide = at([89, 900, 320, 32], {
+    type: 'staticText',
+    text: 'A render function receives the resolved size and color.',
+  })
+
+  it('checks only the part of a row that shows, and no row that the scroll view hides', () => {
+    const result = checkInset(iosScreen([page(840, ...rows, wide)]))
+
+    expect(result).toMatchObject({ passed: true, checked: 2, findings: [] })
+  })
+
+  it('takes no row that the scroll view cuts as cut at the screen edge', () => {
+    const result = checkOverflow(iosScreen([page(840, ...rows, wide)]))
+
+    expect(result).toMatchObject({ passed: true, checked: 2, findings: [] })
+  })
+
+  it('checks no touch target that the scroll view hides', () => {
+    const hidden = at([56, 850, 24, 24], { label: 'Hidden', clickable: true })
+
+    expect(checkTouchTarget(iosScreen([page(840, hidden)]))).toMatchObject({
+      passed: true,
+      checked: 0,
+    })
+  })
+
+  it('skips the bottom inset of a list that runs under it, with a text past a side', () => {
+    const result = checkInset(iosScreen([page(874, ...rows, wide)]))
+
+    expect(result).toMatchObject({ passed: true, findings: [] })
+    expect(result.checked).toBe(4)
+  })
+})
+
 describe('checkCentred', () => {
   const button = (x: number, label: string) =>
     node([x, 32, 48, 48], {
