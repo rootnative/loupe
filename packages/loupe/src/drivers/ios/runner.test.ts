@@ -158,33 +158,51 @@ describe('ensureRunner', () => {
     client.close()
   })
 
-  it('sends a progress note while the runner starts, with a value under 1', async () => {
+  it('sends a progress note while the runner starts, with a value under 1, and its time at the end', async () => {
     const { context } = setup()
     const notes: ProgressUpdate[] = []
+    const started: number[] = []
     const client = await ensureRunner(
-      { ...context, progress: (note) => notes.push(note) },
+      {
+        ...context,
+        progress: (note) => notes.push(note),
+        runnerStarted: (ms) => started.push(ms),
+      },
       TARGET,
       { ...FAST, noteEvery: 10, root },
     )
     client.close()
 
-    expect(notes.length).toBeGreaterThan(0)
-    for (const { progress, total, message } of notes) {
+    expect(notes.length).toBeGreaterThan(1)
+    for (const { progress, total } of notes) {
       expect(progress).toBeGreaterThan(0)
       expect(progress).toBeLessThan(1)
       expect(total).toBeUndefined()
+    }
+    for (const { message } of notes.slice(0, -1)) {
       expect(message).toMatch(
         /^The iOS runner starts on iPhone 16 Pro: \d+ s so far\. The first start can take minutes/,
       )
     }
+    expect(notes.at(-1)?.message).toMatch(
+      /^The iOS runner started on iPhone 16 Pro in \d+ s\. The next calls use the same runner\.$/,
+    )
+    expect(started).toHaveLength(1)
+    expect(started[0]).toBeGreaterThanOrEqual(0)
   })
 
   it('connects to the runner of the record, and starts no second one', async () => {
     const { context, starts } = setup()
     ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()
-    const again = await ensureRunner(context, TARGET, { ...FAST, root })
+    const started: number[] = []
+    const again = await ensureRunner(
+      { ...context, runnerStarted: (ms) => started.push(ms) },
+      TARGET,
+      { ...FAST, root },
+    )
 
     expect(starts).toHaveLength(1)
+    expect(started).toEqual([])
     await expect(again.request({ cmd: 'home' })).resolves.toMatchObject({
       ok: true,
     })

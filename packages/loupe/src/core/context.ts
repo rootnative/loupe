@@ -37,6 +37,11 @@ export interface CommandContext {
   signal?: AbortSignal
   /** Takes the progress of a long command, for the caller to show. */
   progress?: (update: ProgressUpdate) => void
+  /**
+   * Takes the time that a new iOS runner took to start. `runCommand` gives
+   * it in the result, because the command's own times leave it out.
+   */
+  runnerStarted?: (ms: number) => void
 }
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]'])

@@ -1166,9 +1166,14 @@ try {
     HOME,
   )
   check(
-    'the first screenshot starts the runner',
-    first.ok,
-    first.ok ? `${first.ms} ms` : JSON.stringify(first.error),
+    'the first screenshot starts the runner, and gives the start time',
+    first.ok &&
+      typeof first.data.runnerStartMs === 'number' &&
+      first.data.runnerStartMs > 0 &&
+      first.data.runnerStartMs <= first.ms,
+    first.ok
+      ? `${first.ms} ms, runnerStartMs ${first.data.runnerStartMs}`
+      : JSON.stringify(first.error),
   )
   const { data: portrait } = first
   check(
@@ -1204,8 +1209,11 @@ try {
   )
   const after = JSON.parse(readFileSync(recordFile, 'utf8'))
   check(
-    'the second screenshot uses the same runner',
-    second.ok && after.pid === record.pid && after.port === record.port,
+    'the second screenshot uses the same runner, with no start time',
+    second.ok &&
+      after.pid === record.pid &&
+      after.port === record.port &&
+      !('runnerStartMs' in second.data),
     `${second.ms} ms (the first: ${first.ms} ms)`,
   )
 

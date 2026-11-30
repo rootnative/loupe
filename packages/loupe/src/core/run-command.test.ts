@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { fakeContext } from '../testing/fake-exec'
-import { createRegistry, defineCommand } from './command'
+import { createRegistry, defineCommand, outputJsonSchema } from './command'
 import { LoupeError } from './errors'
 import { runCommand } from './run-command'
 
@@ -161,6 +161,53 @@ describe('runCommand', () => {
       ok: false,
       command: 'broken',
       error: { code: 'invalid_output' },
+    })
+  })
+
+  it('gives the start time of the iOS runner in the data, and tells the caller', async () => {
+    const starting = defineCommand({
+      ...double,
+      name: 'starting',
+      run: ({ value }, context) => {
+        context.runnerStarted?.(1500)
+        return { result: value * 2 }
+      },
+    })
+    const registry = createRegistry([starting, double])
+    const told: number[] = []
+    const { context } = fakeContext(() => ({}))
+
+    expect(
+      await runCommand(
+        registry,
+        'starting',
+        { value: 2 },
+        {
+          ...context,
+          runnerStarted: (ms) => told.push(ms),
+        },
+      ),
+    ).toEqual({
+      ok: true,
+      command: 'starting',
+      data: { result: 4, runnerStartMs: 1500 },
+    })
+    expect(told).toEqual([1500])
+    expect(await runCommand(registry, 'double', { value: 2 })).toEqual({
+      ok: true,
+      command: 'double',
+      data: { result: 4 },
+    })
+  })
+
+  it('puts the start time of the iOS runner in the output schema of each command', () => {
+    expect(outputJsonSchema(double)).toMatchObject({
+      properties: {
+        result: { type: 'number' },
+        runnerStartMs: { type: 'number' },
+      },
+      required: ['result'],
+      additionalProperties: false,
     })
   })
 })

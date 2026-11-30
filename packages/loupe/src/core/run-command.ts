@@ -1,5 +1,5 @@
 import { type z } from 'zod'
-import { type Registry } from './command'
+import { type Registry, resultSchema } from './command'
 import { type CommandContext, createContext } from './context'
 import { type ErrorCode, LoupeError } from './errors'
 
@@ -59,9 +59,18 @@ export async function runCommand(
     )
   }
 
+  let runnerStartMs: number | undefined
+  const timed: CommandContext = {
+    ...context,
+    runnerStarted: (ms) => {
+      runnerStartMs = (runnerStartMs ?? 0) + ms
+      context.runnerStarted?.(ms)
+    },
+  }
+
   let raw: unknown
   try {
-    raw = await command.run(parsedInput.data, context)
+    raw = await command.run(parsedInput.data, timed)
   } catch (error) {
     if (error instanceof LoupeError) {
       return failure(name, error.code, error.message)
@@ -73,7 +82,15 @@ export async function runCommand(
     )
   }
 
-  const parsedOutput = command.output.safeParse(raw)
+  if (
+    runnerStartMs !== undefined &&
+    typeof raw === 'object' &&
+    raw !== null &&
+    !Array.isArray(raw)
+  ) {
+    raw = { ...raw, runnerStartMs }
+  }
+  const parsedOutput = resultSchema(command).safeParse(raw)
   if (!parsedOutput.success) {
     return failure(
       name,

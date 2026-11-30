@@ -83,6 +83,14 @@ async function mcp(
   return EXIT_OK
 }
 
+function runnerStartOf(data: unknown): number | undefined {
+  const ms =
+    typeof data === 'object' && data !== null
+      ? (data as { runnerStartMs?: unknown }).runnerStartMs
+      : undefined
+  return typeof ms === 'number' ? ms : undefined
+}
+
 function exitCodeOf(result: CommandResult): number {
   if (result.ok) return EXIT_OK
   const { code } = result.error
@@ -126,6 +134,12 @@ export async function run(
     } else if (result.ok) {
       const format = definition?.format
       io.out(format?.(result.data) ?? JSON.stringify(result.data, null, 2))
+      const started = runnerStartOf(result.data)
+      if (started !== undefined) {
+        io.out(
+          `The iOS runner started first, in ${Math.round(started / 1000)} s. The times above leave that out.`,
+        )
+      }
     } else {
       io.err(`loupe ${result.command}: ${result.error.message}`)
       if (exitCodeOf(result) === EXIT_USAGE) {

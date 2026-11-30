@@ -166,6 +166,35 @@ describe('run, text output', () => {
     expect(JSON.parse(out.join('\n'))).toEqual({ value: 7 })
   })
 
+  it('says when the iOS runner started first, in text and in JSON', async () => {
+    const starting = defineCommand({
+      ...move,
+      name: 'starting',
+      run: (input, context) => {
+        context.runnerStarted?.(262_400)
+        return { text: `${input.to} in ${input.steps}` }
+      },
+    })
+    const startingRegistry = createRegistry([starting])
+
+    const text = capture(true)
+    expect(await run(['starting', 'home'], text.io, startingRegistry)).toBe(
+      EXIT_OK,
+    )
+    expect(text.out).toEqual([
+      'Moved: home in 1',
+      'The iOS runner started first, in 262 s. The times above leave that out.',
+    ])
+
+    const json = capture(false)
+    expect(await run(['starting', 'home'], json.io, startingRegistry)).toBe(
+      EXIT_OK,
+    )
+    expect(JSON.parse(json.out.join(''))).toMatchObject({
+      data: { text: 'home in 1', runnerStartMs: 262_400 },
+    })
+  })
+
   it('prints a failure on stderr', async () => {
     const { io, out, err } = capture(true)
 

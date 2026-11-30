@@ -37,7 +37,9 @@ It doesn't drive an iPhone.
    which give `unsupported`. The first command on a simulator starts
    loupe's runner there, which can take more than 5 minutes on a busy Mac.
    loupe waits up to 10 minutes for it, and sends a progress note each
-   10 s meanwhile (over MCP, and on the CLI with `--progress`). `insets` on iOS reads only the
+   10 s meanwhile (over MCP, and on the CLI with `--progress`). The result
+   then gives `runnerStartMs`: the command's `ms` and its `timeout` leave
+   that time out. `insets` on iOS reads only the
    app's probe. In the iOS tree, a static text has its words in `text`,
    `id` is the testID, and a touchable view with no role (a plain
    `Pressable`) isn't `clickable`. On iOS, `dismiss` closes an alert only

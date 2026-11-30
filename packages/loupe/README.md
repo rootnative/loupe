@@ -141,6 +141,9 @@ the end.
 - A long command (`sweep`, and the Expo commands) prints its progress to
   stderr, one line for each step or screen: in a terminal by default, and
   with JSON when you add `--progress`. stdout keeps only the result.
+- On an iOS simulator, the first command starts loupe's runner, which can
+  take minutes. Its result then gives `runnerStartMs`. The command's own
+  times and limits, such as `ms` and `--timeout`, leave that time out.
 - Exit codes: 0 passed, 1 failed (also a check that ran and found a
   defect), 2 a wrong command or option, 130 cancelled.
 

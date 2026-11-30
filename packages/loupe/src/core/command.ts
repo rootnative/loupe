@@ -62,9 +62,35 @@ export function inputJsonSchema(command: Command): JsonSchema {
   return z.toJSONSchema(command.input, { io: 'input' })
 }
 
+/** A field that `runCommand` adds to the data of each result. */
+export const runnerStartField = z
+  .number()
+  .optional()
+  .describe(
+    "The time in ms that loupe took to start its iOS runner on the simulator before this command. The command's own times and limits, such as ms and timeout, leave it out. Left out when the runner ran already.",
+  )
+
+const results = new WeakMap<Command, z.ZodType>()
+
+/**
+ * The schema of the data in a successful result: the command's output,
+ * and the fields that `runCommand` adds to it.
+ */
+export function resultSchema(command: Command): z.ZodType {
+  let schema = results.get(command)
+  if (!schema) {
+    schema =
+      command.output instanceof z.ZodObject
+        ? command.output.extend({ runnerStartMs: runnerStartField })
+        : command.output
+    results.set(command, schema)
+  }
+  return schema
+}
+
 /** The JSON Schema of the data in a successful result. */
 export function outputJsonSchema(command: Command): JsonSchema {
-  return z.toJSONSchema(command.output, { io: 'output' })
+  return z.toJSONSchema(resultSchema(command), { io: 'output' })
 }
 
 export interface Registry {

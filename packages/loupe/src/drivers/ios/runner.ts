@@ -114,6 +114,18 @@ function startNote(
   }
 }
 
+/** The last note of a start, with its time. */
+function startedNote(
+  target: IosTarget,
+  ms: number,
+  limit: number,
+): ProgressUpdate {
+  return {
+    progress: Math.max(ms, 1) / limit,
+    message: `The iOS runner started on ${target.name} in ${Math.round(ms / 1000)} s. The next calls use the same runner.`,
+  }
+}
+
 async function start(
   context: CommandContext,
   target: IosTarget,
@@ -202,6 +214,9 @@ async function start(
         writeFileSync(recordFile, `${JSON.stringify(record)}\n`, {
           mode: 0o600,
         })
+        const ms = Date.now() - started
+        context.progress?.(startedNote(target, ms, startTimeout))
+        context.runnerStarted?.(ms)
         return client
       }
       client.close()
