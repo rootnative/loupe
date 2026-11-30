@@ -7,8 +7,8 @@ import {
   View,
 } from 'react-native'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
-import { readHitSlops } from './hit-slop'
-import { encodeProbeReport, type ProbeHitSlop } from './report'
+import { readHitSlops, type HitSlopReading } from './hit-slop'
+import { encodeProbeReport } from './report'
 
 export interface LoupeProbeProps {
   /** The current route, for example the path that your router gives. */
@@ -37,7 +37,7 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
   const insets = useContext(SafeAreaInsetsContext)
   const { width, height, scale } = useWindowDimensions()
   const colorScheme = useColorScheme()
-  const [hitSlops, setHitSlops] = useState<ProbeHitSlop[]>()
+  const [hitSlops, setHitSlops] = useState<HitSlopReading>()
   const read = useRef<string>(undefined)
 
   // After each commit, so the views of a new route are in the tree. The
@@ -61,7 +61,8 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
         ? colorScheme
         : undefined),
     route,
-    hitSlops,
+    hitSlops: hitSlops?.hitSlops,
+    hitSlopsCut: hitSlops?.cut,
   })
 
   // No `accessible` prop: with it, the view is an accessibility element on

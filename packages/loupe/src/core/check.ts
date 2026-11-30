@@ -55,6 +55,10 @@ export const MIN_TOUCH_TARGET: Readonly<Record<Platform, number>> = {
  */
 export const HIT_SLOP_BAND = 8
 
+/** `touch-target` gives it when the probe's `hitSlops` stopped at its limit. */
+export const HIT_SLOPS_CUT_WARNING =
+  "The app's probe stopped at its limit of views with a hitSlop. An element here with no hitSlop can have one that the probe didn't send."
+
 /** `centred` finds an element more than this off centre, in dp. */
 export const CENTRE_TOLERANCE = 4
 
@@ -92,7 +96,7 @@ export const ruleResultSchema = z.object({
     .array(z.string())
     .optional()
     .describe(
-      'Notes that are no finding: an element that you named but the rule could not check, or a touch target that a hitSlop can make whole.',
+      'Notes that are no finding: an element that you named but the rule could not check, a touch target that a hitSlop can make whole, or a probe that stopped at its limit of hitSlops.',
     ),
 })
 
@@ -142,6 +146,8 @@ export interface CheckedScreen extends ScreenTree {
   image?: Image
   /** The views with a hitSlop, from the probe. The tree doesn't show it. */
   hitSlops?: readonly HitSlop[]
+  /** True when the probe's `hitSlops` stopped at its limit. */
+  hitSlopsCut?: boolean
 }
 
 export interface CheckOptions {
@@ -449,6 +455,7 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const slopped = new Map<string, SlopGroup>()
   const min = MIN_TOUCH_TARGET[screen.platform]
   const unit = unitOf(screen.platform)
+  let unmatched = false
 
   for (const { node } of checked) {
     const clipped = new Set(
@@ -468,6 +475,7 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
     ]
     const smallest = Math.min(...trusted)
     if (smallest >= min - near) continue
+    if (!slop) unmatched = true
 
     if (!slop && smallest >= min - HIT_SLOP_BAND - near) {
       const slop = (min - smallest) / 2
@@ -491,9 +499,10 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
       },
     })
   }
-  const warnings = [...slopped.values()].map((group) =>
-    slopWarning(group, unit),
-  )
+  const warnings = [
+    ...[...slopped.values()].map((group) => slopWarning(group, unit)),
+    ...(screen.hitSlopsCut && unmatched ? [HIT_SLOPS_CUT_WARNING] : []),
+  ]
   return {
     rule: 'touch-target',
     passed: findings.length === 0,

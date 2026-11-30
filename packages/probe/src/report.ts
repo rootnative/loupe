@@ -46,11 +46,24 @@ export interface ProbeReport {
   route?: string
   /** The views with a hitSlop. Left out when the probe can't read them. */
   hitSlops?: ProbeHitSlop[]
+  /**
+   * True when `hitSlops` stopped at its limit, so a view with a hitSlop can
+   * be missing. Left out otherwise.
+   */
+  hitSlopsCut?: boolean
 }
 
 export function encodeProbeReport(report: ProbeReport): string {
-  const { insets, window, scale, direction, colorScheme, route, hitSlops } =
-    report
+  const {
+    insets,
+    window,
+    scale,
+    direction,
+    colorScheme,
+    route,
+    hitSlops,
+    hitSlopsCut,
+  } = report
 
   // The fields are named one by one. A caller can pass a larger object, and
   // the label must carry nothing else from the app.
@@ -80,6 +93,7 @@ export function encodeProbeReport(report: ProbeReport): string {
           left: slop.left,
         },
       })),
+      hitSlopsCut: hitSlopsCut === true ? true : undefined,
     })
   )
 }

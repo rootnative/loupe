@@ -3,6 +3,7 @@ import { MAX_HIT_SLOPS, readHitSlops, slopOf } from './hit-slop'
 
 interface TestFiber {
   tag: number
+  type?: unknown
   memoizedProps: unknown
   child: TestFiber | null
   sibling: TestFiber | null
@@ -24,6 +25,23 @@ const view = (props: Record<string, unknown>, children: TestFiber[] = []) =>
   fiber(5, props, children)
 const text = (value: string) => fiber(5, {}, [fiber(6, value)])
 const component = (children: TestFiber[]) => fiber(0, {}, children)
+const native = (
+  type: string,
+  props: Record<string, unknown>,
+  children: TestFiber[],
+) => ({ ...fiber(5, props, children), type })
+
+// As react-native-screens renders them: a component between the navigator
+// and each screen, and one between the screen and its content.
+const screen = (props: Record<string, unknown>, children: TestFiber[]) =>
+  component([native('RNSScreen', props, [component(children)])])
+const stack = (screens: TestFiber[]) => native('RNSScreenStack', {}, screens)
+const container = (screens: TestFiber[]) =>
+  native('RNSScreenContainer', {}, screens)
+const button = (label: string, hitSlop: unknown = 4) =>
+  view({ hitSlop, accessibilityLabel: label })
+const labelsOf = (root: TestFiber) =>
+  readHitSlops(hookOf(root))?.hitSlops.map(({ label }) => label)
 
 /** The DevTools hook with one renderer and one root. */
 function hookOf(root: TestFiber) {
@@ -69,25 +87,100 @@ describe('readHitSlops', () => {
       view({ hitSlop: 4 }),
     ])
 
-    expect(readHitSlops(hookOf(root))).toEqual([
-      { label: 'Remove tag', slop: all(12) },
-      { id: 'chip', text: 'Filter chip', slop: all(8) },
-      {
-        label: 'Next',
-        slop: { top: 0, right: 4, bottom: 0, left: 4 },
-      },
-    ])
+    expect(readHitSlops(hookOf(root))).toEqual({
+      hitSlops: [
+        { label: 'Remove tag', slop: all(12) },
+        { id: 'chip', text: 'Filter chip', slop: all(8) },
+        {
+          label: 'Next',
+          slop: { top: 0, right: 4, bottom: 0, left: 4 },
+        },
+      ],
+      cut: false,
+    })
   })
 
-  it('gives each view once, and stops at the limit', () => {
-    const many = Array.from({ length: MAX_HIT_SLOPS + 10 }, (_, index) =>
-      view({ hitSlop: 4, accessibilityLabel: `Button ${index}` }),
-    )
-    const twice = view({ hitSlop: 4, accessibilityLabel: 'Button 0' })
+  it('gives each view once, and says when it stops at the limit', () => {
+    const buttons = (count: number) =>
+      Array.from({ length: count }, (_, index) => button(`Button ${index}`))
+    const twice = button('Button 0')
 
-    expect(readHitSlops(hookOf(component([twice, ...many])))).toHaveLength(
-      MAX_HIT_SLOPS,
+    const atLimit = readHitSlops(
+      hookOf(component([twice, ...buttons(MAX_HIT_SLOPS)])),
     )
+    expect(atLimit?.hitSlops).toHaveLength(MAX_HIT_SLOPS)
+    expect(atLimit?.cut).toBe(false)
+
+    const over = readHitSlops(hookOf(component(buttons(MAX_HIT_SLOPS + 10))))
+    expect(over?.hitSlops).toHaveLength(MAX_HIT_SLOPS)
+    expect(over?.cut).toBe(true)
+  })
+
+  it('gives only the screen in front of a stack, and the views around it', () => {
+    const older = Array.from({ length: MAX_HIT_SLOPS + 10 }, (_, index) =>
+      button(`Old ${index}`),
+    )
+    const root = component([
+      button('Switch theme'),
+      stack([
+        screen({ activityState: 2 }, older),
+        screen({ activityState: 2 }, [button('More options', 8)]),
+        screen({ activityState: 2 }, [button('More options'), button('Chip')]),
+      ]),
+    ])
+
+    expect(readHitSlops(hookOf(root))).toEqual({
+      hitSlops: [
+        { label: 'Switch theme', slop: all(4) },
+        { label: 'More options', slop: all(4) },
+        { label: 'Chip', slop: all(4) },
+      ],
+      cut: false,
+    })
+  })
+
+  it('skips a preloaded screen, and keeps the screen below a transparent modal', () => {
+    expect(
+      labelsOf(
+        stack([
+          screen({ activityState: 2 }, [button('Home')]),
+          screen({ activityState: 2 }, [button('Detail')]),
+          screen({ activityState: 0 }, [button('Preloaded')]),
+        ]),
+      ),
+    ).toEqual(['Detail'])
+
+    expect(
+      labelsOf(
+        stack([
+          screen({ activityState: 2 }, [button('Home')]),
+          screen({ activityState: 2 }, [button('Detail')]),
+          screen({ activityState: 2, stackPresentation: 'transparentModal' }, [
+            button('Modal'),
+          ]),
+        ]),
+      ),
+    ).toEqual(['Detail', 'Modal'])
+  })
+
+  it('gives the screens of a container that show, and the front of a stack inside one', () => {
+    const root = container([
+      screen({ activityState: 0 }, [button('Other tab')]),
+      screen({ activityState: 2 }, [
+        stack([
+          screen({ activityState: 2 }, [button('Tab home')]),
+          screen({ activityState: 2 }, [button('Tab detail')]),
+        ]),
+      ]),
+    ])
+
+    expect(labelsOf(root)).toEqual(['Tab detail'])
+  })
+
+  it('walks each view of a stack that has no screen it knows', () => {
+    expect(
+      labelsOf(stack([button('First'), component([button('Second')])])),
+    ).toEqual(['First', 'Second'])
   })
 
   it('gives none with no DevTools hook, and none when the walk fails', () => {

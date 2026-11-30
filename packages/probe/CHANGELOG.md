@@ -4,6 +4,14 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- **`hitSlopsCut` in the report.** It is `true` when `hitSlops` stopped at its limit of 200 views, so loupe can say that a view with a `hitSlop` can be missing. It is left out otherwise.
+
+### Fixed
+
+- **The probe reports only the views of the screens that show.** A stack navigator keeps each screen of its history mounted, and the probe read them all. In an app with many screens, the views of the screen in front fell past the limit of 200, and a view of a screen behind could match an element in front by its name, so loupe's touch-target rule gave false findings. Now, with react-native-screens (React Navigation's native stack, Expo Router), the probe reads only the screen in front of each stack and the screen below a transparent modal, and it skips each inactive screen of a container, such as tabs. With another navigator, it reads each mounted screen, as before.
+
 ## [0.0.0-alpha.5] - 2026-11-30
 
 The probe reports the `hitSlop` of each view, and it takes the theme of an app that keeps its own.

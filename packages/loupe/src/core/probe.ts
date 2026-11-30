@@ -45,6 +45,12 @@ export const probeReportSchema = z.object({
     .describe(
       "The views of the app with a hitSlop, which the UI tree doesn't show. Left out when the probe can't read them, and by an older probe.",
     ),
+  hitSlopsCut: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when hitSlops stopped at the limit of the probe, so a view with a hitSlop can be missing.',
+    ),
 })
 
 export type ProbeReport = z.infer<typeof probeReportSchema>

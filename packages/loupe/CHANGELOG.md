@@ -4,6 +4,14 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Added
+
+- **`touch-target` warns when the probe's list of `hitSlop` views is cut.** The probe of this release says when its `hitSlops` stopped at its limit of 200 views (`hitSlopsCut` in the probe report of `ui`). Then, on a screen where an element had no matching `hitSlop`, `touch-target` gives a warning: the probe didn't send each `hitSlop`, so a finding can be wrong.
+
+### Fixed
+
+- **False `touch-target` findings in an app with a stack navigator.** The probe sent the `hitSlop` of each mounted screen, also the screens behind the one in front. The views of the screen in front could fall past the probe's limit, and a view of a screen behind could match an element in front by its name. Each chip, switch or icon button of the screen then got a finding. The probe of this release reads only the screens that show with react-native-screens (React Navigation's native stack, Expo Router). To get the fix, update `@rootnative/loupe-probe` in the app.
+
 ## [0.0.0-alpha.5] - 2026-11-30
 
 A sweep now checks the screen of each link, and loupe gives no pass for a screen that it didn't check. With the probe of this release, `touch-target` counts each `hitSlop`.

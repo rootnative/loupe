@@ -73,12 +73,19 @@ holds `loupe:` and a short JSON report:
 | `colorScheme` | `light` or `dark`: the `colorScheme` prop, else the system's. Left out when neither gives one. |
 | `route` | The `route` prop, when you pass one. |
 | `hitSlops` | Each view with a `hitSlop` and a `testID`, an accessibility label or text inside it: those names, and the `hitSlop` of each side. 200 at most. Left out when React Native gives no React DevTools hook. |
+| `hitSlopsCut` | `true` when `hitSlops` stopped at 200 views, so a view with a `hitSlop` can be missing. Left out otherwise. |
 
 loupe finds the label in the accessibility tree that it reads already, so
 the probe needs no network and no port. The label holds these fields and
 nothing else from your app. Don't put private data in the route. The
-`hitSlops` field holds the text of each view with a `hitSlop`, also in a
-screen that is mounted but doesn't show.
+`hitSlops` field holds the text of each view with a `hitSlop`.
+
+A stack navigator keeps each screen of its history mounted. With
+react-native-screens (React Navigation's native stack, Expo Router), the
+probe reads only the screen in front of each stack, and the screen below a
+transparent modal. In a screen container, such as tabs, it skips each
+inactive screen. With another navigator, it reads each mounted screen, and
+a view of a screen that doesn't show can match an element by its name.
 
 The accessibility tree doesn't show a `hitSlop`, so loupe's touch-target
 rule adds each one to the size of the element with the same `testID`,

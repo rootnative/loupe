@@ -8,6 +8,7 @@ import {
   checkTouchTarget,
   describeResults,
   EMPTY_SCREEN_WARNING,
+  HIT_SLOPS_CUT_WARNING,
   isEmptyScreen,
   isOverlay,
   type RuleResult,
@@ -432,6 +433,32 @@ describe('checkTouchTarget with the hitSlop that the probe gives', () => {
 
     expect(result).toMatchObject({ passed: true, findings: [] })
     expect(result.warnings).toHaveLength(1)
+  })
+
+  it('warns when the probe stopped at its limit and an element had no match', () => {
+    const cut = (
+      hitSlops: {
+        text?: string
+        label?: string
+        slop: ReturnType<typeof all>
+      }[],
+    ) =>
+      checkTouchTarget({
+        ...screen([root([chip, remove])]),
+        hitSlops,
+        hitSlopsCut: true,
+      })
+
+    const missing = cut([{ text: 'Filter', slop: all(8) }])
+    expect(missing.findings).toHaveLength(1)
+    expect(missing.warnings).toEqual([HIT_SLOPS_CUT_WARNING])
+
+    const matched = cut([
+      { text: 'Filter', slop: all(8) },
+      { label: 'Remove tag', slop: all(12) },
+    ])
+    expect(matched).toMatchObject({ passed: true, findings: [] })
+    expect(matched).not.toHaveProperty('warnings')
   })
 })
 describe('checkOverflow', () => {

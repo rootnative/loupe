@@ -3,6 +3,8 @@ import { type ProbeHitSlop, type ProbeInsets } from './report'
 /** The fields of a React fiber that the walk reads. */
 interface Fiber {
   tag: number
+  /** For a host view, its native name, such as `RCTView`. */
+  type?: unknown
   memoizedProps: unknown
   child: Fiber | null
   sibling: Fiber | null
@@ -20,6 +22,17 @@ const HOST_TEXT = 6
 
 /** The most views that the report holds, so the label stays small. */
 export const MAX_HIT_SLOPS = 200
+
+// The native views of react-native-screens. A stack keeps each screen of its
+// history mounted, in order, and gives each one `activityState: 2`, so only
+// the order tells the screen in front: the last one. A container (tabs, the
+// JS stack) gives `activityState: 0` to a screen that doesn't show; a stack
+// gives 0 only to a preloaded screen.
+const STACK = 'RNSScreenStack'
+const CONTAINER = 'RNSScreenContainer'
+const SCREENS = new Set(['RNSScreen', 'RNSModalScreen'])
+/** Presentations that let the screen below show. */
+const SEE_THROUGH = new Set(['transparentModal', 'containedTransparentModal'])
 
 type Props = Record<string, unknown>
 
@@ -51,20 +64,69 @@ export function slopOf(value: unknown): ProbeInsets | undefined {
   return slop && Object.values(slop).some((part) => part > 0) ? slop : undefined
 }
 
-/** Each fiber below `fiber`, depth first, with no recursion. */
-function* below(fiber: Fiber | null): Generator<Fiber> {
-  const stack: Fiber[] = fiber ? [fiber] : []
-  for (let next = stack.pop(); next; next = stack.pop()) {
-    yield next
-    if (next.sibling) stack.push(next.sibling)
-    if (next.child) stack.push(next.child)
+const hostName = (fiber: Fiber): string | undefined =>
+  fiber.tag === HOST_COMPONENT && typeof fiber.type === 'string'
+    ? fiber.type
+    : undefined
+
+const isScreen = (fiber: Fiber) => SCREENS.has(hostName(fiber) ?? '')
+
+function childrenOf(fiber: Fiber): Fiber[] {
+  const children: Fiber[] = []
+  for (let child = fiber.child; child; child = child.sibling) {
+    children.push(child)
   }
+  return children
+}
+
+/**
+ * `root` and each fiber below it, depth first in render order, with no
+ * recursion. `next` gives the children of a fiber that the walk goes into.
+ */
+function* walk(
+  root: Fiber | null,
+  next: (fiber: Fiber) => Fiber[] = childrenOf,
+): Generator<Fiber> {
+  const stack: Fiber[] = root ? [root] : []
+  for (let fiber = stack.pop(); fiber; fiber = stack.pop()) {
+    yield fiber
+    stack.push(...next(fiber).reverse())
+  }
+}
+
+/**
+ * The screens below a stack or a container that show. In a stack: the last
+ * one that isn't preloaded, and the one below each see-through screen.
+ * Undefined when the walk finds no such screen, so the caller walks all.
+ */
+function shownScreens(navigator: Fiber): Fiber[] | undefined {
+  const screens = [
+    ...walk(navigator, (fiber) => (isScreen(fiber) ? [] : childrenOf(fiber))),
+  ].filter((fiber) => isScreen(fiber) && propsOf(fiber).activityState !== 0)
+  if (screens.length === 0) return undefined
+  if (hostName(navigator) === CONTAINER) return screens
+  let first = screens.length - 1
+  while (
+    first > 0 &&
+    SEE_THROUGH.has(String(propsOf(screens[first]!).stackPresentation))
+  ) {
+    first -= 1
+  }
+  return screens.slice(first)
+}
+
+/** The children to walk: below a stack or a container, the screens that show. */
+function shownChildren(fiber: Fiber): Fiber[] {
+  const name = hostName(fiber)
+  const screens =
+    name === STACK || name === CONTAINER ? shownScreens(fiber) : undefined
+  return screens ?? childrenOf(fiber)
 }
 
 /** The raw text inside a view, joined with a space, as iOS joins it. */
 function textIn(view: Fiber): string | undefined {
   const parts: string[] = []
-  for (const fiber of below(view.child)) {
+  for (const fiber of walk(view)) {
     if (fiber.tag === HOST_TEXT && typeof fiber.memoizedProps === 'string') {
       parts.push(fiber.memoizedProps)
     }
@@ -85,33 +147,44 @@ function hitSlopOf(view: Fiber): ProbeHitSlop | undefined {
   return { id, label, text, slop }
 }
 
+export interface HitSlopReading {
+  hitSlops: ProbeHitSlop[]
+  /** True when the walk stopped at `MAX_HIT_SLOPS` with more views to give. */
+  cut: boolean
+}
+
 /**
  * The hitSlop of each host view in the app's React tree that loupe can
  * match to an element of the UI tree: by its testID, its label, or the text
  * inside it. Undefined when React Native has no DevTools hook (not in
  * development) or the walk fails: a development helper must never crash the
- * app. The tree also holds screens that are mounted but don't show.
+ * app. A stack keeps the screens of its history mounted, and their views can
+ * have the names of the views in front, so the walk skips each screen of
+ * react-native-screens that doesn't show.
  */
 export function readHitSlops(
   hook: DevToolsHook | undefined = (
     globalThis as { __REACT_DEVTOOLS_GLOBAL_HOOK__?: DevToolsHook }
   ).__REACT_DEVTOOLS_GLOBAL_HOOK__,
-): ProbeHitSlop[] | undefined {
+): HitSlopReading | undefined {
   try {
     if (!hook?.renderers || !hook.getFiberRoots) return undefined
     const found = new Map<string, ProbeHitSlop>()
     for (const rendererId of hook.renderers.keys()) {
       for (const root of hook.getFiberRoots(rendererId)) {
-        for (const fiber of below(root.current)) {
+        for (const fiber of walk(root.current, shownChildren)) {
           if (fiber.tag !== HOST_COMPONENT) continue
           const hitSlop = hitSlopOf(fiber)
           if (!hitSlop) continue
-          found.set(JSON.stringify(hitSlop), hitSlop)
-          if (found.size >= MAX_HIT_SLOPS) return [...found.values()]
+          const key = JSON.stringify(hitSlop)
+          if (!found.has(key) && found.size >= MAX_HIT_SLOPS) {
+            return { hitSlops: [...found.values()], cut: true }
+          }
+          found.set(key, hitSlop)
         }
       }
     }
-    return [...found.values()]
+    return { hitSlops: [...found.values()], cut: false }
   } catch {
     return undefined
   }

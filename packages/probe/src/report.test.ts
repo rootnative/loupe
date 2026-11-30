@@ -67,6 +67,19 @@ describe('encodeProbeReport', () => {
     })
   })
 
+  it('says that the hitSlops stopped at the limit only when they did', () => {
+    const hitSlops = [
+      { label: 'Chip', slop: { top: 8, right: 8, bottom: 8, left: 8 } },
+    ]
+
+    expect(
+      decode(encodeProbeReport({ ...report, hitSlops, hitSlopsCut: true })),
+    ).toEqual({ v: PROBE_FORMAT, ...report, hitSlops, hitSlopsCut: true })
+    expect(
+      decode(encodeProbeReport({ ...report, hitSlops, hitSlopsCut: false })),
+    ).toEqual({ v: PROBE_FORMAT, ...report, hitSlops })
+  })
+
   it('carries only the report fields of a larger object', () => {
     const larger = {
       ...report,
