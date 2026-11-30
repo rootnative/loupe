@@ -15,7 +15,7 @@ cutouts, and edges, in dp (pt on iOS). Your agent can then say "pass" or
 
 ## What you need
 
-- Node.js 20.19 or later.
+- Node.js 22.13 or later.
 - For Android: `adb` from the Android SDK platform tools, on your `PATH` or
   in `$ANDROID_HOME/platform-tools`, and an emulator or a device with
   Android 11 (API level 30) or later.

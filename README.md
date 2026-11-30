@@ -31,7 +31,7 @@ and the profile screens of my app in portrait and landscape, and tell me
 each layout failure." The [package README](packages/loupe#readme) has the
 setup for other clients, the skill, the CLI, and each command.
 
-loupe needs Node.js 20.19 or later. For Android, it needs `adb` from the
+loupe needs Node.js 22.13 or later. For Android, it needs `adb` from the
 Android SDK platform tools, and an emulator or a device with Android 11
 (API level 30) or later. For iOS, it needs a Mac with Xcode 16.4 or later,
 and a simulator with iOS 18.5 or later.
