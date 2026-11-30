@@ -3,6 +3,7 @@ import {
   RULE_CHECKS,
   type RuleName,
   type ScreenCheck,
+  verdictOf,
 } from '../../core/check'
 import { LoupeError } from '../../core/errors'
 import { type Image } from '../../core/png'
@@ -62,9 +63,8 @@ export async function checkAndroidUi(
       ...ui.display,
       app: ui.app,
       safeAreaSource: insets.source,
-      passed: results.every((result) => result.passed),
+      ...verdictOf(screen, results, insets.warnings),
       results,
-      warnings: insets.warnings,
     },
     ui,
     png,

@@ -1802,11 +1802,13 @@ try {
     ? checked.data.results.find(({ rule }) => rule === 'inset')
     : undefined
   check(
-    'check runs the rules on Safari, and says that inset needs a probe',
+    'check runs the rules on Safari, and fails inset, which needs a probe',
     checked.ok &&
       checked.data.safeAreaSource === 'none' &&
       checked.data.results.length === 4 &&
-      inset?.checked === 0 &&
+      checked.data.passed === false &&
+      inset?.ran === false &&
+      inset.checked === 0 &&
       inset.warnings?.length === 1,
     checked.ok
       ? checked.data.results

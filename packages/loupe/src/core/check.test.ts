@@ -7,9 +7,13 @@ import {
   type CheckedScreen,
   checkTouchTarget,
   describeResults,
+  EMPTY_SCREEN_WARNING,
+  isEmptyScreen,
   isOverlay,
+  type RuleResult,
   rulesOf,
   type ScreenTree,
+  verdictOf,
 } from './check'
 import { type Image } from './png'
 import { type UiNode } from './ui'
@@ -619,6 +623,45 @@ describe('an iOS scroll view that hides rows', () => {
 
     expect(result).toMatchObject({ passed: true, findings: [] })
     expect(result.checked).toBe(4)
+  })
+})
+
+describe('verdictOf', () => {
+  const passing: RuleResult = {
+    rule: 'inset',
+    passed: true,
+    checked: 2,
+    findings: [],
+  }
+
+  it('passes a screen with an element when each rule passed', () => {
+    const tree = screen([root([node([100, 100, 80, 20], { text: 'Title' })])])
+
+    expect(verdictOf(tree, [passing], ['A note.'])).toEqual({
+      passed: true,
+      warnings: ['A note.'],
+    })
+  })
+
+  it('fails a screen with no element that has text, a label or a touch', () => {
+    // A loading screen: layouts and a progress bar with no label.
+    const tree = screen([
+      root([node([400, 180, 48, 48], { type: 'android.widget.ProgressBar' })]),
+    ])
+
+    expect(isEmptyScreen(tree)).toBe(true)
+    expect(verdictOf(tree, [passing], [])).toEqual({
+      passed: false,
+      empty: true,
+      warnings: [EMPTY_SCREEN_WARNING],
+    })
+  })
+
+  it('fails a screen when a rule failed, or did not run', () => {
+    const tree = screen([root([node([100, 100, 80, 20], { text: 'Title' })])])
+    const notRun = { ...passing, passed: false, ran: false, checked: 0 }
+
+    expect(verdictOf(tree, [notRun], []).passed).toBe(false)
   })
 })
 

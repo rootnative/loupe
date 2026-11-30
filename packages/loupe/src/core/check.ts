@@ -80,6 +80,12 @@ export type Finding = z.infer<typeof findingSchema>
 export const ruleResultSchema = z.object({
   rule: z.enum(RULES),
   passed: z.boolean(),
+  ran: z
+    .boolean()
+    .optional()
+    .describe(
+      "False when the rule couldn't run, for example inset on an iOS screen with no probe: then it doesn't pass, and its warning says why. Left out when it ran.",
+    ),
   checked: z.number().describe('The elements that the rule looked at.'),
   findings: z.array(findingSchema),
   warnings: z
@@ -99,6 +105,12 @@ export const screenCheckSchema = displaySchema.extend({
     .enum(['probe', 'dumpsys', 'none'])
     .describe(
       "Where the safe area comes from, as in `insets`. none: an iOS screen with no probe, where the inset rule doesn't run.",
+    ),
+  empty: z
+    .boolean()
+    .optional()
+    .describe(
+      "True when no element on the screen has text, a label or a touch: a blank, loading or not yet drawn screen. Then the check doesn't pass. Left out when the screen has one.",
     ),
   passed: z.boolean().describe('True when every rule passed.'),
   results: z.array(ruleResultSchema),
@@ -186,6 +198,37 @@ function place(screen: ScreenTree): Placed[] {
 
 function toElement({ type, text, label, id, frame }: UiNode): Element {
   return { type, text, label, id, frame }
+}
+
+/** The warning of a screen with no element that a rule can look at. */
+export const EMPTY_SCREEN_WARNING =
+  'No element on the screen has text, a label or a touch: the screen can be blank, loading, or not drawn yet, so loupe gives it no pass. Wait until the screen shows, then check it again.'
+
+/**
+ * True when no element that shows on the screen has text, a label or a
+ * touch: each rule would pass it with nothing checked.
+ */
+export function isEmptyScreen(screen: ScreenTree): boolean {
+  return !place(screen).some(
+    ({ node, shown }) => shown !== null && matters(node),
+  )
+}
+
+/**
+ * The verdict of a screen: it passes when each rule ran and passed, and
+ * the screen has an element that a rule can look at.
+ */
+export function verdictOf(
+  screen: ScreenTree,
+  results: readonly RuleResult[],
+  warnings: readonly string[],
+): Pick<ScreenCheck, 'passed' | 'empty' | 'warnings'> {
+  const empty = isEmptyScreen(screen)
+  return {
+    passed: !empty && results.every((result) => result.passed),
+    ...(empty ? { empty } : {}),
+    warnings: empty ? [...warnings, EMPTY_SCREEN_WARNING] : [...warnings],
+  }
 }
 
 /** Text, a label or a touch: a person can read it or use it. */
@@ -1059,9 +1102,13 @@ export function rulesOf(text: string | undefined): RuleName[] {
 
 /** One line for each rule, and one for each finding, for a person. */
 export function describeResults(results: readonly RuleResult[]): string[] {
-  return results.flatMap(({ rule, passed, checked, findings, warnings }) => [
-    `${rule}: ${passed ? 'pass' : 'fail'} (${checked} elements${passed ? '' : `, ${findings.length} findings`})`,
-    ...findings.map((finding) => `  ${finding.message}`),
-    ...(warnings ?? []).map((warning) => `  Warning: ${warning}`),
-  ])
+  return results.flatMap(
+    ({ rule, passed, ran, checked, findings, warnings }) => [
+      ran === false
+        ? `${rule}: fail (it didn't run)`
+        : `${rule}: ${passed ? 'pass' : 'fail'} (${checked} elements${passed ? '' : `, ${findings.length} findings`})`,
+      ...findings.map((finding) => `  ${finding.message}`),
+      ...(warnings ?? []).map((warning) => `  Warning: ${warning}`),
+    ],
+  )
 }

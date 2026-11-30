@@ -82,7 +82,7 @@ describe('checkIosUi', () => {
     expect(named.some((name) => name?.includes('scroll bar'))).toBe(false)
   })
 
-  it("doesn't run the inset rule with no probe, and says why", async () => {
+  it("doesn't run the inset rule with no probe, fails it, and says why", async () => {
     const { runner } = fakeRunner({})
     const ui = { ...centredDefect(), probe: undefined }
     const { check } = await checkIosUi(runner, TARGET, EXPO_GO, ui, [
@@ -93,13 +93,16 @@ describe('checkIosUi', () => {
     expect(check.safeAreaSource).toBe('none')
     expect(check.results[0]).toEqual({
       rule: 'inset',
-      passed: true,
+      passed: false,
+      ran: false,
       checked: 0,
       findings: [],
       warnings: [
-        "The inset rule didn't run: the screen shows no probe, and on iPhone 16 Pro loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app.",
+        "The inset rule didn't run: the screen shows no probe, and on iPhone 16 Pro loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app, or leave inset out of rules.",
       ],
     })
     expect(check.results[1]?.rule).toBe('overflow')
+    // A rule that didn't run is no pass.
+    expect(check.passed).toBe(false)
   })
 })

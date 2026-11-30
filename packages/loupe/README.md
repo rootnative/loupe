@@ -147,11 +147,13 @@ the end.
 ## The rules
 
 `check` and `sweep` run these rules. They look only at what shows: an
-element that its scroll view hides isn't checked.
+element that its scroll view hides isn't checked. A screen with no element
+that has text, a label or a touch fails the check: it can be blank or
+loading.
 
 | Rule | Fails when |
 | --- | --- |
-| `inset` | An element with text, a label, or a touch sits under a system bar or the cutout, or outside the safe area. On iOS it runs only with the probe. |
+| `inset` | An element with text, a label, or a touch sits under a system bar or the cutout, or outside the safe area. On iOS it runs only with the probe: with none, it doesn't run, and the check fails. |
 | `overflow` | An element at a screen edge is shorter than the elements like it in its row or column: the edge cuts it. |
 | `centred` | A text with an element on each side is more than 4 dp from the centre of its container. A caption centred under or over its item doesn't count. |
 | `touch-target` | An element that you can press is smaller than 48 × 48 dp (44 × 44 pt on iOS). With the probe, loupe adds the `hitSlop` of each view to its size. With no probe, from 40 dp, loupe gives a warning: a `hitSlop` can make it whole. The elements of one size share a warning line. For a text field, loupe measures the input, not the box around it. |

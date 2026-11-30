@@ -18,7 +18,7 @@ import {
 import { recorded } from '../testing/fixtures'
 import { metroRoutes } from '../testing/metro'
 import { registry } from './index'
-import { sweepCommand } from './sweep'
+import { failureOf, sweepCommand } from './sweep'
 
 const ADB = 'adb -s emulator-5554'
 const STEP = 'api-36/check/ltr/rotation-0'
@@ -572,5 +572,50 @@ describe('sweep', { timeout: 30_000 }, () => {
       '/tmp/s/portrait-light.png',
       '/tmp/s/portrait-light-scrolled.png',
     ])
+  })
+})
+
+describe('failureOf', () => {
+  it('says why when no finding does: an empty screen, and a rule that did not run', () => {
+    const failure = failureOf({
+      number: 1,
+      url: 'app://a',
+      variant: 'portrait-light',
+      scrolled: false,
+      reloaded: false,
+      passed: false,
+      ms: 0,
+      warnings: [],
+      check: {
+        orientation: 'portrait',
+        size: { width: 402, height: 874 },
+        pixels: { width: 1206, height: 2622 },
+        scale: 3,
+        safeAreaSource: 'none',
+        passed: false,
+        empty: true,
+        results: [
+          {
+            rule: 'inset',
+            passed: false,
+            ran: false,
+            checked: 0,
+            findings: [],
+            warnings: ["The inset rule didn't run."],
+          },
+          { rule: 'overflow', passed: true, checked: 0, findings: [] },
+        ],
+        warnings: ['No element on the screen has text.'],
+      },
+    })
+
+    expect(failure).toMatchObject({
+      rules: ['inset'],
+      findings: [],
+      warnings: [
+        'No element on the screen has text.',
+        "The inset rule didn't run.",
+      ],
+    })
   })
 })

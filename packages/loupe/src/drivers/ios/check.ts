@@ -4,6 +4,7 @@ import {
   type RuleName,
   type RuleResult,
   type ScreenCheck,
+  verdictOf,
 } from '../../core/check'
 import { LoupeError } from '../../core/errors'
 import { NO_INSETS } from '../../core/insets'
@@ -22,15 +23,16 @@ export interface CheckedIos {
   png?: Buffer
 }
 
-/** The inset rule with no probe: it can't run, and says why. */
+/** The inset rule with no probe: it can't run, so it doesn't pass, and says why. */
 function noInsetRule(target: IosTarget, why: string): RuleResult {
   return {
     rule: 'inset',
-    passed: true,
+    passed: false,
+    ran: false,
     checked: 0,
     findings: [],
     warnings: [
-      `The inset rule didn't run: ${why}, and on ${target.name} loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app.`,
+      `The inset rule didn't run: ${why}, and on ${target.name} loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app, or leave inset out of rules.`,
     ],
   }
 }
@@ -100,9 +102,8 @@ export async function checkIosUi(
       ...ui.display,
       app: ui.app,
       safeAreaSource: noProbe ? 'none' : 'probe',
-      passed: results.every((result) => result.passed),
+      ...verdictOf(screen, results, warnings),
       results,
-      warnings,
     },
     ui,
     png,

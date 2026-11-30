@@ -153,11 +153,13 @@ back at the end. Each variant name then ends with its direction:
 
 `check` runs each rule by default. Give `rules` (a comma list) to run
 fewer. The rules look only at what shows: an element that its scroll view
-hides isn't checked.
+hides isn't checked. A screen with no element that has text, a label or a
+touch fails the check (`empty`): it can be blank or loading, so wait and
+check again.
 
 | Rule | Fails when | What to look at |
 |---|---|---|
-| `inset` | An element with text, a label, or a touch sits under a system bar or the cutout, or outside the safe area. | The edge in the finding. In landscape, the left and the right insets can differ. A full-screen scrim doesn't count. On iOS it runs only with the probe: with none, it gives a warning and no findings. |
+| `inset` | An element with text, a label, or a touch sits under a system bar or the cutout, or outside the safe area. | The edge in the finding. In landscape, the left and the right insets can differ. A full-screen scrim doesn't count. On iOS it runs only with the probe: with none, it doesn't run (`ran: false`) and fails. Render the probe, or leave `inset` out of `rules`. |
 | `overflow` | An element at a screen edge is shorter than the elements like it in its row or column: the edge cuts it. | The row or the column of the element. Let it wrap or scroll, or make its items smaller. |
 | `centred` | A text with an element on each side is more than 4 dp from the centre of its container. A caption centred under or over its item doesn't count. | Centre the text in the whole bar, not in the space between the side items. Name a text with `centred`, `centredLabel`, or `centredId` to check it. |
 | `touch-target` | An element that you can press is smaller than 48 × 48 dp (44 × 44 pt on iOS). | The probe reports each view's `hitSlop`, and loupe adds it to the size. With no `hitSlop` from the probe, from 40 dp, loupe gives a warning, not a finding: the tree doesn't show `hitSlop`. Look in the code for a `hitSlop` that makes it 48 dp. The elements of one size share a warning line. For a text field, loupe measures the input, not the box around it: look in the code for a press on the box that focuses the input. |

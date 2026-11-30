@@ -10,6 +10,7 @@ import {
   SWEEP_DIRECTIONS,
   SWEEP_THEMES,
   type SweepDirection,
+  type SweepScreen,
   sweepScreenSchema,
   type SweepTheme,
   sweepVariantSchema,
@@ -84,6 +85,47 @@ const failureSchema = sweepScreenSchema
         'Each finding of those rules: the element, and a message with the numbers in dp. The report also has the numbers by name.',
       ),
   })
+
+/**
+ * A failed screen in the result: its failed rules and their findings, or
+ * its error. Its warnings say why when no finding does: the screen's own,
+ * its check's (an empty screen), and those of each rule that didn't run.
+ */
+export function failureOf({
+  number,
+  url,
+  route,
+  variant,
+  scrolled,
+  reloaded,
+  screenshot,
+  check,
+  error,
+  warnings,
+}: SweepScreen): z.infer<typeof failureSchema> {
+  const failed = (check?.results ?? []).filter((result) => !result.passed)
+  return {
+    number,
+    url,
+    route,
+    variant,
+    scrolled,
+    reloaded,
+    screenshot,
+    rules: failed.map((result) => result.rule),
+    findings: failed.flatMap(({ rule, findings }) =>
+      findings.map(({ element, message }) => ({ rule, element, message })),
+    ),
+    error,
+    warnings: [
+      ...warnings,
+      ...(check?.warnings ?? []),
+      ...failed
+        .filter((result) => result.ran === false)
+        .flatMap((result) => result.warnings ?? []),
+    ],
+  }
+}
 
 /** The line that names one screen in the text of the result. */
 function whereOf({
@@ -194,7 +236,7 @@ export const sweepCommand = defineCommand({
     failures: z
       .array(failureSchema)
       .describe(
-        'The screens that failed, each with its findings or its error, and its own warnings. The report also has the screens that passed, and the warnings of each rule.',
+        "The screens that failed, each with its findings or its error, and the warnings that say why when no finding does: the screen's, its check's (an empty screen), and those of a rule that didn't run. The report also has the screens that passed, and the warnings of each rule.",
       ),
     warned: z
       .array(warnedSchema)
@@ -291,43 +333,7 @@ export const sweepCommand = defineCommand({
 
     const failures = report.screens
       .filter((screen) => !screen.passed)
-      .map(
-        ({
-          number,
-          url,
-          route,
-          variant,
-          scrolled,
-          reloaded,
-          screenshot,
-          check,
-          error,
-          warnings,
-        }) => {
-          const failed = (check?.results ?? []).filter(
-            (result) => !result.passed,
-          )
-          return {
-            number,
-            url,
-            route,
-            variant,
-            scrolled,
-            reloaded,
-            screenshot,
-            rules: failed.map((result) => result.rule),
-            findings: failed.flatMap(({ rule, findings }) =>
-              findings.map(({ element, message }) => ({
-                rule,
-                element,
-                message,
-              })),
-            ),
-            error,
-            warnings,
-          }
-        },
-      )
+      .map(failureOf)
     const warned = report.screens
       .filter((screen) => screen.passed && screen.warnings.length > 0)
       .map(
@@ -396,7 +402,7 @@ export const sweepCommand = defineCommand({
             return [`${where}: ${error.code}: ${error.message}`, ...notes]
           }
           return [
-            `${where}: ${rules.join(', ')}`,
+            `${where}: ${rules.length > 0 ? rules.join(', ') : 'no pass'}`,
             ...findings.map(({ rule, message }) => `    ${rule}: ${message}`),
             ...notes,
           ]
