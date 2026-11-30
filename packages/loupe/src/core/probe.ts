@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { describeInsets, insetsSchema } from './insets'
-import { round2 } from './units'
+import { round2, type Unit } from './units'
 
 /**
  * The probe (`<LoupeProbe />` in `@rootnative/loupe-probe`) puts its report
@@ -113,15 +113,15 @@ export function readProbe(labels: readonly string[]): ProbeReading | undefined {
     : { report, warnings }
 }
 
-/** One line for a person, with dp rounded to 2 places. */
-export function describeProbe(report: ProbeReport): string {
+/** One line for a person, with dp (pt on iOS) rounded to 2 places. */
+export function describeProbe(report: ProbeReport, unit: Unit = 'dp'): string {
   const { insets, window, direction, colorScheme, route } = report
   const parts = [
     route === undefined ? undefined : `route ${JSON.stringify(route)}`,
     direction,
     colorScheme,
-    `window ${round2(window.width)} × ${round2(window.height)} dp`,
-    insets ? `safe area ${describeInsets(insets)}` : 'no safe area',
+    `window ${round2(window.width)} × ${round2(window.height)} ${unit}`,
+    insets ? `safe area ${describeInsets(insets, unit)}` : 'no safe area',
   ]
   return `Probe: ${parts.filter(Boolean).join(', ')}`
 }

@@ -66,7 +66,7 @@ export const uiCommand = defineCommand({
   format: (ui) =>
     [
       ui.app ? `${describeDisplay(ui)}, ${ui.app}` : describeDisplay(ui),
-      ...(ui.probe ? [describeProbe(ui.probe)] : []),
+      ...(ui.probe ? [describeProbe(ui.probe, ui.unit)] : []),
       ...describeUiTree(ui.nodes),
       ...(ui.file ? [`Saved ${ui.file}`] : []),
     ].join('\n'),

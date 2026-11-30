@@ -58,7 +58,7 @@ export const holdCommand = defineCommand({
   },
   format: (touch) =>
     withWaited(
-      `Held ${describeTouched(touch)} dp for ${touch.duration} ms`,
+      `Held ${describeTouched(touch)} ${touch.unit ?? 'dp'} for ${touch.duration} ms`,
       touch.waited,
     ),
 })

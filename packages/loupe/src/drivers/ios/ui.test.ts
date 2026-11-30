@@ -230,6 +230,7 @@ describe('readIosUi', () => {
       size: { width: 402, height: 874 },
       pixels: { width: 1206, height: 2622 },
       scale: 3,
+      unit: 'pt',
     })
     expect(ui.app).toBe(EXPO_GO)
     expect(ui.nodes).toHaveLength(3)

@@ -57,7 +57,7 @@ export const tapCommand = defineCommand({
   },
   format: (touch) =>
     withWaited(
-      `Tapped ${describeTouched(touch)} dp, ${touch.pixels.map(describePoint).join(' ')} px in ${touch.orientation}`,
+      `Tapped ${describeTouched(touch)} ${touch.unit ?? 'dp'}, ${touch.pixels.map(describePoint).join(' ')} px in ${touch.orientation}`,
       touch.waited,
     ),
 })

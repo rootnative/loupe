@@ -64,8 +64,8 @@ export const doubleTapCommand = defineCommand({
   format: (touch) =>
     withWaited(
       touch.gap === undefined
-        ? `Double-tapped ${describeTouched(touch)} dp`
-        : `Double-tapped ${describeTouched(touch)} dp, ${touch.gap} ms between the taps`,
+        ? `Double-tapped ${describeTouched(touch)} ${touch.unit ?? 'dp'}`
+        : `Double-tapped ${describeTouched(touch)} ${touch.unit ?? 'dp'}, ${touch.gap} ms between the taps`,
       touch.waited,
     ),
 })

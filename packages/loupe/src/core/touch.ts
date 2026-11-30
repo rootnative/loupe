@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { type DisplayState, ORIENTATIONS } from './display'
+import { type DisplayState, ORIENTATIONS, unitField } from './display'
 import { describeElement, type Element, elementSchema } from './element'
 import { LoupeError } from './errors'
 import { type Point, round2, type Unit } from './units'
@@ -27,6 +27,7 @@ export function durationField(byDefault: number, what: string) {
 
 export const touchSchema = z.object({
   orientation: z.enum(ORIENTATIONS),
+  unit: unitField,
   points: z.array(pointSchema).describe('The points of the touch, in dp.'),
   pixels: z
     .array(pointSchema)

@@ -136,12 +136,13 @@ export const measureCommand = defineCommand({
     }
   },
   format: (measure) => {
+    const unit = measure.unit ?? 'dp'
     const lines = [describeDisplay(measure)]
     if (measure.line) {
       const { axis, at, pixel, runs } = measure.line
       lines.push(
-        `${axis === 'row' ? 'Row' : 'Column'} at ${round2(at)} dp (${pixel} px), ${runs.length} runs:`,
-        ...runs.map((run) => `  ${describeRun(run)}`),
+        `${axis === 'row' ? 'Row' : 'Column'} at ${round2(at)} ${unit} (${pixel} px), ${runs.length} runs:`,
+        ...runs.map((run) => `  ${describeRun(run, unit)}`),
       )
     }
     if (measure.element) {
@@ -150,10 +151,10 @@ export const measureCommand = defineCommand({
       const point = ({ x, y }: { x: number; y: number }) =>
         `x ${round2(x)}, y ${round2(y)}`
       lines.push(
-        `${describeElement(measure.element)}: (${round2(frame.x)}, ${round2(frame.y)}) ${round2(frame.width)} × ${round2(frame.height)} dp`,
-        `To the screen edges: ${describeInsets(toScreen)}`,
-        `To the safe area (${safeAreaSource}): ${describeInsets(toSafeArea)}`,
-        `Off centre: ${point(offCentre.screen)} dp from the screen centre, ${point(offCentre.safeArea)} dp from the safe-area centre`,
+        `${describeElement(measure.element)}: (${round2(frame.x)}, ${round2(frame.y)}) ${round2(frame.width)} × ${round2(frame.height)} ${unit}`,
+        `To the screen edges: ${describeInsets(toScreen, unit)}`,
+        `To the safe area (${safeAreaSource}): ${describeInsets(toSafeArea, unit)}`,
+        `Off centre: ${point(offCentre.screen)} ${unit} from the screen centre, ${point(offCentre.safeArea)} ${unit} from the safe-area centre`,
       )
     }
     lines.push(...measure.warnings.map((warning) => `Warning: ${warning}`))

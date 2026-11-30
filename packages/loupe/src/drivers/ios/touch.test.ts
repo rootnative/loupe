@@ -40,6 +40,7 @@ describe('tapIos', () => {
 
     expect(await tapIos(runner, TARGET, EXPO_GO, { x: 168, y: 744 })).toEqual({
       orientation: 'portrait',
+      unit: 'pt',
       points: [{ x: 168, y: 744 }],
       pixels: [{ x: 504, y: 2232 }],
     })
@@ -96,6 +97,7 @@ describe('doubleTapIos and holdIos', () => {
       await doubleTapIos(runner, TARGET, EXPO_GO, { x: 201, y: 437 }),
     ).toEqual({
       orientation: 'portrait',
+      unit: 'pt',
       points: [{ x: 201, y: 437 }],
       pixels: [{ x: 603, y: 1311 }],
     })
@@ -141,6 +143,7 @@ describe('swipeIos and dragIos', () => {
 
     expect(await swipeIos(runner, TARGET, EXPO_GO, FROM, TO, 400)).toEqual({
       orientation: 'portrait',
+      unit: 'pt',
       points: [FROM, TO],
       pixels: [
         { x: 603, y: 2100 },

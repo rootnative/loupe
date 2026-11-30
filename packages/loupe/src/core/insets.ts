@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { displaySchema } from './display'
 import { rectSchema } from './ui'
-import { type Insets, round2 } from './units'
+import { type Insets, round2, type Unit } from './units'
 
 export const insetsSchema = z.object({
   top: z.number(),
@@ -66,6 +66,9 @@ export function maxInsets(list: readonly Insets[]): Insets {
   )
 }
 
-export function describeInsets({ top, right, bottom, left }: Insets): string {
-  return `top ${round2(top)}, right ${round2(right)}, bottom ${round2(bottom)}, left ${round2(left)} dp`
+export function describeInsets(
+  { top, right, bottom, left }: Insets,
+  unit: Unit = 'dp',
+): string {
+  return `top ${round2(top)}, right ${round2(right)}, bottom ${round2(bottom)}, left ${round2(left)} ${unit}`
 }

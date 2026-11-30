@@ -52,6 +52,7 @@ describe('captureIos', () => {
         size: { width: 402, height: 874 },
         pixels: { width: 1206, height: 2622 },
         scale: 3,
+        unit: 'pt',
       },
     })
     // The first read of the command also asks whether the home screen
@@ -82,6 +83,7 @@ describe('captureIos', () => {
         size: { width: 874, height: 402 },
         pixels: { width: 2622, height: 1206 },
         scale: 3,
+        unit: 'pt',
       })
       // The bar of the app is at the top, the page below it, and the black
       // home indicator at the bottom, in the middle.

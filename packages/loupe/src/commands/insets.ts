@@ -28,11 +28,13 @@ export const insetsCommand = defineCommand({
   format: (reading) =>
     [
       describeDisplay(reading),
-      `Safe area, from ${reading.source === 'probe' ? "the app's probe" : 'dumpsys'}: ${describeInsets(reading.safeArea)}`,
+      `Safe area, from ${reading.source === 'probe' ? "the app's probe" : 'dumpsys'}: ${describeInsets(reading.safeArea, reading.unit)}`,
       ...(reading.systemBars
-        ? [`System bars: ${describeInsets(reading.systemBars)}`]
+        ? [`System bars: ${describeInsets(reading.systemBars, reading.unit)}`]
         : []),
-      ...(reading.cutout ? [`Cutout: ${describeInsets(reading.cutout)}`] : []),
+      ...(reading.cutout
+        ? [`Cutout: ${describeInsets(reading.cutout, reading.unit)}`]
+        : []),
       ...reading.warnings.map((warning) => `Warning: ${warning}`),
     ].join('\n'),
 })

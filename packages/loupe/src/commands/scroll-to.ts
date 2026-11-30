@@ -93,7 +93,7 @@ export const scrollToCommand = defineCommand({
         : `is in view after ${scrolls} ${scrolls === 1 ? 'drag' : 'drags'} ${direction}`
     return [
       describeDisplay(display),
-      `${describeElement(element)} ${how}: (${round2(x)}, ${round2(y)}) ${round2(width)} × ${round2(height)} dp`,
+      `${describeElement(element)} ${how}: (${round2(x)}, ${round2(y)}) ${round2(width)} × ${round2(height)} ${display.unit ?? 'dp'}`,
     ].join('\n')
   },
 })

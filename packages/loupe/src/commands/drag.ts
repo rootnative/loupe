@@ -120,12 +120,12 @@ export const dragCommand = defineCommand({
       return { ...drag, waited }
     })
   },
-  format: ({ points, moveTime, shot, waited }) =>
+  format: ({ points, moveTime, shot, unit = 'dp', waited }) =>
     withWaited(
       [
         moveTime === undefined
-          ? `Dragged ${points.map(describePoint).join(' → ')} dp`
-          : `Dragged ${points.map(describePoint).join(' → ')} dp; the move took ${moveTime} ms`,
+          ? `Dragged ${points.map(describePoint).join(' → ')} ${unit}`
+          : `Dragged ${points.map(describePoint).join(' → ')} ${unit}; the move took ${moveTime} ms`,
         ...(shot ? [`Saved ${shot}`] : []),
       ].join('\n'),
       waited,

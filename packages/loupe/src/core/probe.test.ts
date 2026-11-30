@@ -159,6 +159,12 @@ describe('describeProbe', () => {
       }),
     ).toBe('Probe: rtl, window 400 × 800 dp, no safe area')
   })
+
+  it('gives pt for an iOS screen', () => {
+    expect(describeProbe(REPORT, 'pt')).toBe(
+      'Probe: route "/", ltr, light, window 862.48 × 363.43 pt, safe area top 24, right 51.81, bottom 24, left 0 pt',
+    )
+  })
 })
 
 describe('the probe in the recorded XCUITest tree of an iOS simulator', () => {

@@ -6,7 +6,14 @@ import { type Image } from './png'
 import { type Capture, decodeCapture } from './screenshot'
 import { pointSchema } from './touch'
 import { type UiNode } from './ui'
-import { type Insets, type Rect, rectCentre, round2, type Size } from './units'
+import {
+  type Insets,
+  type Rect,
+  rectCentre,
+  round2,
+  type Size,
+  type Unit,
+} from './units'
 
 export type Axis = 'row' | 'column'
 
@@ -251,7 +258,7 @@ export function measureLine(
   if (pixel >= length) {
     throw new LoupeError(
       'invalid_input',
-      `The ${axis} ${at} dp isn't on the screen: it ends at ${round2(length / display.scale)} dp in ${display.orientation}.`,
+      `The ${axis} ${at} ${display.unit ?? 'dp'} isn't on the screen: it ends at ${round2(length / display.scale)} ${display.unit ?? 'dp'} in ${display.orientation}.`,
     )
   }
   const runs = joinShortRuns(
@@ -283,6 +290,9 @@ export function measureElement(
 }
 
 /** One line for a person: a run, with dp rounded to 2 places. */
-export function describeRun({ from, to, length, colour }: Run): string {
-  return `${round2(from)}–${round2(to)} dp (${round2(length)} dp): ${colour ?? 'mixed'}`
+export function describeRun(
+  { from, to, length, colour }: Run,
+  unit: Unit = 'dp',
+): string {
+  return `${round2(from)}–${round2(to)} ${unit} (${round2(length)} ${unit}): ${colour ?? 'mixed'}`
 }

@@ -199,7 +199,7 @@ function displayOf(
     height: Math.round(size.height * scale),
   }
   if (!isLandscape(size)) {
-    return { orientation: 'portrait', size, pixels, scale }
+    return { orientation: 'portrait', size, pixels, scale, unit: 'pt' }
   }
   const side = LANDSCAPE[String(device)]
   if (!side) {
@@ -208,7 +208,7 @@ function displayOf(
       `${app} shows in landscape on ${target.name}, but the device orientation is ${String(device)}, so loupe can't tell which side is up. Run "loupe rotate landscape-left --app ${app}" (or landscape-right), then try again.`,
     )
   }
-  return { orientation: side, size, pixels, scale }
+  return { orientation: side, size, pixels, scale, unit: 'pt' }
 }
 
 /**

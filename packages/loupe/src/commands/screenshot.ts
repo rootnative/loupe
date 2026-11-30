@@ -92,7 +92,7 @@ export const screenshotCommand = defineCommand({
     if (shot.crop) {
       const { x, y, width, height } = shot.crop
       lines.push(
-        `Crop: (${round2(x)}, ${round2(y)}) ${round2(width)} × ${round2(height)} dp`,
+        `Crop: (${round2(x)}, ${round2(y)}) ${round2(width)} × ${round2(height)} ${shot.unit ?? 'dp'}`,
       )
     }
     if (

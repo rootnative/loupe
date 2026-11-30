@@ -57,11 +57,13 @@ const PORTRAIT = {
   size: { width: 402, height: 874 },
   pixels: { width: 1206, height: 2622 },
   scale: 3,
+  unit: 'pt',
 }
 const LANDSCAPE = {
   size: { width: 874, height: 402 },
   pixels: { width: 2622, height: 1206 },
   scale: 3,
+  unit: 'pt',
 }
 
 describe('readIosDisplay', () => {

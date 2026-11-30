@@ -58,9 +58,9 @@ export const swipeCommand = defineCommand({
       return { ...touch, waited }
     })
   },
-  format: ({ points, duration, waited }) =>
+  format: ({ points, duration, unit = 'dp', waited }) =>
     withWaited(
-      `Swiped ${points.map(describePoint).join(' → ')} dp in ${duration} ms`,
+      `Swiped ${points.map(describePoint).join(' → ')} ${unit} in ${duration} ms`,
       waited,
     ),
 })

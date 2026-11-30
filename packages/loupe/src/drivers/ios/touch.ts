@@ -58,7 +58,13 @@ async function touchIos(
     { ...request, app, x: at.x, y: at.y },
     { timeout: (duration ?? 0) + TOUCH_TIMEOUT_MS },
   )
-  return { orientation: display.orientation, points: [at], pixels, duration }
+  return {
+    orientation: display.orientation,
+    unit: 'pt',
+    points: [at],
+    pixels,
+    duration,
+  }
 }
 
 export function tapIos(
@@ -139,6 +145,7 @@ async function moveIos(
   )
   return {
     orientation: display.orientation,
+    unit: 'pt',
     points: [from, to],
     pixels,
     duration: moveMs,
