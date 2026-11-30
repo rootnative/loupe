@@ -359,7 +359,7 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const near = tolerance(screen)
   const areas = [screenRect(screen), treeArea(screen)]
   const findings: Finding[] = []
-  const warnings: string[] = []
+  const slopped = new Map<string, SlopGroup>()
   const min = MIN_TOUCH_TARGET[screen.platform]
   const unit = unitOf(screen.platform)
 
@@ -377,20 +377,23 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
     const smallest = Math.min(...trusted)
     if (smallest >= min - near) continue
 
-    const size = `${name(node)} is ${round2(width)} × ${round2(height)} ${unit}`
     if (smallest >= min - HIT_SLOP_BAND - near) {
       const slop = (min - smallest) / 2
-      warnings.push(
-        `${size}; a hitSlop of ${round2(slop)} ${unit} on each side makes it ${round2(width + 2 * slop)} × ${round2(height + 2 * slop)} ${unit}, but the tree doesn't show hitSlop.`,
-      )
+      const key = [width, height, slop].map(round2).join(' ')
+      const group = slopped.get(key) ?? { width, height, slop, names: [] }
+      group.names.push(name(node))
+      slopped.set(key, group)
       continue
     }
     findings.push({
       element: toElement(node),
-      message: `${size}; a touch target needs ${min} × ${min} ${unit}.`,
+      message: `${name(node)} is ${round2(width)} × ${round2(height)} ${unit}; a touch target needs ${min} × ${min} ${unit}.`,
       details: { width, height, min },
     })
   }
+  const warnings = [...slopped.values()].map((group) =>
+    slopWarning(group, unit),
+  )
   return {
     rule: 'touch-target',
     passed: findings.length === 0,
@@ -398,6 +401,31 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
     findings,
     ...(warnings.length > 0 ? { warnings } : {}),
   }
+}
+
+/** The elements of one size that a hitSlop can make whole. */
+interface SlopGroup {
+  width: number
+  height: number
+  /** The hitSlop on each side that makes the smallest axis whole. */
+  slop: number
+  names: string[]
+}
+
+/** The names that a warning for many elements of one size lists. */
+const SLOP_NAMES = 5
+
+/** One warning line for each size, so a row of like buttons is one line. */
+function slopWarning({ width, height, slop, names }: SlopGroup, unit: Unit) {
+  const size = `${round2(width)} × ${round2(height)} ${unit}`
+  const made = `${round2(width + 2 * slop)} × ${round2(height + 2 * slop)} ${unit}`
+  const slopSize = `hitSlop of ${round2(slop)} ${unit} on each side`
+  if (names.length === 1) {
+    return `${names.join('')} is ${size}; a ${slopSize} makes it ${made}, but the tree doesn't show hitSlop.`
+  }
+  const listed = names.slice(0, SLOP_NAMES).join(', ')
+  const more = names.length - SLOP_NAMES
+  return `${names.length} elements are ${size}: ${listed}${more > 0 ? `, and ${more} more` : ''}. A ${slopSize} makes each ${made}, but the tree doesn't show hitSlop.`
 }
 
 /**

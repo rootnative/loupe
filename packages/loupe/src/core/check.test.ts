@@ -278,6 +278,21 @@ describe('checkTouchTarget', () => {
     ])
   })
 
+  it('gives one warning line for the elements of one size', () => {
+    const buttons = [1, 2, 3, 4, 5, 6, 7].map((index) =>
+      node([index * 60, 100, 40, 40], {
+        label: `Icon ${index}`,
+        clickable: true,
+      }),
+    )
+    const result = checkTouchTarget(screen([root(buttons)]))
+
+    expect(result).toMatchObject({ passed: true, checked: 7, findings: [] })
+    expect(result.warnings).toEqual([
+      '7 elements are 40 × 40 dp: label "Icon 1", label "Icon 2", label "Icon 3", label "Icon 4", label "Icon 5", and 2 more. A hitSlop of 4 dp on each side makes each 48 × 48 dp, but the tree doesn\'t show hitSlop.',
+    ])
+  })
+
   it('finds a target under 40 dp on one axis, and takes half a pixel as rounding at 40', () => {
     const result = checkTouchTarget(
       screen([
