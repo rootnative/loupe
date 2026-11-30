@@ -153,6 +153,11 @@ export interface ElementResult {
 /** The errors that mean "not there yet": the wait goes on past them. */
 const PASSING = new Set(['not_idle', 'app_not_in_front'])
 
+/** True for an error of a read that means "not there yet". */
+export function isNotYet(error: unknown): error is LoupeError {
+  return error instanceof LoupeError && PASSING.has(error.code)
+}
+
 /**
  * Reads the screen until `find` gives an element, for up to `timeout` ms.
  * A screen that doesn't keep still, or another app in front, counts as
@@ -172,7 +177,7 @@ export async function waitForElement(
       const element = await find()
       if (element) return { element, reads, ms: Date.now() - start }
     } catch (error) {
-      if (!(error instanceof LoupeError && PASSING.has(error.code))) throw error
+      if (!isNotYet(error)) throw error
       lastError = error
     }
     const ms = Date.now() - start

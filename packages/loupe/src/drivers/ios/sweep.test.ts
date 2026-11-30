@@ -73,6 +73,17 @@ describe('iosSweepDriver', () => {
     ])
   })
 
+  it("reads the route of the app's probe", async () => {
+    const { context } = fakeContext(byCommand({}))
+    const { runner } = fakeRunner({
+      display: display('portrait', 402, 874),
+      tree: { tree: probeApp('ltr') },
+    })
+    const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], TIMING)
+
+    expect(await driver.probeRoute()).toBe('/centred/defect')
+  })
+
   it('stops the app for a reload, so the next link starts it', async () => {
     const { context, calls } = fakeContext(
       byCommand({ [`xcrun simctl terminate ${TARGET.udid} ${SAFARI}`]: {} }),

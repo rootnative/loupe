@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Fixed
+
+- **`sweep` waits until the app shows the route of each link.** It read the screen as soon as the screen kept still, so an app that was slow to change its route gave the check and the screenshot of the screen before, under the next link, with no warning. Now, when the app's probe gives its route, loupe reads the screen after each link until the probe shows the route of that link, for up to `waitTimeout`, and then waits until the screen keeps still. A screen whose route doesn't come gets `timeout`, and no check. So does a screen whose checked tree shows another route. Each screen in the report, and each failure in the result, has `route`: the route that the probe showed. When a screen shows no probe with a route, or loupe can't tell the route of a link (it knows the route of an Expo Go link), a warning names those links.
+
 ## [0.0.0-alpha.4] - 2026-11-30
 
 loupe drives the iOS simulator on a Mac. Each command works there but `pinch` and `drag --shot`, and the Expo helpers open your app in Expo Go there too.

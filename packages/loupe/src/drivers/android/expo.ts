@@ -1,14 +1,13 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { findElement } from '../../core/element'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
-import { type ProbeReport } from '../../core/probe'
+import { normalRoute, type ProbeReport } from '../../core/probe'
 import {
   CLOSE_BUTTON,
   EXPO_GO,
   type ExpoGoScreen,
   expoGoScreenOf,
   hasAppContent,
-  normalRoute,
 } from '../../expo/expo-go'
 import { forceStopAndroid } from './app-switch'
 import { type AndroidTarget } from './devices'

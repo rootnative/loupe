@@ -119,6 +119,11 @@ back at the end. Each variant name then ends with its direction:
   result also holds each contact sheet as an image.
 - A screen that loupe can't open or check gets its error in the report,
   and the sweep goes on.
+- When the app's probe gives its `route`, loupe waits after each link
+  until the probe shows the route of that link. Each screen in the report
+  then has `route`. A screen whose route doesn't come in `waitTimeout`
+  gets `timeout`, not a check. With no probe route, loupe can't tell that
+  a screen is the screen of its link: the warnings name those links.
 - A sweep can take minutes. Over MCP, it sends its progress after each
   screen. When you cancel it, it stops before the next screen and puts
   the orientation and the theme back. It then writes no report.

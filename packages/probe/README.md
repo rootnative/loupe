@@ -39,7 +39,8 @@ export default function App() {
 }
 ```
 
-Pass the current route, so that loupe can show it in a report:
+Pass the current route, so that loupe can wait for it after each link of a
+sweep, and show it in a report:
 
 ```tsx
 <LoupeProbe route={pathname} />

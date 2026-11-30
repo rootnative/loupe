@@ -3,6 +3,7 @@ import { recordedIosText } from '../testing/fixtures'
 import {
   describeProbe,
   isProbeLabel,
+  normalRoute,
   type ProbeReport,
   readProbe,
 } from './probe'
@@ -39,6 +40,17 @@ describe('isProbeLabel', () => {
     [undefined, false],
   ])('gives %j: %s', (label, result) => {
     expect(isProbeLabel(label)).toBe(result)
+  })
+})
+
+describe('normalRoute', () => {
+  it.each([
+    ['settings', '/settings'],
+    ['/settings/', '/settings'],
+    ['/settings?tab=1', '/settings'],
+    ['', '/'],
+  ])('normalRoute(%j) is %j', (route, normal) => {
+    expect(normalRoute(route)).toBe(normal)
   })
 })
 

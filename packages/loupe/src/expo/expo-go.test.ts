@@ -4,7 +4,6 @@ import {
   expoGoScreenOf,
   expoLink,
   hasAppContent,
-  normalRoute,
   routeOfLink,
   sdkWarning,
 } from './expo-go'
@@ -133,16 +132,7 @@ describe('routeOfLink', () => {
   })
 })
 
-describe('the route and the link', () => {
-  it.each([
-    ['settings', '/settings'],
-    ['/settings/', '/settings'],
-    ['/settings?tab=1', '/settings'],
-    ['', '/'],
-  ])('normalRoute(%j) is %j', (route, normal) => {
-    expect(normalRoute(route)).toBe(normal)
-  })
-
+describe('the link of a route', () => {
   it('opens the root with no path, and keeps the query of a route', () => {
     expect(expoLink(8081)).toBe('exp://127.0.0.1:8081')
     expect(expoLink(8081, '/')).toBe('exp://127.0.0.1:8081')

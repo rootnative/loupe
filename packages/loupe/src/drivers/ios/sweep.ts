@@ -25,6 +25,7 @@ import { captureIos } from './screenshot'
 import { flingToTopIos, scrollOnceIos } from './scroll'
 import { createSimctl } from './simctl'
 import { readThemeIos, restoreThemeIos, setThemeIos } from './theme'
+import { readIosUi } from './ui'
 import { waitStillIos } from './wait'
 
 export interface IosSweepTiming {
@@ -137,8 +138,10 @@ export function iosSweepDriver(
         )
       }
     },
+    probeRoute: async () =>
+      (await readIosUi(runner, target, app)).probe?.report?.route,
     check: async () => {
-      const { check, png } = await checkIos(
+      const { check, png, ui } = await checkIos(
         runner,
         target,
         app,
@@ -149,7 +152,7 @@ export function iosSweepDriver(
       if (!png) {
         throw new LoupeError('internal', 'The check took no screenshot.')
       }
-      return { check, png }
+      return { check, png, route: ui.probe?.report?.route }
     },
     capture: async () => (await captureIos(runner, target, app)).png,
     scroll: async () => {

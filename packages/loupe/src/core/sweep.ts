@@ -1,12 +1,15 @@
 import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { z } from 'zod'
 import { type ScreenCheck, screenCheckSchema } from './check'
 import { type CommandContext } from './context'
 import { contactSheet, type SheetCell } from './contact-sheet'
 import { ORIENTATIONS, type Orientation } from './display'
-import { ERROR_CODES, LoupeError } from './errors'
+import { ERROR_CODES, LoupeError, throwIfCancelled } from './errors'
 import { writeOutputFile } from './output-file'
 import { decodePng, encodePng, type Image, scaleDown } from './png'
+import { normalRoute } from './probe'
+import { DEFAULT_WAIT_INTERVAL, DEFAULT_WAIT_TIMEOUT, isNotYet } from './wait'
 
 /** The themes that a sweep can set. */
 export const SWEEP_THEMES = ['light', 'dark'] as const
@@ -60,8 +63,17 @@ export interface SweepDriver {
   setTheme(theme: SweepTheme): Promise<string[]>
   /** Waits until the screen keeps still; `timeout` when it doesn't. */
   waitStill(): Promise<void>
-  /** Runs the rules, and takes the screenshot of the checked screen. */
-  check(): Promise<{ check: ScreenCheck; png: Buffer }>
+  /**
+   * The route that the app's probe shows now. Undefined when the screen
+   * shows no probe with a route. Throws `not_idle` or `app_not_in_front`
+   * while loupe can't read the screen.
+   */
+  probeRoute(): Promise<string | undefined>
+  /**
+   * Runs the rules, and takes the screenshot of the checked screen. `route`
+   * is the route that the probe shows in the checked tree.
+   */
+  check(): Promise<{ check: ScreenCheck; png: Buffer; route?: string }>
   /** A screenshot alone, for a screen that loupe couldn't check. */
   capture(): Promise<Buffer>
   /**
@@ -98,6 +110,14 @@ export interface SweepInput {
   reloadEvery?: number
   /** Left out: only the direction that the app has, and loupe sets nothing. */
   directions?: readonly SweepDirection[]
+  /**
+   * The route that a link opens, or undefined when loupe can't tell. When
+   * the app's probe gives its route, loupe waits for that route after each
+   * link, and gives an error for a screen that shows another one.
+   */
+  routeOf?: (url: string) => string | undefined
+  /** Milliseconds for each screen to show the route of its link. */
+  routeTimeout?: number
 }
 
 export const sweepScreenSchema = z.object({
@@ -107,6 +127,12 @@ export const sweepScreenSchema = z.object({
       'The place of the link in the list, from 1: the number of its cell on each contact sheet, and of its screenshot file.',
     ),
   url: z.string(),
+  route: z
+    .string()
+    .optional()
+    .describe(
+      "The route that the app's probe showed on this screen: in the checked tree, or at the last read when loupe couldn't check the screen. Left out when the screen showed no probe with a route.",
+    ),
   variant: z
     .string()
     .describe(
@@ -237,19 +263,101 @@ async function failedScreen(
   return driver.capture().catch(() => undefined)
 }
 
+const sameRoute = (a: string, b: string) => normalRoute(a) === normalRoute(b)
+
+interface RouteWait {
+  timeout: number
+  signal?: AbortSignal
+  /** True once a screen of the sweep has shown a probe with a route. */
+  seen: boolean
+}
+
+function offRoute(
+  route: string,
+  shown: string | undefined,
+  ms: number,
+  lastError: LoupeError | undefined,
+): string {
+  const last =
+    shown === undefined
+      ? 'no read showed the probe with a route'
+      : `the probe showed ${shown}`
+  const why = lastError ? ` The last read said: ${lastError.message}` : ''
+  return `The link opened, but the app didn't show its route ${route} in ${ms} ms: ${last}.${why} A busy device can need a longer waitTimeout. When the app sends the link to another route, sweep the link of that route.`
+}
+
+/**
+ * Reads the screen until the app's probe shows `route`, for up to the
+ * timeout, and keeps the last route that the probe showed in the screen.
+ * Until a screen of the sweep has shown a probe with a route, a read with
+ * none ends the wait: the app can have no probe. After that, a screen with
+ * none is "not yet", as a loading screen is. Gives `timeout` when the route
+ * doesn't come.
+ */
+async function waitForRoute(
+  driver: SweepDriver,
+  screen: SweepScreen,
+  route: string,
+  wait: RouteWait,
+): Promise<void> {
+  const start = Date.now()
+  let lastError: LoupeError | undefined
+  for (;;) {
+    throwIfCancelled(wait.signal)
+    try {
+      const shown = await driver.probeRoute()
+      lastError = undefined
+      if (shown !== undefined) {
+        wait.seen = true
+        screen.route = shown
+        if (sameRoute(shown, route)) return
+      } else if (!wait.seen) {
+        return
+      }
+    } catch (error) {
+      if (!isNotYet(error)) throw error
+      lastError = error
+    }
+    const ms = Date.now() - start
+    if (ms >= wait.timeout) {
+      throw new LoupeError(
+        'timeout',
+        offRoute(route, screen.route, ms, lastError),
+      )
+    }
+    await sleep(DEFAULT_WAIT_INTERVAL)
+  }
+}
+
 /**
  * Runs `before`, waits until the screen keeps still, and checks it. Gives
- * the screenshot.
+ * the screenshot. When the probe in the checked tree shows a route other
+ * than `route`, the screen gets `timeout` and no check: the check is of
+ * another screen.
  */
 async function checkScreen(
   driver: SweepDriver,
   screen: SweepScreen,
+  route: string | undefined,
   before: () => Promise<void> = async () => {},
 ): Promise<Buffer | undefined> {
   try {
     await before()
     await driver.waitStill()
     const checked = await driver.check()
+    if (checked.route === undefined) delete screen.route
+    else screen.route = checked.route
+    if (
+      route !== undefined &&
+      checked.route !== undefined &&
+      !sameRoute(checked.route, route)
+    ) {
+      screen.error = {
+        code: 'timeout',
+        message: `The app's probe showed ${checked.route} when loupe checked the screen, not ${route}, the route of the link, so loupe gives no check of this screen.`,
+      }
+      return checked.png
+    }
     screen.check = checked.check
     screen.passed = checked.check.passed
     return checked.png
@@ -266,6 +374,7 @@ async function checkScreen(
 async function checkScrolled(
   driver: SweepDriver,
   screen: SweepScreen,
+  route: string | undefined,
 ): Promise<{ png?: Buffer } | undefined> {
   let scrolled: Scrolled | undefined
   try {
@@ -275,7 +384,7 @@ async function checkScrolled(
   }
   if (!scrolled) return undefined
 
-  const png = await checkScreen(driver, screen)
+  const png = await checkScreen(driver, screen, route)
   try {
     screen.warnings.push(...(await scrolled.back()))
   } catch (error) {
@@ -292,8 +401,36 @@ function outcomeOf(screen: SweepScreen): string {
   return screen.passed ? 'passed' : 'failed'
 }
 
+/** `link 3`, or `links 1, 4 and 7`. */
+function linksOf(numbers: ReadonlySet<number>): string {
+  const list = [...numbers].sort((a, b) => a - b)
+  return list.length === 1
+    ? `link ${list[0]}`
+    : `links ${list.slice(0, -1).join(', ')} and ${list.at(-1)}`
+}
+
+/** The warnings for the screens whose route loupe couldn't confirm. */
+function routeWarnings(
+  noProbe: ReadonlySet<number>,
+  unknown: ReadonlySet<number>,
+): string[] {
+  return [
+    ...(noProbe.size > 0
+      ? [
+          `The screens of ${linksOf(noProbe)} showed no probe with a route, so loupe couldn't confirm that each one was the screen of its link, not of the link before. Render <LoupeProbe route={pathname} /> of @rootnative/loupe-probe in the app, with the route that its router gives: then loupe waits for the route of each link.`,
+        ]
+      : []),
+    ...(unknown.size > 0
+      ? [
+          `loupe can't tell the route that ${linksOf(unknown)} open${unknown.size === 1 ? 's' : ''}, so it couldn't confirm that each screen was the one of its link, not of the link before. loupe knows the route of an Expo Go link: exp://…/--/<route>.`,
+        ]
+      : []),
+  ]
+}
+
 /**
- * Opens each link in each variant (direction × orientation × theme), waits until the
+ * Opens each link in each variant (direction × orientation × theme), waits
+ * until the app's probe shows the route of the link (`routeOf`) and the
  * screen keeps still, runs the rules and keeps the screenshot. With
  * `scroll`, it also checks each screen after one scroll down, then
  * scrolls back. With `reloadEvery`, it stops the app before each N-th
@@ -318,6 +455,8 @@ export async function sweep(
     scroll,
     reloadEvery,
     directions,
+    routeOf,
+    routeTimeout = DEFAULT_WAIT_TIMEOUT,
   }: SweepInput,
   { signal, progress }: Pick<CommandContext, 'signal' | 'progress'> = {},
 ): Promise<SweepReport> {
@@ -339,6 +478,9 @@ export async function sweep(
   let done = 0
   let opens = 0
   let coldNext = false
+  const routeWait: RouteWait = { timeout: routeTimeout, signal, seen: false }
+  const noProbeLinks = new Set<number>()
+  const unknownRouteLinks = new Set<number>()
 
   try {
     for (const direction of directionList) {
@@ -408,11 +550,15 @@ export async function sweep(
               ms: 0,
             })
 
+            const route = routeOf?.(url)
             const opened = Date.now()
             const top = screenOf(false)
-            const png = await checkScreen(driver, top, async () => {
+            const png = await checkScreen(driver, top, route, async () => {
               if (reload) await driver.reload()
               await driver.open(url, { cold, direction })
+              if (route !== undefined) {
+                await waitForRoute(driver, top, route, routeWait)
+              }
               if (orientations) await driver.rotate(orientation)
               if (themes) {
                 top.warnings.push(
@@ -421,12 +567,17 @@ export async function sweep(
               }
             })
             await keep(top, png, opened)
+            if (top.route !== undefined) routeWait.seen = true
+            if (routeOf && !top.error) {
+              if (route === undefined) unknownRouteLinks.add(index + 1)
+              else if (top.route === undefined) noProbeLinks.add(index + 1)
+            }
 
             let below: SweepScreen | undefined
             if (scroll && !top.error) {
               const began = Date.now()
               const screen = screenOf(true)
-              const shown = await checkScrolled(driver, screen)
+              const shown = await checkScrolled(driver, screen, route)
               if (shown) {
                 await keep(screen, shown.png, began)
                 below = screen
@@ -470,6 +621,7 @@ export async function sweep(
       })),
     )
   }
+  warnings.push(...routeWarnings(noProbeLinks, unknownRouteLinks))
 
   const report: SweepReport = {
     out: folder,

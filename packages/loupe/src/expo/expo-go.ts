@@ -1,4 +1,5 @@
 import { type Selector } from '../core/element'
+import { normalRoute } from '../core/probe'
 import { isExpoGoOverlay, type UiNode } from '../core/ui'
 import { type Platform } from '../core/units'
 
@@ -96,12 +97,6 @@ function onlyName(node: UiNode, name: string | undefined): boolean {
     !node.clickable &&
     !node.longClickable
   )
-}
-
-/** A route as the probe gives it: `settings/` and `/settings?tab=1` give `/settings`. */
-export function normalRoute(route: string): string {
-  const path = route.split(/[?#]/)[0] ?? ''
-  return `/${path.replace(/^\/+|\/+$/g, '')}`
 }
 
 /**

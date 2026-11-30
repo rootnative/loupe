@@ -22,7 +22,7 @@ import { selectDevice } from '../drivers/select'
 import { requireAppOnDevice } from '../drivers/android/foreground'
 import { androidSweepDriver } from '../drivers/android/sweep'
 import { requireAppJson } from '../expo/app-config'
-import { EXPO_GO, EXPO_GO_IOS, expoGoOf } from '../expo/expo-go'
+import { EXPO_GO, EXPO_GO_IOS, expoGoOf, routeOfLink } from '../expo/expo-go'
 import { DEFAULT_PORT, portField } from '../expo/metro'
 import { expoProject } from '../expo/rtl'
 
@@ -53,6 +53,7 @@ const failureSchema = sweepScreenSchema
   .pick({
     number: true,
     url: true,
+    route: true,
     variant: true,
     scrolled: true,
     reloaded: true,
@@ -143,7 +144,7 @@ export const sweepCommand = defineCommand({
         'Stop the app before each N-th link that the sweep opens, over all the variants, so the link starts it again: stacked screens slow an app down. In Expo Go, loupe then waits until the app shows the route of the link. Needs app. Left out: no restart.',
       ),
     waitTimeout: timeoutField.describe(
-      `How long each screen can take to keep still after its link opens, in ms. ${DEFAULT_WAIT_TIMEOUT} by default.`,
+      `How long each screen can take after its link opens, in ms: to show the route of the link when the app's probe gives its route, then to keep still. Each of the two waits gets this time. ${DEFAULT_WAIT_TIMEOUT} by default.`,
     ),
     app: appField.describe(
       'The package of the app under test. Then only that app opens the links. A real device needs it.',
@@ -193,6 +194,7 @@ export const sweepCommand = defineCommand({
       SWEEP_DIRECTIONS,
       'a direction',
     )
+    const waitTimeout = input.waitTimeout ?? DEFAULT_WAIT_TIMEOUT
     const sweepInput = {
       urls: input.url,
       orientations,
@@ -201,8 +203,9 @@ export const sweepCommand = defineCommand({
       scroll: input.scroll,
       reloadEvery: input.reloadEvery,
       directions,
+      routeOf: routeOfLink,
+      routeTimeout: waitTimeout,
     }
-    const waitTimeout = input.waitTimeout ?? DEFAULT_WAIT_TIMEOUT
     const selected = await selectDevice(context, input.device)
     const port = input.port ?? DEFAULT_PORT
     if (directions) {
@@ -257,6 +260,7 @@ export const sweepCommand = defineCommand({
         ({
           number,
           url,
+          route,
           variant,
           scrolled,
           reloaded,
@@ -270,6 +274,7 @@ export const sweepCommand = defineCommand({
           return {
             number,
             url,
+            route,
             variant,
             scrolled,
             reloaded,

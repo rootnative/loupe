@@ -18,6 +18,7 @@ import { captureAndroid } from './screenshot'
 import { type ThemeSetting } from '../../core/theme'
 import { flingToTopAndroid, scrollOnceAndroid } from './scroll'
 import { readThemeAndroid, restoreThemeAndroid, setThemeAndroid } from './theme'
+import { readAndroidUi } from './ui'
 import { waitStillAndroid } from './wait'
 
 export interface SweepTiming {
@@ -129,11 +130,19 @@ export function androidSweepDriver(
         )
       }
     },
+    probeRoute: async () =>
+      (await readAndroidUi(target, app)).probe?.report?.route,
     check: async () => {
-      const { check, png } = await checkAndroid(target, app, rules, {}, true)
+      const { check, png, ui } = await checkAndroid(
+        target,
+        app,
+        rules,
+        {},
+        true,
+      )
       if (!png)
         throw new LoupeError('internal', 'The check took no screenshot.')
-      return { check, png }
+      return { check, png, route: ui.probe?.report?.route }
     },
     capture: async () => (await captureAndroid(target, app)).png,
     scroll: async () => {

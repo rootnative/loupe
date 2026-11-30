@@ -3,14 +3,13 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { type CommandContext } from '../../core/context'
 import { findElement } from '../../core/element'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
-import { type ProbeReport } from '../../core/probe'
+import { normalRoute, type ProbeReport } from '../../core/probe'
 import {
   CLOSE_BUTTON,
   EXPO_GO_IOS,
   type ExpoGoScreen,
   expoGoScreenOf,
   hasAppContent,
-  normalRoute,
 } from '../../expo/expo-go'
 import { type IosTarget } from '../select'
 import { answerLinkAlert, openLinkIos } from './open-url'

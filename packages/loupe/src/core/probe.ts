@@ -37,6 +37,12 @@ export interface ProbeReading {
   warnings: string[]
 }
 
+/** A route as the probe gives it: `settings/` and `/settings?tab=1` give `/settings`. */
+export function normalRoute(route: string): string {
+  const path = route.split(/[?#]/)[0] ?? ''
+  return `/${path.replace(/^\/+|\/+$/g, '')}`
+}
+
 export function isProbeLabel(label: string | undefined): label is string {
   return label?.startsWith(PROBE_PREFIX) ?? false
 }

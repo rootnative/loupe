@@ -31,10 +31,13 @@ const link = (name: string) => `exp://127.0.0.1:8081/--/${name}`
 /**
  * The probe app's patterns of recorder round 6 on API 36, in portrait: a
  * link shows the screen of its pattern, and the screenshot never changes,
- * so the screen keeps still.
+ * so the screen keeps still. With `lag`, that many tree reads after each
+ * link still show the screen before it, as a slow app does.
  */
-function emulator() {
+function emulator(lag = 0) {
   let shown = ''
+  let before = ''
+  let lagging = 0
   const fixed = byCommand({
     'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
     [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
@@ -49,12 +52,18 @@ function emulator() {
     const args = call.args.slice(2).join(' ')
     const opened = /^shell am start .* -d '.*\/--\/(\S+)'( -p \S+)?$/.exec(args)
     if (opened) {
+      before = shown
       shown = opened[1]?.replace('/', '-') ?? ''
+      lagging = before ? lag : 0
       return recorded('api-36/extra/am-start-https.txt')
     }
     if (args === 'shell am force-stop host.exp.exponent') return {}
     if (args === 'shell pidof host.exp.exponent') return { code: 1 }
     if (args === 'exec-out uiautomator dump /dev/tty') {
+      if (lagging > 0) {
+        lagging -= 1
+        return recorded(`${STEP}/${before}.ui-tty.txt`)
+      }
       return recorded(`${STEP}/${shown}.ui-tty.txt`)
     }
     if (args === 'exec-out screencap -p') {
@@ -107,8 +116,8 @@ function expoGoEmulator(root: string) {
   return { context: { ...context, fetch }, calls }
 }
 
-async function swept(input: object) {
-  const { context, calls } = emulator()
+async function swept(input: object, lag = 0) {
+  const { context, calls } = emulator(lag)
   const result = await runCommand(registry, 'sweep', input, context)
   if (!result.ok) throw new Error(result.error.message)
   return { data: sweepCommand.output.parse(result.data), calls }
@@ -147,6 +156,7 @@ describe('sweep', { timeout: 30_000 }, () => {
         {
           number: 1,
           url: link('centred/defect'),
+          route: '/centred/defect',
           variant: 'portrait-light',
           screenshot: path.join(folder, 'portrait-light', '01.png'),
           rules: ['centred'],
@@ -189,6 +199,13 @@ describe('sweep', { timeout: 30_000 }, () => {
       false,
       true,
     ])
+    // Each screen showed the route of its link, as the probe gives it.
+    expect(report.screens.map((screen) => screen.route)).toEqual([
+      '/centred/defect',
+      '/centred/fixed',
+      '/overflow/defect',
+      '/overflow/fixed',
+    ])
     expect(report.screens[2]?.check?.results).toContainEqual(
       expect.objectContaining({ rule: 'overflow', passed: false }),
     )
@@ -201,6 +218,20 @@ describe('sweep', { timeout: 30_000 }, () => {
       width: 1080,
       height: 2400,
     })
+  })
+
+  it('waits until the probe shows the route of each link, so it checks no screen under the next link', async () => {
+    const folder = path.join(out, 'slow')
+    const { data } = await swept(
+      { url: [link('centred/defect'), link('overflow/defect')], out: folder },
+      2,
+    )
+
+    expect(data.failures).toMatchObject([
+      { number: 1, route: '/centred/defect', rules: ['centred'] },
+      { number: 2, route: '/overflow/defect', rules: ['overflow'] },
+    ])
+    expect(data.warnings).toEqual([])
   })
 
   it('runs only the rules of the list', async () => {

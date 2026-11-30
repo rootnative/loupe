@@ -78,6 +78,13 @@ interface Script {
   restartFor?: string[]
   /** The error of the switch to each direction. */
   directionErrors?: Record<string, LoupeError>
+  /**
+   * What the probe shows at each read after each link opens; the last one
+   * stays, and the check sees it too. An error throws.
+   */
+  probe?: Record<string, (string | undefined | LoupeError)[]>
+  /** The route of the checked tree of each link, when it differs. */
+  checkedRoute?: Record<string, string>
 }
 
 function fakeDriver(
@@ -93,6 +100,8 @@ function fakeDriver(
     reloadError,
     restartFor = [],
     directionErrors = {},
+    probe = {},
+    checkedRoute = {},
   }: Script = {},
   start: DeviceLook = { orientation: 'portrait', theme: 'light' },
 ) {
@@ -100,10 +109,17 @@ function fakeDriver(
   const look = { ...start }
   let url = ''
   let below = false
+  let reads = 0
+  let allReads = 0
+  const shownRoute = () => {
+    const last = probe[url]?.at(-1)
+    return typeof last === 'string' ? last : undefined
+  }
   const driver: SweepDriver = {
     look: async () => ({ ...start }),
     open: async (link, { cold, direction }) => {
       url = link
+      reads = 0
       calls.push(
         `open ${link}${cold ? ' cold' : ''}${cold && direction ? ` ${direction}` : ''}`,
       )
@@ -131,12 +147,21 @@ function fakeDriver(
       const error = errors[url]
       if (error) throw error
     },
+    probeRoute: async () => {
+      const answers = probe[url] ?? [undefined]
+      const answer = answers[Math.min(reads, answers.length - 1)]
+      reads += 1
+      allReads += 1
+      if (answer instanceof LoupeError) throw answer
+      return answer
+    },
     check: async () => ({
       check: checkOf(
         look.orientation,
         !(below ? defectsBelow : defects).includes(url),
       ),
       png: shot(),
+      route: checkedRoute[url] ?? shownRoute(),
     }),
     capture: async () => {
       if (noCapture) throw new LoupeError('app_not_in_front', 'Not in front.')
@@ -164,7 +189,7 @@ function fakeDriver(
       return restore
     },
   }
-  return { driver, calls }
+  return { driver, calls, probeReads: () => allReads }
 }
 
 function pixel(file: string, x: number, y: number): number[] {
@@ -681,5 +706,150 @@ describe('sweep, progress and cancel', () => {
       sweep(driver, { urls: [A, B], out: path.join(out, 'cancel-inside') }),
     ).rejects.toMatchObject({ code: 'cancelled' })
     expect(calls).toEqual([`open ${A}`, 'restore portrait light false false'])
+  })
+})
+
+/** The route of a test link: `/a` for `app://a`, and none for another scheme. */
+const routeOf = (link: string) =>
+  link.startsWith('app://') ? `/${link.slice('app://'.length)}` : undefined
+
+describe('sweep, the route of each link', () => {
+  it('waits until the probe shows the route of the link, and keeps the route in the screen', async () => {
+    const { driver, probeReads } = fakeDriver({
+      probe: { [A]: ['/a'], [B]: ['/a', '/a', '/b'] },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'route'),
+      routeOf,
+    })
+
+    expect(report.screens).toMatchObject([
+      { number: 1, route: '/a', passed: true },
+      { number: 2, route: '/b', passed: true },
+    ])
+    expect(probeReads()).toBe(4)
+    expect(report.warnings).toEqual([])
+  })
+
+  it('reads again past a screen it cannot read, and past one with no probe after a probe showed', async () => {
+    const { driver } = fakeDriver({
+      probe: {
+        [A]: ['/a'],
+        [B]: [new LoupeError('not_idle', 'The screen moves.'), undefined, '/b'],
+      },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'route-not-yet'),
+      routeOf,
+    })
+
+    expect(report.screens[1]).toMatchObject({ route: '/b', passed: true })
+  })
+
+  it('gives timeout to a screen whose route does not come, and goes on', async () => {
+    const C = 'app://c'
+    const { driver } = fakeDriver({
+      probe: { [A]: ['/a'], [B]: ['/a'], [C]: ['/c'] },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B, C],
+      out: path.join(out, 'route-timeout'),
+      routeOf,
+      routeTimeout: 300,
+    })
+
+    expect(report.screens[1]).toMatchObject({
+      number: 2,
+      route: '/a',
+      passed: false,
+      error: {
+        code: 'timeout',
+        message: expect.stringContaining(
+          "The link opened, but the app didn't show its route /b in",
+        ),
+      },
+    })
+    expect(report.screens[1]?.error?.message).toContain('the probe showed /a.')
+    expect(report.screens[1]?.check).toBeUndefined()
+    expect(report.screens[1]?.screenshot).toBeDefined()
+    expect(report.screens[2]).toMatchObject({ route: '/c', passed: true })
+  })
+
+  it('gives no check of a screen whose checked tree shows another route', async () => {
+    const { driver } = fakeDriver({
+      probe: { [A]: ['/a'] },
+      checkedRoute: { [A]: '/b' },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A],
+      out: path.join(out, 'route-moved'),
+      routeOf,
+    })
+
+    expect(report.screens[0]).toMatchObject({
+      route: '/b',
+      passed: false,
+      error: {
+        code: 'timeout',
+        message: expect.stringContaining(
+          'showed /b when loupe checked the screen, not /a',
+        ),
+      },
+    })
+    expect(report.screens[0]?.check).toBeUndefined()
+    expect(report.screens[0]?.screenshot).toBeDefined()
+  })
+
+  it('waits for no route when the app shows no probe, and names the links it could not confirm', async () => {
+    const { driver, probeReads } = fakeDriver()
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'route-no-probe'),
+      routeOf,
+    })
+
+    expect(report.passed).toBe(true)
+    expect(probeReads()).toBe(2)
+    expect(report.screens[0]).not.toHaveProperty('route')
+    expect(report.warnings).toEqual([
+      expect.stringMatching(
+        /^The screens of links 1 and 2 showed no probe with a route, so loupe couldn't confirm/,
+      ),
+    ])
+  })
+
+  it('names the links whose route loupe cannot tell', async () => {
+    const { driver, probeReads } = fakeDriver({ probe: { [A]: ['/a'] } })
+
+    const report = await sweep(driver, {
+      urls: [A, 'https://example.com/'],
+      out: path.join(out, 'route-unknown'),
+      routeOf,
+    })
+
+    expect(probeReads()).toBe(1)
+    expect(report.warnings).toEqual([
+      expect.stringMatching(/^loupe can't tell the route that link 2 opens,/),
+    ])
+  })
+
+  it('reads no probe with no routeOf', async () => {
+    const { driver, probeReads } = fakeDriver({ probe: { [A]: ['/a'] } })
+
+    const report = await sweep(driver, {
+      urls: [A],
+      out: path.join(out, 'route-none'),
+    })
+
+    expect(probeReads()).toBe(0)
+    expect(report.screens[0]?.route).toBe('/a')
+    expect(report.warnings).toEqual([])
   })
 })
