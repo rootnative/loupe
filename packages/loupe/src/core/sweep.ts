@@ -170,7 +170,7 @@ export const sweepScreenSchema = z.object({
   reloaded: z
     .boolean()
     .describe(
-      'True when loupe stopped the app before this link, so the link started it again.',
+      'True when loupe stopped the app before this link, so the link started it again: each N-th link with reloadEvery, and a link to the root while the app showed another route (such a link moves no app).',
     ),
   passed: z
     .boolean()
@@ -373,6 +373,30 @@ async function waitForRoute(
     }
     await sleep(DEFAULT_WAIT_INTERVAL)
   }
+}
+
+/**
+ * True for a link to the root while the app's probe shows another route.
+ * Such a link doesn't move an Expo Router app (the root link with and
+ * with no `/--/`), so the sweep starts the app again on it, as a restart
+ * of `reloadEvery` does. A screen that loupe can't read now gives false.
+ */
+async function showsAnotherRouteThanRoot(
+  driver: SweepDriver,
+  route: string,
+  wait: RouteWait,
+): Promise<boolean> {
+  if (!sameRoute(route, '/')) return false
+  let shown: string | undefined
+  try {
+    shown = await driver.probeRoute()
+  } catch (error) {
+    if (error instanceof LoupeError) return false
+    throw error
+  }
+  if (shown === undefined) return false
+  wait.seen = true
+  return !sameRoute(shown, '/')
 }
 
 /** A warning when the screen didn't change after the link. */
@@ -639,10 +663,13 @@ export async function sweep(
               })
               continue
             }
+            const route = routeOf?.(url)
             const reload =
-              reloadEvery !== undefined &&
-              opens > 0 &&
-              opens % reloadEvery === 0
+              (reloadEvery !== undefined &&
+                opens > 0 &&
+                opens % reloadEvery === 0) ||
+              (route !== undefined &&
+                (await showsAnotherRouteThanRoot(driver, route, routeWait)))
             opens += 1
             const cold = reload || coldNext
             coldNext = false
@@ -657,7 +684,6 @@ export async function sweep(
               ms: 0,
             })
 
-            const route = routeOf?.(url)
             // With no probe route to wait for, loupe waits until the screen
             // changes. A cold open shows no screen of the link before, and
             // the same link again can show the same screen.

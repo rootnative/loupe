@@ -123,7 +123,7 @@ export function androidSweepDriver(
       if (!app) {
         throw new LoupeError(
           'invalid_input',
-          'A sweep with reloadEvery needs app: the package that loupe stops.',
+          'A restart of the app in a sweep (reloadEvery, or a link to the root while the app shows another route) needs app: the package that loupe stops.',
         )
       }
       await forceStopAndroid(target, app)

@@ -1182,3 +1182,48 @@ describe('sweep, the orientation of a variant', () => {
     })
   })
 })
+
+describe('sweep, a link to the root', () => {
+  const ROOT = 'app://'
+
+  it('stops the app and opens the link cold while the probe shows another route', async () => {
+    const { driver, calls } = fakeDriver({
+      probe: { [A]: ['/a'], [ROOT]: ['/'] },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, ROOT],
+      out: path.join(out, 'root'),
+      routeOf,
+    })
+
+    expect(calls).toEqual([
+      `open ${A}`,
+      'reload',
+      `open ${ROOT} cold probe`,
+      'restore portrait light false false',
+    ])
+    expect(report.screens[1]).toMatchObject({
+      url: ROOT,
+      route: '/',
+      reloaded: true,
+      passed: true,
+    })
+  })
+
+  it('opens it warm when the app shows the root, or no probe route', async () => {
+    // Before the first link, the app is on the root.
+    const onRoot = fakeDriver({ probe: { '': ['/'], [ROOT]: ['/'] } })
+    const noProbe = fakeDriver()
+
+    for (const { driver, calls } of [onRoot, noProbe]) {
+      await sweep(driver, {
+        urls: [ROOT],
+        out: path.join(out, 'root-warm'),
+        routeOf,
+      })
+
+      expect(calls).not.toContain('reload')
+    }
+  })
+})

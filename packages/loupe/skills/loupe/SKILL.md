@@ -125,6 +125,9 @@ back at the end. Each variant name then ends with its direction:
   result also holds each contact sheet as an image.
 - A screen that loupe can't open or check gets its error in the report,
   and the sweep goes on.
+- A link to the root doesn't move an Expo Router app that shows another
+  route. When the probe shows another route, loupe stops the app and opens
+  the root link cold, and the screen has `reloaded`. That needs `app`.
 - A screen that never keeps still, such as one with a loading indicator,
   gets its check with a warning when the probe showed the route of its
   link. With no probe route, it gets `timeout` and no check.
