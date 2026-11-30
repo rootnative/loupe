@@ -13,12 +13,6 @@ cutouts, and edges, in dp (pt on iOS). Your agent can then say "pass" or
 > in front, or `com.apple.springboard` for the home screen. A new version
 > can change the commands, their options, and their JSON.
 
-
-
-
-
-
-
 ## What you need
 
 - Node.js 20.19 or later.
@@ -87,6 +81,7 @@ Code:
 
 ```sh
 npm install --save-dev @rootnative/loupe
+mkdir -p .claude/skills
 cp -R node_modules/@rootnative/loupe/skills/loupe .claude/skills/
 ```
 
@@ -100,8 +95,8 @@ npx @rootnative/loupe rotate landscape-left
 npx @rootnative/loupe check --app host.exp.exponent
 ```
 
-Run `loupe --help` for the commands, and `loupe <command> --help` for the
-options of one command.
+Run `npx @rootnative/loupe --help` for the commands, and
+`npx @rootnative/loupe <command> --help` for the options of one command.
 
 To check many screens in one call:
 

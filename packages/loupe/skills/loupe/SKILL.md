@@ -1,21 +1,24 @@
 ---
 name: loupe
-description: Check the layout of a mobile app on an Android emulator or device with the loupe tools, and get numbers in dp, not guesses from a screenshot. Use it when you check or fix how a screen looks in portrait or landscape, light or dark, LTR or RTL, near the system bars, the cutout, or the screen edges.
+description: Check the layout of a mobile app on an Android emulator or device, or an iOS simulator, with the loupe tools, and get numbers in dp (pt on iOS), not guesses from a screenshot. Use it when you check or fix how a screen looks in portrait or landscape, light or dark, LTR or RTL, near the system bars, the cutout, or the screen edges.
 ---
 
 # loupe
 
-loupe drives an Android emulator or device and measures each screen of your
-app. It gives you exact numbers: element frames, safe areas, cutouts, and
-edges. Use them to say "pass" or "fail" with evidence.
+loupe drives an Android emulator or device, or an iOS simulator, and
+measures each screen of your app. It gives you exact numbers: element
+frames, safe areas, cutouts, and edges. Use them to say "pass" or "fail"
+with evidence.
 
 Each loupe tool gives JSON. Each input field has a description in the tool's
 schema, so this skill doesn't repeat them. loupe works on Android 11
-(API level 30) and later.
+(API level 30) and later, and on an iOS simulator with iOS 18.5 and later.
+It doesn't drive an iPhone.
 
 ## Ask the user first
 
-- Ask before you start an emulator. Don't start one on your own.
+- Ask before you start an emulator or a simulator. Don't start one on your
+  own.
 - Ask before you open an app or a link on a device, unless the user asked
   for that run.
 - On a real phone, give `app` in each call. loupe then reads the screen
@@ -75,9 +78,9 @@ schema, so this skill doesn't repeat them. loupe works on Android 11
 
 ## Units
 
-- Each position and size is in dp, from the top-left corner of the
-  current orientation.
-- Each reading gives `scale`: the pixels in one dp.
+- Each position and size is in dp (pt on iOS), from the top-left corner of
+  the current orientation.
+- Each reading gives `scale`: the pixels in one dp or pt.
 - Each screenshot is upright, in each orientation.
 
 ## Check one screen
@@ -147,7 +150,8 @@ To check `mirrored`:
   success: the data has each finding. The CLI exits with 1 for it.
 - Each finding has the `element`, a `message`, and `details` in dp.
 - `safeAreaSource` says where the safe area came from: `probe` (the app's
-  own numbers) or `dumpsys` (the system's numbers).
+  own numbers), `dumpsys` (Android's numbers), or `none` (an iOS screen with
+  no probe, where the `inset` rule doesn't run).
 - A `warnings` line says where loupe isn't sure. Read it before you decide.
 - After a fix, reload the app and check the same screen again, in the same
   orientation.
@@ -157,7 +161,9 @@ To check `mirrored`:
 `@rootnative/loupe-probe` gives loupe the app's own safe area, layout
 direction, colour scheme, and route. Render `<LoupeProbe route={path} />`
 once, inside your `SafeAreaProvider`. It renders nothing in a release
-build. Without it, loupe takes the safe area from Android.
+build. Without it, loupe takes the safe area from Android. iOS gives loupe
+no safe area: with no probe, `insets` gives `unsupported`, and `check`
+skips the `inset` rule with a warning.
 
 ## Errors
 
@@ -166,10 +172,10 @@ to do. The codes:
 
 | Code | What to do |
 |---|---|
-| `no_device` | Ask the user to start an emulator or to connect a phone. |
+| `no_device` | Ask the user to start an emulator or a simulator, or to connect an Android phone. |
 | `device_ambiguous` | Run `devices`, then give `device`. |
 | `device_unavailable` | The device is offline, not authorized, or still booting. Wait, or ask the user. |
-| `tool_missing` | loupe can't find adb. Ask the user to set `ANDROID_HOME`. |
+| `tool_missing` | loupe can't find adb, Xcode's `xcrun`, or its iOS runner. The message names which. For adb, ask the user to set `ANDROID_HOME`. For `xcrun`, ask the user to install Xcode. |
 | `tool_failed` | adb or Metro failed. Read the message: for a bundle, it gives Metro's error. |
 | `app_not_in_front` | Another app or a dialog is in front. Run `dismiss` for a dialog or a sheet, or `foreground` for the app. |
 | `not_idle` | The screen didn't keep still long enough to read it. Run `wait` with `still`, then try again. An animation that never stops, or a long one, keeps a screen from loupe: take a screenshot, wait until it ends, or open another route. |
