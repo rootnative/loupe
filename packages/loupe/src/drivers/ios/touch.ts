@@ -11,15 +11,13 @@ import { type WaitInput, type Waited } from '../../core/wait'
 import { type IosTarget } from '../select'
 import { readIosDisplay, requireIosApp } from './display'
 import { withRunner } from './runner'
-import { type RunnerClient, type RunnerRequest } from './runner-client'
+import {
+  EVENT_TIMEOUT_MS,
+  type RunnerClient,
+  type RunnerRequest,
+} from './runner-client'
 import { readIosUi } from './ui'
 import { waitAfterActionIos } from './wait'
-
-/**
- * XCUITest answers a touch only after the app is idle, and an app with an
- * animation can keep it waiting.
- */
-const TOUCH_TIMEOUT_MS = 60_000
 
 /**
  * The point to touch: the one in the input, or the centre of the element
@@ -56,7 +54,7 @@ async function touchIos(
   const pixels = [pixelsOnScreen(display, at, 'pt')]
   await runner.request(
     { ...request, app, x: at.x, y: at.y },
-    { timeout: (duration ?? 0) + TOUCH_TIMEOUT_MS },
+    { timeout: (duration ?? 0) + EVENT_TIMEOUT_MS },
   )
   return {
     orientation: display.orientation,
@@ -141,7 +139,7 @@ async function moveIos(
       velocity: (distance * 1000) / Math.max(moveMs, 1),
       holdEndMs,
     },
-    { timeout: pressMs + moveMs + holdEndMs + TOUCH_TIMEOUT_MS },
+    { timeout: pressMs + moveMs + holdEndMs + EVENT_TIMEOUT_MS },
   )
   return {
     orientation: display.orientation,

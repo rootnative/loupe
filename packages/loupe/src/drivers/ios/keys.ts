@@ -2,7 +2,7 @@ import { LoupeError } from '../../core/errors'
 import { type KeyName } from '../../core/keys'
 import { type IosTarget } from '../select'
 import { readIosDisplay } from './display'
-import { type RunnerClient } from './runner-client'
+import { EVENT_TIMEOUT_MS, type RunnerClient } from './runner-client'
 
 /** The keys of the iPhone keyboard, as the characters XCUITest types. */
 const TYPED: Partial<Record<KeyName, string>> = {
@@ -13,8 +13,7 @@ const TYPED: Partial<Record<KeyName, string>> = {
   delete: '\b',
 }
 
-/** XCUITest types one key at a time, and waits until the app is idle. */
-const TYPE_TIMEOUT_MS = 60_000
+/** XCUITest types one key at a time. */
 const PER_CHARACTER_MS = 200
 
 /**
@@ -59,7 +58,7 @@ async function typeChars(
   try {
     await runner.request(
       { cmd: 'type', app, text },
-      { timeout: TYPE_TIMEOUT_MS + text.length * PER_CHARACTER_MS },
+      { timeout: EVENT_TIMEOUT_MS + text.length * PER_CHARACTER_MS },
     )
   } catch (error) {
     throw withFocusAdvice(error, target, app)

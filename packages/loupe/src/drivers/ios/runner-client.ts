@@ -9,6 +9,21 @@ import { LoupeError } from '../../core/errors'
  */
 const REQUEST_TIMEOUT_MS = 120_000
 
+/**
+ * After XCUITest sends an event, it waits up to this long for the app to go
+ * idle, then goes on with no error ("App animations complete notification
+ * not received, will attempt to continue").
+ */
+export const XCTEST_IDLE_WAIT_MS = 60_000
+
+/**
+ * How long loupe waits for the answer to a request that sends an event: a
+ * touch, a key, a turn, the home button or an app switch. A limit equal to
+ * XCUITest's idle wait ran out 1.2 s before the answer of a tap that
+ * worked, so this one also gives the event 30 s on a busy Mac.
+ */
+export const EVENT_TIMEOUT_MS = XCTEST_IDLE_WAIT_MS + 30_000
+
 /** One request to the runner: a command and its fields. */
 export interface RunnerRequest {
   cmd: string

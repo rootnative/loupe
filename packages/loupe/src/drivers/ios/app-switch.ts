@@ -3,7 +3,7 @@ import { LoupeError } from '../../core/errors'
 import { untilElapsed } from '../../core/wait'
 import { type IosTarget } from '../select'
 import { isInFrontIos, readIosDisplay, SPRINGBOARD } from './display'
-import { type RunnerClient } from './runner-client'
+import { EVENT_TIMEOUT_MS, type RunnerClient } from './runner-client'
 
 /**
  * The ways back to the front on iOS. activate: XCUITest's `activate()`,
@@ -37,8 +37,6 @@ const SWITCH_TIMEOUT_MS = 10_000
  */
 const HOME_AGAIN_MS = 3000
 const POLL_MS = 250
-/** XCUITest waits until the app is idle before it answers. */
-const REQUEST_TIMEOUT_MS = 60_000
 
 /** Reads until `test` gives true, for `limit` ms at most. */
 async function untilTrue(
@@ -78,7 +76,7 @@ export async function foregroundIos(
   await runner.request(
     way === 'home' ? { cmd: 'home' } : { cmd: 'activate', app },
     {
-      timeout: REQUEST_TIMEOUT_MS,
+      timeout: EVENT_TIMEOUT_MS,
     },
   )
   if (!(await until(runner, app, true))) {
@@ -121,7 +119,7 @@ export async function backgroundIos(
   }
   await readIosDisplay(runner, target, app)
   const pressHome = () =>
-    runner.request({ cmd: 'home' }, { timeout: REQUEST_TIMEOUT_MS })
+    runner.request({ cmd: 'home' }, { timeout: EVENT_TIMEOUT_MS })
   const left = async () => !(await isInFrontIos(runner, app))
   await pressHome()
   const home = Date.now()

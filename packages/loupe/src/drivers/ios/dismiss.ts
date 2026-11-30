@@ -14,7 +14,7 @@ import { type UiNode } from '../../core/ui'
 import { type Point, rectCentre, round2 } from '../../core/units'
 import { type IosTarget } from '../select'
 import { SPRINGBOARD } from './display'
-import { type RunnerClient } from './runner-client'
+import { EVENT_TIMEOUT_MS, type RunnerClient } from './runner-client'
 import { iosTreeOf, readIosUi } from './ui'
 
 /**
@@ -31,9 +31,6 @@ const CLOSERS = [
   "Don't Allow",
   'No',
 ]
-
-/** XCUITest answers a tap after the app is idle. */
-const TAP_TIMEOUT_MS = 60_000
 
 interface Found {
   layer: Layer
@@ -208,7 +205,7 @@ export async function dismissIos(
     const start = Date.now()
     await runner.request(
       { cmd: 'tap', app: close.app, ...close.point },
-      { timeout: TAP_TIMEOUT_MS },
+      { timeout: EVENT_TIMEOUT_MS },
     )
     for (;;) {
       const now = await topLayer(runner, target, app)

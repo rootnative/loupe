@@ -6,7 +6,7 @@ import {
 } from '../../core/display'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { type IosTarget } from '../select'
-import { type RunnerClient } from './runner-client'
+import { EVENT_TIMEOUT_MS, type RunnerClient } from './runner-client'
 
 /** The bundle id of the home screen. */
 export const SPRINGBOARD = 'com.apple.springboard'
@@ -24,12 +24,6 @@ const LANDSCAPE: Readonly<Record<string, Orientation>> = {
   landscapeLeft: 'landscape-left',
   landscapeRight: 'landscape-right',
 }
-
-/**
- * XCUITest waits until the app in front is idle before it answers a new
- * orientation, and that wait was 13 s once after a cold start of Safari.
- */
-const SET_TIMEOUT_MS = 60_000
 
 interface Size {
   width: number
@@ -290,7 +284,7 @@ export async function setDeviceOrientation(
 ): Promise<void> {
   await runner.request(
     { cmd: 'orientation', set: DEVICE[orientation] },
-    { timeout: SET_TIMEOUT_MS },
+    { timeout: EVENT_TIMEOUT_MS },
   )
 }
 
@@ -325,7 +319,7 @@ export async function rotateIos(
   const set = (to: Orientation) =>
     runner.request(
       { cmd: 'orientation', set: DEVICE[to] },
-      { timeout: SET_TIMEOUT_MS },
+      { timeout: EVENT_TIMEOUT_MS },
     )
 
   const before = await readIosScreen(runner, target, app)
