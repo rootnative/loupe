@@ -124,11 +124,11 @@ function fakeDriver(
   }
   const driver: SweepDriver = {
     look: async () => ({ ...start }),
-    open: async (link, { cold, direction }) => {
+    open: async (link, { cold, direction, probe }) => {
       url = link
       reads = 0
       calls.push(
-        `open ${link}${cold ? ' cold' : ''}${cold && direction ? ` ${direction}` : ''}`,
+        `open ${link}${cold ? ' cold' : ''}${cold && direction ? ` ${direction}` : ''}${cold && probe ? ' probe' : ''}`,
       )
     },
     setDirection: async (direction) => {
@@ -967,5 +967,60 @@ describe('sweep, a screen with no probe route', () => {
 
     expect(watched()).toEqual({ befores: 2, changes: 0 })
     expect(report.passed).toBe(true)
+  })
+})
+
+describe('sweep, a restart', () => {
+  it('opens cold with the probe, and waits longer for the route', async () => {
+    const { driver, calls } = fakeDriver({
+      probe: { [A]: ['/a'], [B]: [undefined, undefined, undefined, '/b'] },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'restart'),
+      routeOf,
+      reloadEvery: 1,
+      routeTimeout: 300,
+      restartTimeout: 5000,
+    })
+
+    expect(calls).toEqual([
+      `open ${A}`,
+      'reload',
+      `open ${B} cold probe`,
+      'restore portrait light false false',
+    ])
+    expect(report.screens[1]).toMatchObject({
+      reloaded: true,
+      route: '/b',
+      passed: true,
+    })
+  })
+
+  it('gives timeout when the route does not come after a restart', async () => {
+    const { driver } = fakeDriver({
+      probe: { [A]: ['/a'], [B]: [undefined] },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'restart-timeout'),
+      routeOf,
+      reloadEvery: 1,
+      restartTimeout: 300,
+    })
+
+    expect(report.screens[1]).toMatchObject({
+      reloaded: true,
+      passed: false,
+      error: {
+        code: 'timeout',
+        message: expect.stringMatching(
+          /^The app started again, but it didn't show the route of the link, \/b, in \d+ ms: no read showed the probe with a route\./,
+        ),
+      },
+    })
+    expect(report.screens[1]?.check).toBeUndefined()
   })
 })

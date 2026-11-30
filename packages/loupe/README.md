@@ -124,8 +124,9 @@ screen that failed. At the end, loupe puts the orientation and the theme
 back. When the app's probe gives its `route`, loupe waits after each link
 until the app shows the route of that link, so each check is of the right
 screen. With no probe route, loupe waits only until the screen changes
-after each link. For a long list, `--reload-every 10` stops the app before each 10th
-link, so stacked screens don't slow it down. In Expo Go,
+after each link. For a long list, `--reload-every 10` stops the app before
+each 10th link, so stacked screens don't slow it down. After each restart,
+loupe waits up to 2 minutes for the route of the link. In Expo Go,
 `--direction ltr,rtl` checks each screen in both layout directions: loupe
 sets each one in `app.json`, as `expo-rtl` does, and puts the file back at
 the end.

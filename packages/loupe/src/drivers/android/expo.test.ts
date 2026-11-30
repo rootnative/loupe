@@ -53,6 +53,45 @@ describe('showInExpoGo', () => {
     expect(shown.probe?.route).toBe('/appstate')
     expect(calls.filter((call) => call.args.includes('am'))).toHaveLength(3)
   })
+
+  it('waits for the probe when the app had one before the stop', async () => {
+    // A splash screen of the app, with content and no probe yet.
+    const splash = {
+      stdout: recordedText('api-36/expo/open/shown.ui-tty.txt').replace(
+        "content-desc='loupe:",
+        "content-desc='splash:",
+      ),
+    }
+    const dump = `${ADB} exec-out uiautomator dump /dev/tty`
+    const table = byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [`${ADB} shell dumpsys window displays`]: recorded(DISPLAYS),
+      [dump]: [splash, splash, recorded('api-36/expo/open/shown.ui-tty.txt')],
+    })
+    const { context, calls } = fakeContext((call) =>
+      call.args.includes('am')
+        ? recorded('api-36/extra/am-start-https.txt')
+        : table(call),
+    )
+    const target = await selectAndroidDevice(context)
+
+    const shown = await showInExpoGo(target, {
+      link: 'exp://127.0.0.1:8081/--/appstate',
+      route: '/appstate',
+      timeout: 10_000,
+      probe: true,
+    })
+
+    expect(shown.probe?.route).toBe('/appstate')
+    // No still wait on the splash screen: it isn't the app.
+    expect(
+      calls.filter((call) => call.args.includes('screencap')),
+    ).toHaveLength(0)
+    expect(
+      calls.filter((call) => call.args.join(' ').endsWith('dump /dev/tty')),
+    ).toHaveLength(3)
+  })
 })
 
 describe('forceStopExpoGo', () => {

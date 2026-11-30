@@ -1,6 +1,7 @@
 import { type RuleName } from '../../core/check'
 import { LoupeError } from '../../core/errors'
 import {
+  RESTART_TIMEOUT,
   type SweepDirection,
   type SweepDriver,
   type SweepMetro,
@@ -30,7 +31,7 @@ export interface SweepTiming {
   waitTimeout: number
   /** Milliseconds to wait for the screen to turn. Default: 5000. */
   rotateTimeout?: number
-  /** Milliseconds for Expo Go to show the app after a restart. Default: 120000. */
+  /** Milliseconds for Expo Go to show the app after a restart. Default: `RESTART_TIMEOUT`. */
   coldTimeout?: number
 }
 
@@ -55,18 +56,28 @@ export function androidSweepDriver(
   target: AndroidTarget,
   app: string | undefined,
   rules: readonly RuleName[],
-  { waitTimeout, rotateTimeout = 5000, coldTimeout = 120_000 }: SweepTiming,
+  {
+    waitTimeout,
+    rotateTimeout = 5000,
+    coldTimeout = RESTART_TIMEOUT,
+  }: SweepTiming,
   metro?: SweepMetro,
 ): SweepDriver {
   let lastUrl: string | undefined
+  let lastProbe = false
 
   /** Opens the link in a stopped Expo Go, and waits for the app. */
-  const openCold = (url: string, direction?: SweepDirection) =>
+  const openCold = (
+    url: string,
+    direction: SweepDirection | undefined,
+    probe: boolean,
+  ) =>
     showInExpoGo(target, {
       link: url,
       route: routeOfLink(url),
       direction,
       timeout: coldTimeout,
+      probe,
     })
 
   const needMetro = (): SweepMetro => {
@@ -84,12 +95,13 @@ export function androidSweepDriver(
       orientation: (await readAndroidDisplay(target)).orientation,
       theme: await readThemeAndroid(target),
     }),
-    open: async (url, { cold, direction }) => {
+    open: async (url, { cold, direction, probe = false }) => {
       lastUrl = url
+      lastProbe = probe
       // A cold Expo Go shows its loading screen, can lose the link, and the
       // app can show its first route before the one of the link.
       if (cold && app === EXPO_GO) {
-        await openCold(url, direction)
+        await openCold(url, direction, probe)
         return
       }
       await openUrlAndroid(target, url, app)
@@ -184,7 +196,9 @@ export function androidSweepDriver(
             const change = await switchRtl(metro.context, metro.port, 'off')
             if (!change.changed) return
             await forceStopAndroid(target, EXPO_GO)
-            if (lastUrl) await openCold(lastUrl, directionOf(change))
+            if (lastUrl) {
+              await openCold(lastUrl, directionOf(change), lastProbe)
+            }
           })
         : []),
     ],

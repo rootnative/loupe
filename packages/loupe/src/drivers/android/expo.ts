@@ -84,6 +84,11 @@ interface ShowOptions {
   timeout: number
   /** How long after an open loupe opens the link again. */
   openAgain?: number
+  /**
+   * True when the app showed the probe before a stop: loupe then waits for
+   * the probe, and takes no screen with no probe for the app.
+   */
+  probe?: boolean
 }
 
 /** The tree of Expo Go, or undefined while uiautomator can't read it. */
@@ -128,7 +133,14 @@ export async function probeRouteInExpoGo(
  */
 export async function showInExpoGo(
   target: AndroidTarget,
-  { link, route, direction, timeout, openAgain = OPEN_AGAIN_MS }: ShowOptions,
+  {
+    link,
+    route,
+    direction,
+    timeout,
+    openAgain = OPEN_AGAIN_MS,
+    probe: expectProbe = false,
+  }: ShowOptions,
 ): Promise<ShownInExpoGo> {
   const start = Date.now()
   const opened = await openUrlAndroid(target, link, EXPO_GO)
@@ -176,6 +188,10 @@ export async function showInExpoGo(
         last = `Expo Go's ${screen === 'onboarding' ? 'onboarding sheet' : 'developer menu'}`
       } else if (screen === 'loading') {
         last = "Expo Go's loading screen"
+      } else if (!ui.probe?.report && expectProbe) {
+        // A splash screen of the app can come before the app's probe.
+        appShows = true
+        last = 'the app with no probe yet'
       } else if (!ui.probe?.report && !hasAppContent(ui.nodes, 'android')) {
         last = 'a screen with no text, label or touch yet'
       } else if (!ui.probe?.report) {

@@ -141,7 +141,7 @@ export const sweepCommand = defineCommand({
       .min(1)
       .optional()
       .describe(
-        'Stop the app before each N-th link that the sweep opens, over all the variants, so the link starts it again: stacked screens slow an app down. In Expo Go, loupe then waits until the app shows the route of the link. Needs app. Left out: no restart.',
+        "Stop the app before each N-th link that the sweep opens, over all the variants, so the link starts it again: stacked screens slow an app down. After a restart, loupe waits up to 120 s until the app's probe shows the route of the link, when the probe gives its route. Needs app. Left out: no restart.",
       ),
     waitTimeout: timeoutField.describe(
       `How long each screen can take after its link opens, in ms: to show the route of the link when the app's probe gives its route, else to change, then to keep still. Each wait gets this time. ${DEFAULT_WAIT_TIMEOUT} by default.`,
@@ -224,7 +224,8 @@ export const sweepCommand = defineCommand({
       )
       await requireAppJson(projectRoot, 'on', dynamicConfigPath)
     }
-    const metro = directions ? { context, port } : undefined
+    const metro =
+      input.app === expoGoOf(selected.platform) ? { context, port } : undefined
     let report
     if (selected.platform === 'ios') {
       const { target } = selected

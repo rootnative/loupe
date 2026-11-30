@@ -26,6 +26,9 @@ export const SWEEP_DIRECTIONS = ['ltr', 'rtl'] as const
 
 export type SweepDirection = (typeof SWEEP_DIRECTIONS)[number]
 
+/** Milliseconds for an app that starts again to show its route, as `expo-open` has. */
+export const RESTART_TIMEOUT = 120_000
+
 /** The width of each thumbnail of a contact sheet, in px. */
 const THUMBNAIL_WIDTH = 240
 /** The cell of a screen with no screenshot, in px. */
@@ -43,7 +46,10 @@ export interface Scrolled {
   back(): Promise<string[]>
 }
 
-/** The Metro of the app in Expo Go, for a sweep with directions. */
+/**
+ * The Metro of the app in Expo Go: for a sweep with directions, and for
+ * what a cold open needs to know about the app.
+ */
 export interface SweepMetro {
   context: CommandContext
   port: number
@@ -54,11 +60,13 @@ export interface SweepDriver {
   look(): Promise<DeviceLook>
   /**
    * With `cold`, the app is stopped, and the open starts it; with
-   * `direction`, a cold open waits until the app shows that direction.
+   * `direction`, a cold open waits until the app shows that direction; with
+   * `probe`, the app showed a probe with a route before, so a cold open
+   * takes no screen with no probe for the app.
    */
   open(
     url: string,
-    options: { cold: boolean; direction?: SweepDirection },
+    options: { cold: boolean; direction?: SweepDirection; probe?: boolean },
   ): Promise<void>
   /** Stops the app, so the next open starts it again. */
   reload(): Promise<void>
@@ -129,6 +137,11 @@ export interface SweepInput {
   routeOf?: (url: string) => string | undefined
   /** Milliseconds for each screen to show the route of its link. */
   routeTimeout?: number
+  /**
+   * Milliseconds for the first screen after a restart to show the route of
+   * its link: the app starts again. Default: `RESTART_TIMEOUT`.
+   */
+  restartTimeout?: number
 }
 
 export const sweepScreenSchema = z.object({
@@ -277,7 +290,6 @@ async function failedScreen(
 const sameRoute = (a: string, b: string) => normalRoute(a) === normalRoute(b)
 
 interface RouteWait {
-  timeout: number
   signal?: AbortSignal
   /** True once a screen of the sweep has shown a probe with a route. */
   seen: boolean
@@ -288,28 +300,32 @@ function offRoute(
   shown: string | undefined,
   ms: number,
   lastError: LoupeError | undefined,
+  restarted: boolean,
 ): string {
   const last =
     shown === undefined
       ? 'no read showed the probe with a route'
       : `the probe showed ${shown}`
   const why = lastError ? ` The last read said: ${lastError.message}` : ''
-  return `The link opened, but the app didn't show its route ${route} in ${ms} ms: ${last}.${why} A busy device can need a longer waitTimeout. When the app sends the link to another route, sweep the link of that route.`
+  return restarted
+    ? `The app started again, but it didn't show the route of the link, ${route}, in ${ms} ms: ${last}.${why} A busy device can take longer to start the app.`
+    : `The link opened, but the app didn't show its route ${route} in ${ms} ms: ${last}.${why} A busy device can need a longer waitTimeout. When the app sends the link to another route, sweep the link of that route.`
 }
 
 /**
- * Reads the screen until the app's probe shows `route`, for up to the
- * timeout, and keeps the last route that the probe showed in the screen.
- * Until a screen of the sweep has shown a probe with a route, a read with
- * none ends the wait: the app can have no probe. After that, a screen with
- * none is "not yet", as a loading screen is. Gives `timeout` when the route
- * doesn't come.
+ * Reads the screen until the app's probe shows `route`, for up to
+ * `timeout` ms, and keeps the last route that the probe showed in the
+ * screen. Until a screen of the sweep has shown a probe with a route, a
+ * read with none ends the wait: the app can have no probe. After that, a
+ * screen with none is "not yet", as a loading screen is. Gives `timeout`
+ * when the route doesn't come.
  */
 async function waitForRoute(
   driver: SweepDriver,
   screen: SweepScreen,
   route: string,
   wait: RouteWait,
+  { timeout, restarted }: { timeout: number; restarted: boolean },
 ): Promise<void> {
   const start = Date.now()
   let lastError: LoupeError | undefined
@@ -330,10 +346,10 @@ async function waitForRoute(
       lastError = error
     }
     const ms = Date.now() - start
-    if (ms >= wait.timeout) {
+    if (ms >= timeout) {
       throw new LoupeError(
         'timeout',
-        offRoute(route, screen.route, ms, lastError),
+        offRoute(route, screen.route, ms, lastError, restarted),
       )
     }
     await sleep(DEFAULT_WAIT_INTERVAL)
@@ -479,6 +495,7 @@ export async function sweep(
     directions,
     routeOf,
     routeTimeout = DEFAULT_WAIT_TIMEOUT,
+    restartTimeout = RESTART_TIMEOUT,
   }: SweepInput,
   { signal, progress }: Pick<CommandContext, 'signal' | 'progress'> = {},
 ): Promise<SweepReport> {
@@ -501,7 +518,7 @@ export async function sweep(
   let opens = 0
   let coldNext = false
   let lastUrl: string | undefined
-  const routeWait: RouteWait = { timeout: routeTimeout, signal, seen: false }
+  const routeWait: RouteWait = { signal, seen: false }
   const noProbeLinks = new Set<number>()
   const unknownRouteLinks = new Set<number>()
 
@@ -587,9 +604,12 @@ export async function sweep(
             const png = await checkScreen(driver, top, route, async () => {
               if (reload) await driver.reload()
               const before = watch ? await driver.screenBefore() : undefined
-              await driver.open(url, { cold, direction })
+              await driver.open(url, { cold, direction, probe: routeWait.seen })
               if (route !== undefined) {
-                await waitForRoute(driver, top, route, routeWait)
+                await waitForRoute(driver, top, route, routeWait, {
+                  timeout: cold ? restartTimeout : routeTimeout,
+                  restarted: cold,
+                })
               }
               const confirmed =
                 route !== undefined &&

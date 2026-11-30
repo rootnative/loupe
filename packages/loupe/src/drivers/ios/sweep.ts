@@ -2,6 +2,7 @@ import { type RuleName } from '../../core/check'
 import { type CommandContext } from '../../core/context'
 import { LoupeError } from '../../core/errors'
 import {
+  RESTART_TIMEOUT,
   type SweepDirection,
   type SweepDriver,
   type SweepMetro,
@@ -13,6 +14,7 @@ import {
   takeScreenBefore,
 } from '../../core/wait'
 import { EXPO_GO_IOS, routeOfLink } from '../../expo/expo-go'
+import { readExpoApp } from '../../expo/metro'
 import { directionOf, switchRtl } from '../../expo/rtl'
 import { type IosTarget } from '../select'
 import { checkIos } from './check'
@@ -37,7 +39,7 @@ export interface IosSweepTiming {
   waitTimeout: number
   /** Milliseconds to wait for the screen to turn. Default: 5000. */
   rotateTimeout?: number
-  /** Milliseconds for Expo Go to show the app after a restart. Default: 120000. */
+  /** Milliseconds for Expo Go to show the app after a restart. Default: `RESTART_TIMEOUT`. */
   coldTimeout?: number
 }
 
@@ -58,7 +60,9 @@ async function orWarning(restore: () => Promise<unknown>): Promise<string[]> {
  * open, so an app that keeps its own orientation gives
  * `orientation_locked` for that screen. The look it puts back at the end is
  * the device orientation and the appearance. With `metro`, it sets the
- * direction of the app in Expo Go as `expo-rtl` does, and puts it back.
+ * direction of the app in Expo Go as `expo-rtl` does, and puts it back, and
+ * a cold open knows the app's name: a screen with only that name is Expo
+ * Go's blank screen, not the app.
  */
 export function iosSweepDriver(
   context: CommandContext,
@@ -66,18 +70,42 @@ export function iosSweepDriver(
   target: IosTarget,
   app: string,
   rules: readonly RuleName[],
-  { waitTimeout, rotateTimeout = 5000, coldTimeout = 120_000 }: IosSweepTiming,
+  {
+    waitTimeout,
+    rotateTimeout = 5000,
+    coldTimeout = RESTART_TIMEOUT,
+  }: IosSweepTiming,
   metro?: SweepMetro,
 ): SweepDriver {
   let lastUrl: string | undefined
+  let lastProbe = false
+  let appName: Promise<string | undefined> | undefined
+
+  /** The app's name from Metro; undefined when loupe can't read it. */
+  const nameOfApp = () =>
+    (appName ??= metro
+      ? readExpoApp(metro.context, metro.port, 'ios').then(
+          ({ name }) => name,
+          (error: unknown) => {
+            if (error instanceof LoupeError) return undefined
+            throw error
+          },
+        )
+      : Promise.resolve(undefined))
 
   /** Opens the link in a stopped Expo Go, and waits for the app. */
-  const openCold = (url: string, direction?: SweepDirection) =>
+  const openCold = async (
+    url: string,
+    direction: SweepDirection | undefined,
+    probe: boolean,
+  ) =>
     showInExpoGoIos(context, runner, target, {
       link: url,
       route: routeOfLink(url),
       direction,
       timeout: coldTimeout,
+      probe,
+      appName: await nameOfApp(),
     })
 
   const needMetro = (): SweepMetro => {
@@ -95,12 +123,13 @@ export function iosSweepDriver(
       orientation: await readDeviceOrientation(runner),
       theme: await readThemeIos(context, target),
     }),
-    open: async (url, { cold, direction }) => {
+    open: async (url, { cold, direction, probe = false }) => {
       lastUrl = url
+      lastProbe = probe
       // A cold Expo Go shows its loading screen and its developer menu, and
       // can lose the link.
       if (cold && app === EXPO_GO_IOS) {
-        await openCold(url, direction)
+        await openCold(url, direction, probe)
         return
       }
       await openUrlIos(context, runner, target, app, url)
@@ -193,7 +222,9 @@ export function iosSweepDriver(
             const change = await switchRtl(metro.context, metro.port, 'off')
             if (!change.changed) return
             await terminateExpoGoIos(context, target)
-            if (lastUrl) await openCold(lastUrl, directionOf(change))
+            if (lastUrl) {
+              await openCold(lastUrl, directionOf(change), lastProbe)
+            }
           })
         : []),
     ],

@@ -216,6 +216,50 @@ describe('iosSweepDriver', () => {
     ])
   })
 
+  it("opens a stopped Expo Go with the app's name, so a blank screen with only that name isn't the app", async () => {
+    const root = tempExpoProject()
+    const { context } = expoGoSimulator()
+    const { fetch } = fakeFetch({ ...metroRoutes(), '/': liveManifest(root) })
+    const metro = { context: { ...context, fetch }, port: 8081 }
+    const frame = { x: 0, y: 0, width: 402, height: 874 }
+    const blank = {
+      type: 'application',
+      frame,
+      children: [
+        {
+          type: 'window',
+          frame,
+          children: [
+            {
+              type: 'staticText',
+              label: 'Probe app',
+              frame: { x: 111, y: 425, width: 180.33, height: 24 },
+            },
+          ],
+        },
+      ],
+    }
+    const { runner, requests } = fakeRunner({
+      display: display('portrait', 402, 874),
+      tree: [{ tree: blank }, { tree: probeApp('ltr') }],
+    })
+    const driver = iosSweepDriver(
+      context,
+      runner,
+      TARGET,
+      EXPO_GO,
+      [],
+      TIMING,
+      metro,
+    )
+
+    await driver.open(LINK, { cold: true })
+
+    // The blank screen counts as loading: no still wait on it.
+    expect(requests.some(({ cmd }) => cmd === 'screenshot')).toBe(false)
+    expect(requests.filter(({ cmd }) => cmd === 'tree')).toHaveLength(2)
+  })
+
   it('keeps Expo Go running when the direction is already there', async () => {
     const root = tempExpoProject()
     const { context, calls } = expoGoSimulator()
