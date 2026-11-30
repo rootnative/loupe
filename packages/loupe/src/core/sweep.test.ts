@@ -820,9 +820,29 @@ describe('sweep, the route of each link', () => {
       },
     })
     expect(report.screens[1]?.error?.message).toContain('the probe showed /a.')
+    expect(report.screens[1]?.error?.message).toContain(
+      'In a long sweep, reloadEvery starts the app again each N links',
+    )
     expect(report.screens[1]?.check).toBeUndefined()
     expect(report.screens[1]?.screenshot).toBeDefined()
     expect(report.screens[2]).toMatchObject({ route: '/c', passed: true })
+  })
+
+  it('names no reloadEvery in that timeout when the sweep has one', async () => {
+    const { driver } = fakeDriver({
+      probe: { [A]: ['/a'], [B]: ['/a'] },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'route-timeout-reloads'),
+      routeOf,
+      routeTimeout: 300,
+      reloadEvery: 5,
+    })
+
+    expect(report.screens[1]?.error?.code).toBe('timeout')
+    expect(report.screens[1]?.error?.message).not.toContain('reloadEvery')
   })
 
   it('gives no check of a screen whose checked tree shows another route', async () => {

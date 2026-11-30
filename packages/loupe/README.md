@@ -147,6 +147,11 @@ the end.
 - On an iOS simulator, the first command starts loupe's runner, which can
   take minutes. Its result then gives `runnerStartMs`. The command's own
   times and limits, such as `ms` and `--timeout`, leave that time out.
+- On a slow or busy Mac, an iOS command can take minutes, and the
+  progress lines show that it still runs. When a link moves the app late,
+  `expo-open` opens it again (`opens` and `reopens` in its result), and
+  `sweep` gives that screen `timeout`. Then give a longer `--timeout` or
+  `--wait-timeout`.
 - Exit codes: 0 passed, 1 failed (also a check that ran and found a
   defect), 2 a wrong command or option, 130 cancelled.
 

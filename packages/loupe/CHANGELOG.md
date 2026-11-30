@@ -9,6 +9,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 - **The result gives the start time of the iOS runner.** The first command on a simulator starts loupe's runner, which can take minutes, and the result's `ms` left that time out, so an agent took a call of several minutes for a fast one. Now the result of a command that started the runner gives `runnerStartMs` (CLI JSON and MCP), the text output says how long the start took, and the last progress note of the start gives its time. The command's own times and limits, such as `ms` and `--timeout`, still leave the start out.
 - **`touch-target` warns when the probe's list of `hitSlop` views is cut.** The probe of this release says when its `hitSlops` stopped at its limit of 200 views (`hitSlopsCut` in the probe report of `ui`). Then, on a screen where an element had no matching `hitSlop`, `touch-target` gives a warning: the probe didn't send each `hitSlop`, so a finding can be wrong.
 
+### Changed
+
+- **A sweep screen whose route came late names `reloadEvery`.** In a long sweep with no restarts, each screen stays on the app's stack, and the app gets slower link by link, so later links can come after the wait. The `timeout` of such a screen now says that `reloadEvery` starts the app again each N links, next to the advice of a longer `waitTimeout`. A sweep that has `reloadEvery` doesn't get that line.
+
 ### Fixed
 
 - **A screenshot that timed out on a busy Mac gave `tool_failed`.** On iOS, when the simulator gave no screenshot in time, a command such as `expo-open` stopped with `tool_failed`, as if loupe were broken. Now loupe takes the screenshot once more, and when that one fails too, it gives `not_idle` with the advice to try again when the Mac is less busy.

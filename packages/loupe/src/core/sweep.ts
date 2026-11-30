@@ -312,7 +312,16 @@ interface RouteWait {
   signal?: AbortSignal
   /** True once a screen of the sweep has shown a probe with a route. */
   seen: boolean
+  /** True when the sweep stops the app each N-th link (`reloadEvery`). */
+  reloads: boolean
 }
+
+/**
+ * The advice for a link that came late in a sweep with no restarts: each
+ * screen stays on the app's stack, and the app gets slower link by link.
+ */
+const RELOAD_ADVICE =
+  " In a long sweep, reloadEvery starts the app again each N links, so the screens of the links before it don't slow it down."
 
 function offRoute(
   route: string,
@@ -320,6 +329,7 @@ function offRoute(
   ms: number,
   lastError: LoupeError | undefined,
   restarted: boolean,
+  reloads: boolean,
 ): string {
   const last =
     shown === undefined
@@ -328,7 +338,7 @@ function offRoute(
   const why = lastError ? ` The last read said: ${lastError.message}` : ''
   return restarted
     ? `The app started again, but it didn't show the route of the link, ${route}, in ${ms} ms: ${last}.${why} A busy device can take longer to start the app.`
-    : `The link opened, but the app didn't show its route ${route} in ${ms} ms: ${last}.${why} A busy device can need a longer waitTimeout. When the app sends the link to another route, sweep the link of that route.`
+    : `The link opened, but the app didn't show its route ${route} in ${ms} ms: ${last}.${why} A busy device can need a longer waitTimeout.${reloads ? '' : RELOAD_ADVICE} When the app sends the link to another route, sweep the link of that route.`
 }
 
 /**
@@ -368,7 +378,7 @@ async function waitForRoute(
     if (ms >= timeout) {
       throw new LoupeError(
         'timeout',
-        offRoute(route, screen.route, ms, lastError, restarted),
+        offRoute(route, screen.route, ms, lastError, restarted, wait.reloads),
       )
     }
     await sleep(DEFAULT_WAIT_INTERVAL)
@@ -582,7 +592,11 @@ export async function sweep(
   let opens = 0
   let coldNext = false
   let lastUrl: string | undefined
-  const routeWait: RouteWait = { signal, seen: false }
+  const routeWait: RouteWait = {
+    signal,
+    seen: false,
+    reloads: reloadEvery !== undefined,
+  }
   const noProbeLinks = new Set<number>()
   const unknownRouteLinks = new Set<number>()
 
