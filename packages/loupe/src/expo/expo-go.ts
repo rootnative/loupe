@@ -132,3 +132,18 @@ export function sdkWarning(
   if (!expoGo || !sdk || majorOf(expoGo) === majorOf(sdk)) return undefined
   return `Expo Go ${expoGo} is for SDK ${majorOf(expoGo)}, and the app is on SDK ${sdk}, so Expo Go shows an error, not the app. Ask the user to install the Expo Go of SDK ${majorOf(sdk)}: press "a" in "npx expo start".`
 }
+
+/**
+ * What to do when the app kept another route: start it again on the route,
+ * or, after loupe did that, look at where the app sends the link.
+ */
+export function otherRouteAdvice(
+  otherRoute: string | undefined,
+  route: string | undefined,
+  restartedFrom: string | undefined,
+): string {
+  if (otherRoute === undefined) return ''
+  return restartedFrom === undefined
+    ? ` A link doesn't always move an app that is open on another route: run loupe expo-reload --route ${route ?? '/'}, which starts the app again on that route.`
+    : ` loupe stopped Expo Go and opened the link again, and the app still showed ${otherRoute}: the app can send this link to another route.`
+}

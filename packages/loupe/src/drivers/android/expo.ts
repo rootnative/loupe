@@ -8,6 +8,7 @@ import {
   type ExpoGoScreen,
   expoGoScreenOf,
   hasAppContent,
+  otherRouteAdvice,
 } from '../../expo/expo-go'
 import { forceStopAndroid } from './app-switch'
 import { type AndroidTarget } from './devices'
@@ -73,6 +74,11 @@ export interface ShownInExpoGo {
   ms: number
   /** Left out when the app has no probe. */
   probe?: ProbeReport
+  /**
+   * The route that the app kept through two opens of the link, when loupe
+   * stopped Expo Go for it. Left out when loupe didn't.
+   */
+  restartedFrom?: string
 }
 
 interface ShowOptions {
@@ -151,6 +157,12 @@ export async function showInExpoGo(
   let last = 'nothing yet'
   // True while the last read found Expo Go's screen moving all the time.
   let notIdle = false
+  let sawProbe = false
+  // The route that the app's probe showed at the last read, when it isn't
+  // the route of the link.
+  let otherRoute: string | undefined
+  let routeOpens = 0
+  let restartedFrom: string | undefined
 
   while (Date.now() - start < timeout) {
     throwIfCancelled(target.signal)
@@ -158,6 +170,7 @@ export async function showInExpoGo(
     const inExperience =
       isAppWindow(focus, EXPO_GO) && !focus?.includes('LauncherActivity')
     let appShows = false
+    otherRoute = undefined
 
     if (!inExperience) {
       notIdle = false
@@ -188,7 +201,7 @@ export async function showInExpoGo(
         last = `Expo Go's ${screen === 'onboarding' ? 'onboarding sheet' : 'developer menu'}`
       } else if (screen === 'loading') {
         last = "Expo Go's loading screen"
-      } else if (!ui.probe?.report && expectProbe) {
+      } else if (!ui.probe?.report && (expectProbe || sawProbe)) {
         // A splash screen of the app can come before the app's probe.
         appShows = true
         last = 'the app with no probe yet'
@@ -204,6 +217,7 @@ export async function showInExpoGo(
       } else {
         const probe = ui.probe.report
         appShows = true
+        sawProbe = true
         const onRoute =
           route === undefined ||
           probe.route === undefined ||
@@ -218,8 +232,10 @@ export async function showInExpoGo(
             closed,
             ms: Date.now() - start,
             probe,
+            ...(restartedFrom === undefined ? {} : { restartedFrom }),
           }
         }
+        if (!onRoute) otherRoute = probe.route
         last = onRoute
           ? `the app in ${probe.direction}`
           : `the app on ${probe.route}`
@@ -229,6 +245,16 @@ export async function showInExpoGo(
     // A link can get lost while Expo Go starts: open it once more.
     const stuck = !inExperience || appShows
     if (stuck && Date.now() - openedAt >= openAgain) {
+      // A link doesn't always move an app that is open on another route: the
+      // link to the root of an Expo Router app didn't. One more open first,
+      // then a stop, so the app starts on the route of the link.
+      if (otherRoute !== undefined) {
+        if (routeOpens >= 1 && restartedFrom === undefined) {
+          await forceStopExpoGo(target)
+          restartedFrom = otherRoute
+        }
+        routeOpens += 1
+      }
       await openUrlAndroid(target, link, EXPO_GO)
       opens += 1
       reopens.push(last)
@@ -245,7 +271,7 @@ export async function showInExpoGo(
   }
   throw new LoupeError(
     'timeout',
-    `Expo Go didn't show the app in ${Math.round(timeout / 1000)} s after loupe opened ${link} (${opens === 1 ? 'once' : `${opens} times`}). The last read: ${last}.`,
+    `Expo Go didn't show the app in ${Math.round(timeout / 1000)} s after loupe opened ${link} (${opens === 1 ? 'once' : `${opens} times`}). The last read: ${last}.${otherRouteAdvice(otherRoute, route, restartedFrom)}`,
   )
 }
 

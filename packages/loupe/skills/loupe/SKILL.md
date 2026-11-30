@@ -58,7 +58,9 @@ It doesn't drive an iPhone.
    and waits until the app shows: on the route when the app has the probe,
    else until the screen has text, a label or a touch and keeps still.
    On iOS it also answers the "Open in “Expo Go”?" of iOS with Open.
-   Then give `app` in each call: `host.exp.exponent` on Android,
+   A link doesn't always move an app that is open on another route (the
+   root link doesn't): then loupe stops Expo Go once and opens the link
+   again, and a warning says so. Then give `app` in each call: `host.exp.exponent` on Android,
    `host.exp.Exponent` on iOS. An animation that never stops, or a long
    one, hides a screen from loupe: `expo-open` then gives `not_idle`. A
    link to the root can start the animation again, so open another route.

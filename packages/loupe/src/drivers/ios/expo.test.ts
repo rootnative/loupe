@@ -388,6 +388,66 @@ describe('showInExpoGoIos', () => {
   })
 })
 
+describe('showInExpoGoIos, an app on another route', () => {
+  /** The probe app's screen, with its probe on `route`. */
+  const onRoute = (route: string): unknown =>
+    JSON.parse(
+      JSON.stringify(APP()).replace(
+        '\\"route\\":\\"/centred/defect\\"',
+        `\\"route\\":\\"${route}\\"`,
+      ),
+    )
+
+  it('stops Expo Go when the link keeps the app on another route, then opens it again', async () => {
+    const { context, calls } = fakeContext(
+      byCommand({
+        [`xcrun simctl openurl ${TARGET.udid} ${LINK}`]: {},
+        [`xcrun simctl terminate ${TARGET.udid} ${EXPO_GO}`]: {},
+      }),
+    )
+    const other = onRoute('/typography')
+    const { runner } = expoRunner([other, other, other, APP()])
+
+    const shown = await showInExpoGoIos(context, runner, TARGET, {
+      link: LINK,
+      route: '/centred/defect',
+      ...FAST,
+      openAgain: 0,
+    })
+
+    expect(shown).toMatchObject({ restartedFrom: '/typography', opens: 4 })
+    expect(shown.probe?.route).toBe('/centred/defect')
+    expect(calls.filter(({ args }) => args.includes('terminate'))).toHaveLength(
+      1,
+    )
+  })
+
+  it('says where the app sends the link when it keeps another route after the stop', async () => {
+    const { context } = fakeContext(
+      byCommand({
+        [`xcrun simctl openurl ${TARGET.udid} ${LINK}`]: {},
+        [`xcrun simctl terminate ${TARGET.udid} ${EXPO_GO}`]: {},
+      }),
+    )
+    const { runner } = expoRunner(() => onRoute('/typography'))
+
+    await expect(
+      showInExpoGoIos(context, runner, TARGET, {
+        link: LINK,
+        route: '/centred/defect',
+        ...FAST,
+        timeout: 300,
+        openAgain: 0,
+      }),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringContaining(
+        'loupe stopped Expo Go and opened the link again, and the app still showed /typography: the app can send this link to another route.',
+      ),
+    })
+  })
+})
+
 describe('readExpoGoVersionIos', () => {
   it('reads the version of Expo Go', async () => {
     const { context } = fakeContext(

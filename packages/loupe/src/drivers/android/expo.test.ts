@@ -94,6 +94,75 @@ describe('showInExpoGo', () => {
   })
 })
 
+describe('showInExpoGo, an app on another route', () => {
+  const SHOWN = 'api-36/expo/open/shown.ui-tty.txt'
+  const onTypography = {
+    stdout: recordedText(SHOWN).replace(
+      '"route":"/appstate"',
+      '"route":"/typography"',
+    ),
+  }
+
+  function emulator(dumps: ReturnType<typeof recorded>[]) {
+    const table = byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [`${ADB} shell dumpsys window displays`]: recorded(DISPLAYS),
+      [`${ADB} exec-out uiautomator dump /dev/tty`]: dumps,
+      [`${ADB} shell pidof host.exp.exponent`]: { code: 1 },
+    })
+    return fakeContext((call) =>
+      call.args.includes('start')
+        ? recorded('api-36/extra/am-start-https.txt')
+        : call.args.includes('force-stop')
+          ? {}
+          : table(call),
+    )
+  }
+  const of = (calls: { args: string[] }[], word: string) =>
+    calls.filter((call) => call.args.includes(word)).length
+
+  it('stops Expo Go when the link keeps the app on another route, then opens it again', async () => {
+    const { context, calls } = emulator([
+      onTypography,
+      onTypography,
+      onTypography,
+      recorded(SHOWN),
+    ])
+    const target = await selectAndroidDevice(context)
+
+    const shown = await showInExpoGo(target, {
+      link: 'exp://127.0.0.1:8081/--/appstate',
+      route: '/appstate',
+      timeout: 10_000,
+      openAgain: 0,
+    })
+
+    expect(shown).toMatchObject({ restartedFrom: '/typography', opens: 4 })
+    expect(shown.probe?.route).toBe('/appstate')
+    expect(of(calls, 'force-stop')).toBe(1)
+    expect(of(calls, 'start')).toBe(4)
+  })
+
+  it('names expo-reload in the timeout when the app keeps another route', async () => {
+    const { context } = emulator([onTypography])
+    const target = await selectAndroidDevice(context)
+
+    await expect(
+      showInExpoGo(target, {
+        link: 'exp://127.0.0.1:8081/--/appstate',
+        route: '/appstate',
+        timeout: 600,
+      }),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringContaining(
+        "The last read: the app on /typography. A link doesn't always move an app that is open on another route: run loupe expo-reload --route /appstate",
+      ),
+    })
+  })
+})
+
 describe('forceStopExpoGo', () => {
   /** An emulator whose `pidof` gives these runs in order. */
   async function emulatorWith(pidof: { stdout?: string; code?: number }[]) {

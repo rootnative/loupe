@@ -155,6 +155,7 @@ async function showAppAndroid(
     timeout,
   })
   context.progress?.({ progress: STEPS, total: STEPS })
+  warnings.push(...restartWarnings(shown))
 
   const { launchState } = shown.opened
   // A probe in the wanted direction shows the new config, so the app's
@@ -227,6 +228,7 @@ async function showAppIos(
       appName: warmed.app.name,
     })
     context.progress?.({ progress: STEPS, total: STEPS })
+    warnings.push(...restartWarnings(shown))
     return {
       link,
       app: warmed.app,
@@ -241,6 +243,19 @@ async function showAppIos(
       warnings,
     }
   })
+}
+
+/** A warning when loupe had to stop Expo Go to move the app to the route. */
+function restartWarnings({
+  restartedFrom,
+}: {
+  restartedFrom?: string
+}): string[] {
+  return restartedFrom === undefined
+    ? []
+    : [
+        `The link didn't move the app from ${restartedFrom}, so loupe stopped Expo Go and opened the link again: the app started again.`,
+      ]
 }
 
 /** The text of a `Shown`, after `lead`: what loupe did. */

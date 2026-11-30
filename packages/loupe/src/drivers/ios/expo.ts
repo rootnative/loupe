@@ -10,6 +10,7 @@ import {
   type ExpoGoScreen,
   expoGoScreenOf,
   hasAppContent,
+  otherRouteAdvice,
 } from '../../expo/expo-go'
 import { type IosTarget } from '../select'
 import { answerLinkAlert, openLinkIos } from './open-url'
@@ -108,6 +109,11 @@ export interface ShownInExpoGoIos {
   ms: number
   /** Left out when the app has no probe. */
   probe?: ProbeReport
+  /**
+   * The route that the app kept through two opens of the link, when loupe
+   * stopped Expo Go for it. Left out when loupe didn't.
+   */
+  restartedFrom?: string
 }
 
 export interface ShowOptionsIos {
@@ -202,6 +208,12 @@ export async function showInExpoGoIos(
   let last = 'nothing yet'
   // The last read found the app with no probe, and its screen moving.
   let moving = false
+  let sawProbe = false
+  // The route that the app's probe showed at the last read, when it isn't
+  // the route of the link.
+  let otherRoute: string | undefined
+  let routeOpens = 0
+  let restartedFrom: string | undefined
 
   while (Date.now() - start < timeout) {
     throwIfCancelled(target.signal)
@@ -209,6 +221,7 @@ export async function showInExpoGoIos(
     let appShows = false
     let loading = false
     moving = false
+    otherRoute = undefined
 
     if (!ui) {
       // Expo Go that runs in front with no window yet is starting: no link
@@ -239,7 +252,7 @@ export async function showInExpoGoIos(
       } else if (screen === 'loading') {
         loading = true
         last = "Expo Go's loading screen"
-      } else if (!ui.probe?.report && expectProbe) {
+      } else if (!ui.probe?.report && (expectProbe || sawProbe)) {
         // In M3.12, expo-rtl took a screen a moment before the app with its
         // probe as the app, and couldn't see the direction.
         appShows = true
@@ -272,6 +285,7 @@ export async function showInExpoGoIos(
       } else {
         const probe = ui.probe.report
         appShows = true
+        sawProbe = true
         const onRoute =
           route === undefined ||
           probe.route === undefined ||
@@ -279,8 +293,16 @@ export async function showInExpoGoIos(
         const inDirection =
           direction === undefined || probe.direction === direction
         if (onRoute && inDirection) {
-          return { opens, reopens, closed, ms: Date.now() - start, probe }
+          return {
+            opens,
+            reopens,
+            closed,
+            ms: Date.now() - start,
+            probe,
+            ...(restartedFrom === undefined ? {} : { restartedFrom }),
+          }
         }
+        if (!onRoute) otherRoute = probe.route
         last = onRoute
           ? `the app in ${probe.direction}`
           : `the app on ${probe.route}`
@@ -289,6 +311,16 @@ export async function showInExpoGoIos(
 
     const stuck = !ui || appShows || loading
     if (stuck && Date.now() - openedAt >= openAgain) {
+      // A link doesn't always move an app that is open on another route: the
+      // link to the root of an Expo Router app didn't. One more open first,
+      // then a stop, so the app starts on the route of the link.
+      if (otherRoute !== undefined) {
+        if (routeOpens >= 1 && restartedFrom === undefined) {
+          await terminateExpoGoIos(context, target)
+          restartedFrom = otherRoute
+        }
+        routeOpens += 1
+      }
       await openLinkIos(context, target, link)
       opens += 1
       reopens.push(last)
@@ -305,7 +337,7 @@ export async function showInExpoGoIos(
   }
   throw new LoupeError(
     'timeout',
-    `Expo Go didn't show the app in ${Math.round(timeout / 1000)} s after loupe opened ${link} (${opens === 1 ? 'once' : `${opens} times`}). The last read: ${last}.`,
+    `Expo Go didn't show the app in ${Math.round(timeout / 1000)} s after loupe opened ${link} (${opens === 1 ? 'once' : `${opens} times`}). The last read: ${last}.${otherRouteAdvice(otherRoute, route, restartedFrom)}`,
   )
 }
 
