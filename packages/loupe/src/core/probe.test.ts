@@ -63,6 +63,25 @@ describe('readProbe', () => {
     expect(readProbe([])).toBeUndefined()
   })
 
+  it('reads the hitSlop of each view', () => {
+    const hitSlops = [
+      {
+        label: 'Remove tag',
+        slop: { top: 12, right: 12, bottom: 12, left: 12 },
+      },
+      {
+        id: 'chip',
+        text: 'Filter',
+        slop: { top: 8, right: 8, bottom: 8, left: 8 },
+      },
+    ]
+    const label = changed((report) => {
+      report.hitSlops = hitSlops
+    })
+
+    expect(readProbe([label])?.report?.hitSlops).toEqual(hitSlops)
+  })
+
   it('reads a report with only the fields that the probe always sends', () => {
     const label = changed((report) => {
       delete report.insets

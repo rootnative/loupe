@@ -86,6 +86,7 @@ export async function checkIosUi(
     app: ui.app,
     nodes: ui.nodes,
     direction: ui.probe?.report?.direction,
+    hitSlops: ui.probe?.report?.hitSlops,
     insets: { safeArea },
     image,
   }

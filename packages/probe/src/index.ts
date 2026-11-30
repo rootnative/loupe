@@ -3,6 +3,7 @@ export {
   encodeProbeReport,
   PROBE_FORMAT,
   PROBE_PREFIX,
+  type ProbeHitSlop,
   type ProbeInsets,
   type ProbeReport,
 } from './report'

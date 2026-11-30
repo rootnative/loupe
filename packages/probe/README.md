@@ -3,8 +3,9 @@
 The in-app helper of [loupe](https://github.com/rootnative/loupe#readme).
 
 Some facts about a screen are known only inside your app: the safe-area
-insets of the current orientation, the window size, and the layout direction.
-The probe reports them to loupe, in development only.
+insets of the current orientation, the window size, the layout direction,
+and the `hitSlop` of each view. The probe reports them to loupe, in
+development only.
 
 > The probe is in alpha, as loupe is. A new version can change its report.
 
@@ -63,10 +64,20 @@ holds `loupe:` and a short JSON report:
 | `direction` | `ltr` or `rtl`. |
 | `colorScheme` | `light` or `dark`. Left out when the system gives none. |
 | `route` | The `route` prop, when you pass one. |
+| `hitSlops` | Each view with a `hitSlop` and a `testID`, an accessibility label or text inside it: those names, and the `hitSlop` of each side. 200 at most. Left out when React Native gives no React DevTools hook. |
 
 loupe finds the label in the accessibility tree that it reads already, so
 the probe needs no network and no port. The label holds these fields and
-nothing else from your app. Don't put private data in the route.
+nothing else from your app. Don't put private data in the route. The
+`hitSlops` field holds the text of each view with a `hitSlop`, also in a
+screen that is mounted but doesn't show.
+
+The accessibility tree doesn't show a `hitSlop`, so loupe's touch-target
+rule adds each one to the size of the element with the same `testID`,
+label or text. The probe reads the views after each of its renders: when
+the route, the window or the colour scheme changes. A view that shows later
+on the same route, such as an item of a menu that opens, is in the report
+after the next of those changes.
 
 Screen readers skip the view: TalkBack and VoiceOver don't read it.
 

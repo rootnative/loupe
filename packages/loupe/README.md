@@ -151,7 +151,7 @@ element that its scroll view hides isn't checked.
 | `inset` | An element with text, a label, or a touch sits under a system bar or the cutout, or outside the safe area. On iOS it runs only with the probe. |
 | `overflow` | An element at a screen edge is shorter than the elements like it in its row or column: the edge cuts it. |
 | `centred` | A text with an element on each side is more than 4 dp from the centre of its container. A caption centred under or over its item doesn't count. |
-| `touch-target` | An element that you can press is smaller than 48 × 48 dp (44 × 44 pt on iOS). From 40 dp, loupe gives a warning: a `hitSlop` can make it whole. The elements of one size share a warning line. For a text field, loupe measures the input, not the box around it. |
+| `touch-target` | An element that you can press is smaller than 48 × 48 dp (44 × 44 pt on iOS). With the probe, loupe adds the `hitSlop` of each view to its size. With no probe, from 40 dp, loupe gives a warning: a `hitSlop` can make it whole. The elements of one size share a warning line. For a text field, loupe measures the input, not the box around it. |
 | `mirrored` | In RTL, an element sits where LTR puts it. Save the other direction with `ui --out <file>`, then run `check --mirror-of <file>`. |
 
 Each finding gives the element and its numbers in dp.

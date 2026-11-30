@@ -11,6 +11,18 @@ import { round2 } from './units'
 export const PROBE_PREFIX = 'loupe:'
 export const PROBE_FORMAT = 1
 
+export const hitSlopSchema = z.object({
+  id: z.string().optional().describe('The testID of the view.'),
+  label: z.string().optional().describe('The accessibility label of the view.'),
+  text: z
+    .string()
+    .optional()
+    .describe('The text inside the view, joined with a space.'),
+  slop: insetsSchema.describe('The hitSlop of each side, in dp (pt on iOS).'),
+})
+
+export type HitSlop = z.infer<typeof hitSlopSchema>
+
 export const probeReportSchema = z.object({
   insets: insetsSchema
     .optional()
@@ -27,6 +39,12 @@ export const probeReportSchema = z.object({
     .string()
     .optional()
     .describe('The route that the app gives to the probe.'),
+  hitSlops: z
+    .array(hitSlopSchema)
+    .optional()
+    .describe(
+      "The views of the app with a hitSlop, which the UI tree doesn't show. Left out when the probe can't read them, and by an older probe.",
+    ),
 })
 
 export type ProbeReport = z.infer<typeof probeReportSchema>

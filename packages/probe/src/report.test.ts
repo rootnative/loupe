@@ -45,6 +45,28 @@ describe('encodeProbeReport', () => {
     })
   })
 
+  it('carries the hitSlop of each view, with only its own fields', () => {
+    const hitSlops = [
+      {
+        label: 'Remove tag',
+        slop: { top: 12, right: 12, bottom: 12, left: 12 },
+      },
+    ]
+    const larger = [
+      {
+        label: 'Remove tag',
+        onPress: 'secret',
+        slop: { top: 12, right: 12, bottom: 12, left: 12, x: 1 },
+      },
+    ]
+
+    expect(decode(encodeProbeReport({ ...report, hitSlops: larger }))).toEqual({
+      v: PROBE_FORMAT,
+      ...report,
+      hitSlops,
+    })
+  })
+
   it('carries only the report fields of a larger object', () => {
     const larger = {
       ...report,

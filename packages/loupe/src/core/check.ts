@@ -11,6 +11,7 @@ import { LoupeError } from './errors'
 import { type ColumnSpan, inkColumns } from './ink'
 import { EDGES, type Edge, type InsetsReading } from './insets'
 import { type Image, type PixelRect } from './png'
+import { type HitSlop } from './probe'
 import {
   type Axis,
   isExpoGoOverlay,
@@ -20,6 +21,7 @@ import {
 } from './ui'
 import {
   containsRect,
+  type Insets,
   intersection,
   type Platform,
   type Rect,
@@ -126,6 +128,8 @@ export interface CheckedScreen extends ScreenTree {
    * text in it; with no image, it takes the whole frame as the ink.
    */
   image?: Image
+  /** The views with a hitSlop, from the probe. The tree doesn't show it. */
+  hitSlops?: readonly HitSlop[]
 }
 
 export interface CheckOptions {
@@ -345,11 +349,51 @@ export function checkInset(screen: CheckedScreen): RuleResult {
   }
 }
 
+/** The text of a node and of each node in it, joined with a space. */
+function textInside(node: UiNode): string {
+  return everyNode([node])
+    .map((each) => each.text)
+    .filter((text): text is string => Boolean(text))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * The hitSlop that the probe gives for the element: by its testID, its
+ * label, or the text in it. With more than one match, the smallest on each
+ * side: the React tree also holds screens that don't show.
+ */
+function hitSlopOf(
+  node: UiNode,
+  hitSlops: readonly HitSlop[] | undefined,
+): Insets | undefined {
+  if (!hitSlops?.length) return undefined
+  const inside = textInside(node)
+  const names = [node.label, node.text, inside].filter(Boolean)
+  const matches = hitSlops.filter(
+    ({ id, label, text }) =>
+      (id !== undefined && id === node.id) ||
+      (label !== undefined && label === node.label) ||
+      (text !== undefined && names.includes(text)),
+  )
+  if (matches.length === 0) return undefined
+  const least = (side: keyof Insets) =>
+    Math.min(...matches.map(({ slop }) => slop[side]))
+  return {
+    top: least('top'),
+    right: least('right'),
+    bottom: least('bottom'),
+    left: least('left'),
+  }
+}
+
 /**
  * `touch-target`: an element that takes a touch is smaller than 48 dp on
  * an axis (44 pt on iOS). On an axis where it touches the edge of the screen or of the
- * tree, uiautomator may have clipped it, so that axis doesn't count. From
- * 40 dp up (`HIT_SLOP_BAND`) it's a warning: a hitSlop can make it whole.
+ * tree, uiautomator may have clipped it, so that axis doesn't count. A
+ * hitSlop that the probe gives counts in the size. With none, from 40 dp up
+ * (`HIT_SLOP_BAND`) it's a warning: a hitSlop can make it whole.
  */
 export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const checked = place(screen).filter(
@@ -370,14 +414,19 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
         .map((edge) => AXIS_OF[edge]),
     )
     const { width, height } = node.frame
+    const slop = hitSlopOf(node, screen.hitSlops)
+    const touch = {
+      width: width + (slop ? slop.left + slop.right : 0),
+      height: height + (slop ? slop.top + slop.bottom : 0),
+    }
     const trusted = [
-      ...(clipped.has('x') ? [] : [width]),
-      ...(clipped.has('y') ? [] : [height]),
+      ...(clipped.has('x') ? [] : [touch.width]),
+      ...(clipped.has('y') ? [] : [touch.height]),
     ]
     const smallest = Math.min(...trusted)
     if (smallest >= min - near) continue
 
-    if (smallest >= min - HIT_SLOP_BAND - near) {
+    if (!slop && smallest >= min - HIT_SLOP_BAND - near) {
       const slop = (min - smallest) / 2
       const key = [width, height, slop].map(round2).join(' ')
       const group = slopped.get(key) ?? { width, height, slop, names: [] }
@@ -385,10 +434,18 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
       slopped.set(key, group)
       continue
     }
+    const withSlop = slop
+      ? `, ${round2(touch.width)} × ${round2(touch.height)} ${unit} with its hitSlop`
+      : ''
     findings.push({
       element: toElement(node),
-      message: `${name(node)} is ${round2(width)} × ${round2(height)} ${unit}; a touch target needs ${min} × ${min} ${unit}.`,
-      details: { width, height, min },
+      message: `${name(node)} is ${round2(width)} × ${round2(height)} ${unit}${withSlop}; a touch target needs ${min} × ${min} ${unit}.`,
+      details: {
+        width,
+        height,
+        min,
+        ...(slop ? { touchWidth: touch.width, touchHeight: touch.height } : {}),
+      },
     })
   }
   const warnings = [...slopped.values()].map((group) =>

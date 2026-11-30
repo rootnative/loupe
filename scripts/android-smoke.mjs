@@ -605,8 +605,9 @@ function checkOverlayDismiss() {
 
 /**
  * `check --rules touch-target` on the probe app's `/slop`: the 24 dp button
- * is a finding; the 40 dp one with a 4 dp hitSlop is a warning that names
- * the 4 dp, and no finding.
+ * is the one finding. The probe reports the hitSlop of the other two, so
+ * the 40 dp one (4 dp hitSlop) and the 32 dp one (8 dp) pass with no
+ * warning.
  */
 function checkSlop() {
   loupe(
@@ -624,12 +625,10 @@ function checkSlop() {
   const passed =
     checked.exit === 1 &&
     findings.join() === 'Small button' &&
-    warnings.length === 1 &&
-    warnings[0].startsWith('label "Slop button" is 40 × 40 dp') &&
-    warnings[0].includes('a hitSlop of 4 dp on each side')
+    warnings.length === 0
   check(
     passed,
-    `check --rules touch-target on /slop: the 24 dp button found, the 40 dp one a warning (exit ${checked.exit}; findings: ${findings.join(', ') || 'none'}; warnings: ${warnings.join(' | ') || 'none'})`,
+    `check --rules touch-target on /slop: the 24 dp button found, the 40 dp and 32 dp ones pass with the probe's hitSlop (exit ${checked.exit}; findings: ${findings.join(', ') || 'none'}; warnings: ${warnings.join(' | ') || 'none'})`,
   )
   if (!passed) keepScreen('slop.png')
 }

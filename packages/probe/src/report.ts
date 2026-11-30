@@ -15,6 +15,20 @@ export interface ProbeInsets {
   left: number
 }
 
+/**
+ * The hitSlop of one view, with the names that loupe matches to an element
+ * of the UI tree. The UI tree doesn't show hitSlop.
+ */
+export interface ProbeHitSlop {
+  /** `testID`, else `nativeID`. */
+  id?: string
+  /** `accessibilityLabel`, else `aria-label`. */
+  label?: string
+  /** The text inside the view: iOS gives it as the label of a view with none. */
+  text?: string
+  slop: ProbeInsets
+}
+
 /** Sizes are in pt on iOS and in dp on Android. */
 export interface ProbeReport {
   /**
@@ -30,10 +44,13 @@ export interface ProbeReport {
   colorScheme?: 'light' | 'dark'
   /** The current route, when the app passes it. */
   route?: string
+  /** The views with a hitSlop. Left out when the probe can't read them. */
+  hitSlops?: ProbeHitSlop[]
 }
 
 export function encodeProbeReport(report: ProbeReport): string {
-  const { insets, window, scale, direction, colorScheme, route } = report
+  const { insets, window, scale, direction, colorScheme, route, hitSlops } =
+    report
 
   // The fields are named one by one. A caller can pass a larger object, and
   // the label must carry nothing else from the app.
@@ -52,6 +69,17 @@ export function encodeProbeReport(report: ProbeReport): string {
       direction,
       colorScheme,
       route,
+      hitSlops: hitSlops?.map(({ id, label, text, slop }) => ({
+        id,
+        label,
+        text,
+        slop: {
+          top: slop.top,
+          right: slop.right,
+          bottom: slop.bottom,
+          left: slop.left,
+        },
+      })),
     })
   )
 }

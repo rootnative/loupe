@@ -339,6 +339,97 @@ describe('checkTouchTarget', () => {
   })
 })
 
+describe('checkTouchTarget with the hitSlop that the probe gives', () => {
+  const all = (size: number) => ({
+    top: size,
+    right: size,
+    bottom: size,
+    left: size,
+  })
+  // A chip of 32 dp, whose press node has no label, only its text inside,
+  // and a remove button of 24 dp.
+  const chip = node([100, 100, 90, 32], {
+    type: 'android.view.ViewGroup',
+    clickable: true,
+    children: [node([116, 108, 58, 16], { text: 'Filter' })],
+  })
+  const remove = node([300, 100, 24, 24], {
+    label: 'Remove tag',
+    id: 'remove-tag',
+    clickable: true,
+  })
+
+  it('adds the hitSlop of a view, matched by its label, testID or text', () => {
+    for (const hitSlops of [
+      [
+        { text: 'Filter', slop: all(8) },
+        { label: 'Remove tag', slop: all(12) },
+      ],
+      [
+        { text: 'Filter', slop: all(8) },
+        { id: 'remove-tag', slop: all(12) },
+      ],
+    ]) {
+      const result = checkTouchTarget({
+        ...screen([root([chip, remove])]),
+        hitSlops,
+      })
+
+      expect(result).toMatchObject({ passed: true, checked: 2, findings: [] })
+      expect(result).not.toHaveProperty('warnings')
+    }
+  })
+
+  it('gives a finding, not a warning, when the hitSlop is too small', () => {
+    const more = node([300, 100, 40, 40], { label: 'More', clickable: true })
+    const result = checkTouchTarget({
+      ...screen([root([more])]),
+      hitSlops: [{ label: 'More', slop: all(2) }],
+    })
+
+    expect(result.findings).toEqual([
+      {
+        element: expect.objectContaining({ label: 'More' }),
+        message:
+          'label "More" is 40 × 40 dp, 44 × 44 dp with its hitSlop; a touch target needs 48 × 48 dp.',
+        details: {
+          width: 40,
+          height: 40,
+          min: 48,
+          touchWidth: 44,
+          touchHeight: 44,
+        },
+      },
+    ])
+  })
+
+  it('takes the smallest hitSlop of each side when more views match', () => {
+    const result = checkTouchTarget({
+      ...screen([root([remove])]),
+      hitSlops: [
+        { label: 'Remove tag', slop: all(12) },
+        { label: 'Remove tag', slop: all(4) },
+      ],
+    })
+
+    expect(result.findings).toHaveLength(1)
+    expect(result.findings[0]?.details).toMatchObject({
+      touchWidth: 32,
+      touchHeight: 32,
+    })
+  })
+
+  it('keeps the warning of an element that no view matches', () => {
+    const more = node([300, 100, 40, 40], { label: 'More', clickable: true })
+    const result = checkTouchTarget({
+      ...screen([root([more])]),
+      hitSlops: [{ label: 'Other', slop: all(4) }],
+    })
+
+    expect(result).toMatchObject({ passed: true, findings: [] })
+    expect(result.warnings).toHaveLength(1)
+  })
+})
 describe('checkOverflow', () => {
   const row = (last: number) =>
     root([

@@ -6,6 +6,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Changed
 
+- **`touch-target` adds the `hitSlop` that the probe reports.** The UI tree doesn't show a `hitSlop`, so a chip of 32 dp with a `hitSlop` of 8 dp failed. A probe from this release reports the `hitSlop` of each view with a `testID`, a label or text inside it, and loupe adds it to the size of the element with the same `testID`, label or text. When more views match, loupe takes the smallest `hitSlop` of each side. An element under the minimum with its known `hitSlop` is a finding, also from 40 dp, and its message gives both sizes. An element that no view matches works as before.
 - **`touch-target` gives one warning line for each size.** A screen with many icon buttons of 40 dp gave one line for each button, so a real warning was hard to see. Now the elements of one size share a line, with the first 5 names and how many more: `7 elements are 40 × 40 dp: …`. One element of a size keeps its own line, as before.
 
 ### Fixed

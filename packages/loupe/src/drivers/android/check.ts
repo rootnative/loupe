@@ -52,6 +52,7 @@ export async function checkAndroidUi(
     app: ui.app,
     nodes: ui.nodes,
     direction: ui.probe?.report?.direction,
+    hitSlops: ui.probe?.report?.hitSlops,
     insets,
     image,
   }

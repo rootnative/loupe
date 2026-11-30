@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import {
   I18nManager,
   StyleSheet,
@@ -7,7 +7,8 @@ import {
   View,
 } from 'react-native'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
-import { encodeProbeReport } from './report'
+import { readHitSlops } from './hit-slop'
+import { encodeProbeReport, type ProbeHitSlop } from './report'
 
 export interface LoupeProbeProps {
   /** The current route, for example the path that your router gives. */
@@ -15,9 +16,10 @@ export interface LoupeProbeProps {
 }
 
 /**
- * Reports the safe-area insets, the window, the layout direction and the
- * colour scheme of the app to loupe. Render it once, near the root, inside
- * your `SafeAreaProvider`. It renders nothing unless `__DEV__` is true.
+ * Reports the safe-area insets, the window, the layout direction, the
+ * colour scheme and the hitSlop of each view to loupe. Render it once, near
+ * the root, inside your `SafeAreaProvider`. It renders nothing unless
+ * `__DEV__` is true.
  */
 export function LoupeProbe(props: LoupeProbeProps) {
   return __DEV__ ? <Probe {...props} /> : null
@@ -29,6 +31,18 @@ function Probe({ route }: LoupeProbeProps) {
   const insets = useContext(SafeAreaInsetsContext)
   const { width, height, scale } = useWindowDimensions()
   const colorScheme = useColorScheme()
+  const [hitSlops, setHitSlops] = useState<ProbeHitSlop[]>()
+  const read = useRef<string>(undefined)
+
+  // After each commit, so the views of a new route are in the tree. The
+  // probe renders again only when the views give another answer.
+  useEffect(() => {
+    const next = readHitSlops()
+    const text = JSON.stringify(next)
+    if (text === read.current) return
+    read.current = text
+    setHitSlops(next)
+  })
 
   const label = encodeProbeReport({
     insets: insets ?? undefined,
@@ -40,6 +54,7 @@ function Probe({ route }: LoupeProbeProps) {
         ? colorScheme
         : undefined,
     route,
+    hitSlops,
   })
 
   // No `accessible` prop: with it, the view is an accessibility element on
