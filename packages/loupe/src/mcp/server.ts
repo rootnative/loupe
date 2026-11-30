@@ -23,6 +23,9 @@ import { runCommand } from '../core/run-command'
 import { version } from '../version'
 import { imageBlocks, toolResult, toolsOf } from './tools'
 
+/** How far a note goes above the last one when its own value would go down. */
+const PROGRESS_STEP = 0.001
+
 /** What each MCP client shows its agent about loupe. The skill has the rest. */
 export const INSTRUCTIONS = [
   'loupe checks the layout of a mobile app on an Android emulator or device, or an iOS simulator. Its tools give numbers in dp (pt on iOS).',
@@ -88,15 +91,22 @@ export function createMcpServer(
       )
     }
     const token = ctx.mcpReq._meta?.progressToken
+    let last = -Infinity
     const call: CommandContext = {
       ...context,
       signal: ctx.mcpReq.signal,
       ...(token !== undefined && {
         progress: (update: ProgressUpdate) => {
+          // Each note of a call must go up. The runner of an iOS simulator
+          // can start after the first steps of a command, so a note that
+          // would go down goes just above the last one.
+          const progress =
+            update.progress > last ? update.progress : last + PROGRESS_STEP
+          last = progress
           ctx.mcpReq
             .notify({
               method: 'notifications/progress',
-              params: { progressToken: token, ...update },
+              params: { progressToken: token, ...update, progress },
             })
             // A lost progress note must not fail the call.
             .catch(() => undefined)

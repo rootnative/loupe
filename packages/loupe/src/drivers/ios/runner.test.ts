@@ -10,6 +10,7 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { type ProgressUpdate } from '../../core/context'
 import { type DetachedOptions, type SpawnDetached } from '../../core/exec'
 import { fakeContext, missingTool } from '../../testing/fake-exec'
 import { version } from '../../version'
@@ -155,6 +156,27 @@ describe('ensureRunner', () => {
       token: env.TEST_RUNNER_LOUPE_TOKEN,
     })
     client.close()
+  })
+
+  it('sends a progress note while the runner starts, with a value under 1', async () => {
+    const { context } = setup()
+    const notes: ProgressUpdate[] = []
+    const client = await ensureRunner(
+      { ...context, progress: (note) => notes.push(note) },
+      TARGET,
+      { ...FAST, noteEvery: 10, root },
+    )
+    client.close()
+
+    expect(notes.length).toBeGreaterThan(0)
+    for (const { progress, total, message } of notes) {
+      expect(progress).toBeGreaterThan(0)
+      expect(progress).toBeLessThan(1)
+      expect(total).toBeUndefined()
+      expect(message).toMatch(
+        /^The iOS runner starts on iPhone 16 Pro: \d+ s so far\. The first start can take minutes/,
+      )
+    }
   })
 
   it('connects to the runner of the record, and starts no second one', async () => {

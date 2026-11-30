@@ -233,6 +233,36 @@ describe.each(ERAS)(
       ])
     })
 
+    it('keeps the progress of a call going up, also when a note would go down', async () => {
+      // As expo-open on iOS: its first steps, then the start of the runner,
+      // whose notes are under 1.
+      const steps = defineCommand({
+        name: 'steps',
+        summary: 'Sends a note that goes down',
+        input: z.object({}),
+        output: z.object({}),
+        run: (_input, { progress }) => {
+          progress?.({ progress: 3, total: 4, message: 'warm' })
+          progress?.({ progress: 0.5, message: 'The runner starts' })
+          progress?.({ progress: 4, total: 4 })
+          return {}
+        },
+      })
+      const client = await connect(era, createRegistry([steps]))
+      const updates: unknown[] = []
+
+      await client.callTool(
+        { name: 'steps', arguments: {} },
+        { onprogress: (update) => updates.push(update) },
+      )
+
+      expect(updates).toEqual([
+        { progress: 3, total: 4, message: 'warm' },
+        { progress: 3.001, message: 'The runner starts' },
+        { progress: 4, total: 4 },
+      ])
+    })
+
     it('aborts the signal of the command when the client cancels the call', async () => {
       let started = () => {}
       const running = new Promise<void>((resolve) => (started = resolve))

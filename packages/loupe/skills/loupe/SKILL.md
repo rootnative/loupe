@@ -36,7 +36,8 @@ It doesn't drive an iPhone.
    UDID or its name), each command works but `pinch` and `drag --shot`,
    which give `unsupported`. The first command on a simulator starts
    loupe's runner there, which can take more than 5 minutes on a busy Mac.
-   loupe waits up to 10 minutes for it. `insets` on iOS reads only the
+   loupe waits up to 10 minutes for it, and sends a progress note each
+   10 s meanwhile (over MCP, and on the CLI with `--progress`). `insets` on iOS reads only the
    app's probe. In the iOS tree, a static text has its words in `text`,
    `id` is the testID, and a touchable view with no role (a plain
    `Pressable`) isn't `clickable`. On iOS, `dismiss` closes an alert only

@@ -235,13 +235,19 @@ describe('run, progress', () => {
     input: z.object({}),
     output: z.object({ done: z.boolean() }),
     run: (_input, { progress }) => {
+      progress?.({ progress: 0.25, message: 'The iOS runner starts' })
       progress?.({ progress: 1, total: 2, message: 'portrait, link 1 of 2' })
       progress?.({ progress: 2 })
       return { done: true }
     },
   })
   const stepsRegistry = createRegistry([steps])
-  const LINES = ['loupe steps: 1/2 portrait, link 1 of 2', 'loupe steps: 2']
+  // A note with a message and no total gives the message alone.
+  const LINES = [
+    'loupe steps: The iOS runner starts',
+    'loupe steps: 1/2 portrait, link 1 of 2',
+    'loupe steps: 2',
+  ]
 
   it('prints each update to stderr in a terminal', async () => {
     const { io, err } = capture(true)

@@ -4,7 +4,7 @@ import { createServer } from 'node:net'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { type CommandContext } from '../../core/context'
+import { type CommandContext, type ProgressUpdate } from '../../core/context'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { version } from '../../version'
 import { type IosTarget } from '../select'
@@ -17,6 +17,7 @@ export const IDLE_SECONDS = 600
 /** On a busy Mac, the first start after a boot can take more than 5 minutes. */
 const START_TIMEOUT_MS = 600_000
 const POLL_MS = 500
+const NOTE_EVERY_MS = 10_000
 
 /** What a later call needs to find the runner of one simulator again. */
 interface RunnerRecord {
@@ -33,6 +34,8 @@ export interface RunnerOptions {
   startTimeout?: number
   /** Milliseconds between two tries to connect. Default: 500. */
   poll?: number
+  /** Milliseconds between two progress notes while a new runner starts. Default: 10 000. */
+  noteEvery?: number
   /** The folder of the package with the runner, for tests. */
   root?: string
 }
@@ -95,12 +98,33 @@ async function running(
   return undefined
 }
 
+/**
+ * A progress note while a new runner starts, so a client with a short
+ * limit for one call sees that it runs. Its value stays under 1: a command
+ * counts its own steps from 1 after the start.
+ */
+function startNote(
+  target: IosTarget,
+  ms: number,
+  limit: number,
+): ProgressUpdate {
+  return {
+    progress: ms / limit,
+    message: `The iOS runner starts on ${target.name}: ${Math.round(ms / 1000)} s so far. The first start can take minutes; the next calls use the same runner.`,
+  }
+}
+
 async function start(
   context: CommandContext,
   target: IosTarget,
   folder: string,
   recordFile: string,
-  { startTimeout = START_TIMEOUT_MS, poll = POLL_MS, root }: RunnerOptions,
+  {
+    startTimeout = START_TIMEOUT_MS,
+    poll = POLL_MS,
+    noteEvery = NOTE_EVERY_MS,
+    root,
+  }: RunnerOptions,
 ): Promise<RunnerClient> {
   const xctestrun = findRunner(root)
   const port = await freePort()
@@ -146,12 +170,17 @@ async function start(
   }
 
   const started = Date.now()
+  let noted = started
   while (Date.now() - started < startTimeout) {
     try {
       throwIfCancelled(context.signal)
     } catch (error) {
       run.kill()
       throw error
+    }
+    if (Date.now() - noted >= noteEvery) {
+      noted = Date.now()
+      context.progress?.(startNote(target, noted - started, startTimeout))
     }
     const exit = run.exitCode()
     if (exit !== undefined) {

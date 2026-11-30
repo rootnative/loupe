@@ -43,11 +43,16 @@ export const EXIT_CANCELLED = 130
 const JSON_FLAGS = new Set(['--json', '--no-json'])
 const PROGRESS_FLAG = '--progress'
 
-/** One line for each progress update: `loupe sweep: 3/45 portrait-light, …`. */
+/**
+ * One line for each progress update: `loupe sweep: 3/45 portrait-light, …`.
+ * A note with a message and no total gives the message alone: its value
+ * (the start of the iOS runner) means nothing to a person.
+ */
 function progressLine(
   command: string,
   { progress, total, message }: ProgressUpdate,
 ): string {
+  if (total === undefined && message) return `loupe ${command}: ${message}`
   const count = total === undefined ? `${progress}` : `${progress}/${total}`
   return `loupe ${command}: ${count}${message ? ` ${message}` : ''}`
 }
