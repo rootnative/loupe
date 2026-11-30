@@ -6,6 +6,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Added
 
+- **The CLI prints the progress of a long command.** A sweep of 45 links wrote nothing for minutes, so neither a person nor an agent could see how far it was. Now each progress update of a command (`sweep` after each screen, the Expo commands at each step: the same updates as the MCP progress notes) prints one line to stderr, for example `loupe sweep: 3/45 portrait-light, link 3 of 45: passed`. In a terminal this is the default. With JSON, add the new global `--progress` flag: without it, stderr stays empty, so a script that captures stderr with stdout still gets JSON alone.
 - **`theme` with no value also gives the app's theme.** When loupe can read the screen (with `--app` on an iOS simulator or a real device), it gives `appTheme`, the theme that the app's probe shows, sets `source` to `probe`, and warns when the app shows another theme than the setting. An app that keeps its own theme state can pass that theme to the probe's new `colorScheme` prop. A screen that loupe can't read now gives the setting alone, with a warning.
 
 ### Changed

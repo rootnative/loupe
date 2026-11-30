@@ -1,6 +1,10 @@
 import { registry as defaultRegistry } from '../commands'
 import { type Registry } from '../core/command'
-import { type CommandContext, createContext } from '../core/context'
+import {
+  type CommandContext,
+  createContext,
+  type ProgressUpdate,
+} from '../core/context'
 import { LoupeError } from '../core/errors'
 import { type CommandResult, runCommand } from '../core/run-command'
 import { version } from '../version'
@@ -37,6 +41,16 @@ export const EXIT_USAGE = 2
 export const EXIT_CANCELLED = 130
 
 const JSON_FLAGS = new Set(['--json', '--no-json'])
+const PROGRESS_FLAG = '--progress'
+
+/** One line for each progress update: `loupe sweep: 3/45 portrait-light, …`. */
+function progressLine(
+  command: string,
+  { progress, total, message }: ProgressUpdate,
+): string {
+  const count = total === undefined ? `${progress}` : `${progress}/${total}`
+  return `loupe ${command}: ${count}${message ? ` ${message}` : ''}`
+}
 
 async function mcp(
   args: readonly string[],
@@ -83,7 +97,12 @@ export async function run(
   // text and a pipe gets JSON, so an agent never needs the flag.
   const jsonFlag = argv.findLast((arg) => JSON_FLAGS.has(arg))
   const json = jsonFlag ? jsonFlag === '--json' : !io.isTTY
-  const [first, ...rest] = argv.filter((arg) => !JSON_FLAGS.has(arg))
+  // Progress goes to stderr: with JSON only on request, so a script that
+  // captures stderr with stdout still gets JSON alone.
+  const showProgress = !json || argv.includes(PROGRESS_FLAG)
+  const [first, ...rest] = argv.filter(
+    (arg) => !JSON_FLAGS.has(arg) && arg !== PROGRESS_FLAG,
+  )
 
   if (first === undefined || first === '--help' || first === '-h') {
     io.out(globalHelp(registry))
@@ -150,6 +169,12 @@ export async function run(
       await runCommand(registry, command.name, parsed.input, {
         ...context,
         signal: controller.signal,
+        ...(showProgress
+          ? {
+              progress: (update: ProgressUpdate) =>
+                io.err(progressLine(command.name, update)),
+            }
+          : {}),
       }),
     )
   } finally {

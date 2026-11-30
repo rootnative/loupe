@@ -11,6 +11,10 @@ function columns(rows: readonly (readonly [string, string])[]): string {
 const SHARED_OPTIONS = [
   ['--json', 'Print JSON. The default when the output is not a terminal'],
   ['--no-json', 'Print text for a person'],
+  [
+    '--progress',
+    'Print the progress of a long command to stderr, also with JSON. Text does it by default',
+  ],
   ['-h, --help', 'Print this help'],
 ] as const
 

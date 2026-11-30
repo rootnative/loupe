@@ -228,6 +228,53 @@ describe('run, Ctrl-C', () => {
   })
 })
 
+describe('run, progress', () => {
+  const steps = defineCommand({
+    name: 'steps',
+    summary: 'Sends its progress',
+    input: z.object({}),
+    output: z.object({ done: z.boolean() }),
+    run: (_input, { progress }) => {
+      progress?.({ progress: 1, total: 2, message: 'portrait, link 1 of 2' })
+      progress?.({ progress: 2 })
+      return { done: true }
+    },
+  })
+  const stepsRegistry = createRegistry([steps])
+  const LINES = ['loupe steps: 1/2 portrait, link 1 of 2', 'loupe steps: 2']
+
+  it('prints each update to stderr in a terminal', async () => {
+    const { io, err } = capture(true)
+
+    expect(await run(['steps'], io, stepsRegistry)).toBe(EXIT_OK)
+    expect(err).toEqual(LINES)
+  })
+
+  it('prints none with JSON, so stderr stays empty', async () => {
+    const { io, out, err } = capture(false)
+
+    expect(await run(['steps'], io, stepsRegistry)).toBe(EXIT_OK)
+    expect(err).toEqual([])
+    expect(JSON.parse(out[0] ?? '')).toMatchObject({ ok: true })
+  })
+
+  it('prints them with JSON and --progress, before or after the command', async () => {
+    for (const args of [
+      ['steps', '--progress'],
+      ['--progress', 'steps'],
+    ]) {
+      const { io, out, err } = capture(false)
+
+      expect(await run(args, io, stepsRegistry)).toBe(EXIT_OK)
+      expect(err).toEqual(LINES)
+      expect(JSON.parse(out[0] ?? '')).toMatchObject({
+        ok: true,
+        data: { done: true },
+      })
+    }
+  })
+})
+
 describe('run, mcp', () => {
   it('names mcp in the help', async () => {
     const { io, out } = capture(true)

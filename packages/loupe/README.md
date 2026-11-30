@@ -138,6 +138,9 @@ the end.
 - Through a pipe, each command prints JSON: `{ "ok": true, "command": …,
   "data": … }`, or `"ok": false` with `"error": { "code": …, "message": …
   }`. In a terminal, it prints text. `--json` and `--no-json` choose.
+- A long command (`sweep`, and the Expo commands) prints its progress to
+  stderr, one line for each step or screen: in a terminal by default, and
+  with JSON when you add `--progress`. stdout keeps only the result.
 - Exit codes: 0 passed, 1 failed (also a check that ran and found a
   defect), 2 a wrong command or option, 130 cancelled.
 

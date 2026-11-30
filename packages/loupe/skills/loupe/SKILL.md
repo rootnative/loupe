@@ -136,7 +136,8 @@ back at the end. Each variant name then ends with its direction:
   the screen of its link: the warnings name those links. A screen that
   didn't change gets a warning of its own.
 - A sweep can take minutes. Over MCP, it sends its progress after each
-  screen. When you cancel it, it stops before the next screen and puts
+  screen. On the CLI, add `--progress` to get a line on stderr after each
+  screen; stdout keeps the JSON. When you cancel it, it stops before the next screen and puts
   the orientation and the theme back. It then writes no report.
 
 ## The rules
