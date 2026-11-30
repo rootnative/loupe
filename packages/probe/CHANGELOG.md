@@ -6,6 +6,7 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ### Added
 
+- **A `colorScheme` prop for an app that keeps its own theme.** Pass the theme that the app shows, for example a theme that a button switches. The probe then reports it as `colorScheme` in place of the system's colour scheme, so loupe sees the theme of the app.
 - **The probe reports the `hitSlop` of each view.** In development, after each of its renders, it reads the app's React tree through the React DevTools hook that React Native installs, and reports each view with a `hitSlop` and a `testID`, an accessibility label or text inside it, as `hitSlops`. loupe adds each `hitSlop` to the size of the matching element in its touch-target rule. With no hook, or when the read fails, the field is left out, and the app goes on as before.
 
 ## [0.0.0-alpha.4] - 2026-11-30

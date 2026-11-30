@@ -118,6 +118,14 @@ describe('LoupeProbe', () => {
     )
   })
 
+  it("reports the app's own theme when the app passes it", () => {
+    native.colorScheme = 'light'
+
+    expect(
+      reportOf(render(<LoupeProbe colorScheme="dark" />)[0]),
+    ).toMatchObject({ colorScheme: 'dark' })
+  })
+
   it('renders nothing in a release build', () => {
     vi.stubGlobal('__DEV__', false)
 

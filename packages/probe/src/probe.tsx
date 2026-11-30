@@ -13,6 +13,12 @@ import { encodeProbeReport, type ProbeHitSlop } from './report'
 export interface LoupeProbeProps {
   /** The current route, for example the path that your router gives. */
   route?: string
+  /**
+   * The theme that the app shows, when the app keeps its own theme state,
+   * for example a theme that a button switches. Left out: the system's
+   * colour scheme, from `useColorScheme`.
+   */
+  colorScheme?: 'light' | 'dark'
 }
 
 /**
@@ -25,7 +31,7 @@ export function LoupeProbe(props: LoupeProbeProps) {
   return __DEV__ ? <Probe {...props} /> : null
 }
 
-function Probe({ route }: LoupeProbeProps) {
+function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
   // Not `useSafeAreaInsets`: it throws with no provider, and a development
   // helper must never crash the app.
   const insets = useContext(SafeAreaInsetsContext)
@@ -50,9 +56,10 @@ function Probe({ route }: LoupeProbeProps) {
     scale,
     direction: I18nManager.isRTL ? 'rtl' : 'ltr',
     colorScheme:
-      colorScheme === 'light' || colorScheme === 'dark'
+      appScheme ??
+      (colorScheme === 'light' || colorScheme === 'dark'
         ? colorScheme
-        : undefined,
+        : undefined),
     route,
     hitSlops,
   })

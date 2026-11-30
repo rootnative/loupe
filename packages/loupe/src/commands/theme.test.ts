@@ -44,11 +44,28 @@ async function cli(args: string[], dumps: readonly FakeRun[], isTTY = true) {
 }
 
 describe('theme', () => {
-  it('reads the setting with no theme', async () => {
-    expect(await cli(['theme'], [DARK])).toEqual({
+  it("reads the setting with no theme, and the app's theme from its probe", async () => {
+    expect(await cli(['theme'], [LIGHT])).toEqual({
       code: 0,
-      out: 'The theme is light.',
+      out: "The theme is light, and the app's probe shows it.",
       errors: '',
+    })
+  })
+
+  it('warns when the app shows another theme than the setting', async () => {
+    const { code, out } = await cli(['theme'], [DARK], false)
+
+    expect(code).toBe(0)
+    expect(JSON.parse(out)).toMatchObject({
+      ok: true,
+      data: {
+        theme: 'light',
+        appTheme: 'dark',
+        source: 'probe',
+        warnings: [
+          "The setting is light, but the app's probe shows dark: the app keeps one theme, or its own theme state.",
+        ],
+      },
     })
   })
 

@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Added
+
+- **`theme` with no value also gives the app's theme.** When loupe can read the screen (with `--app` on an iOS simulator or a real device), it gives `appTheme`, the theme that the app's probe shows, sets `source` to `probe`, and warns when the app shows another theme than the setting. An app that keeps its own theme state can pass that theme to the probe's new `colorScheme` prop. A screen that loupe can't read now gives the setting alone, with a warning.
+
 ### Changed
 
 - **`theme` gives `timeout` when the app doesn't show the theme.** When the app's probe kept the other colour scheme, `theme dark` ended with `ok` and only a warning, so a script went on and checked a light screen as a dark one. Now it gives `timeout`, and loupe first puts the setting back; the message says so. An app can keep one theme (for example `userInterfaceStyle` in Expo) or its own theme state. In `sweep`, the first link of each theme now checks the probe also when the setting is that theme already, and a theme that the app doesn't show gives each screen of that variant the error, with no check: the sweep goes on with the next variant.

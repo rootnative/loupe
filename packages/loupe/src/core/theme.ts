@@ -115,3 +115,51 @@ export async function themeChangeOf(
     `The app doesn't show the ${theme} theme: its probe still shows ${scheme} ${timeout} ms after the setting changed. The app can keep one theme (for example userInterfaceStyle in Expo) or its own theme state, or it is slow. ${await settingBack(theme, was, restore)}`,
   )
 }
+
+export interface ThemeRead {
+  theme: ThemeSetting
+  /** The theme that the app's probe shows. Left out with no probe. */
+  appTheme?: Theme
+  source: 'probe' | 'setting'
+  warnings: string[]
+}
+
+/**
+ * The setting, and the theme of the app from its probe, with `readScheme`
+ * when one is given. A screen that loupe can't read now gives the setting
+ * alone, with a warning: the read changes nothing.
+ */
+export async function themeReadOf(
+  setting: ThemeSetting,
+  readScheme?: () => Promise<Theme | undefined>,
+): Promise<ThemeRead> {
+  if (!readScheme) return { theme: setting, source: 'setting', warnings: [] }
+  let scheme: Theme | undefined
+  try {
+    scheme = await readScheme()
+  } catch (error) {
+    if (!(error instanceof LoupeError && PASSING_CODES.has(error.code))) {
+      throw error
+    }
+    return {
+      theme: setting,
+      source: 'setting',
+      warnings: [`loupe can't read the app's probe now: ${error.message}`],
+    }
+  }
+  if (scheme === undefined) {
+    return { theme: setting, source: 'setting', warnings: [] }
+  }
+  const differs =
+    (setting === 'light' || setting === 'dark') && setting !== scheme
+  return {
+    theme: setting,
+    appTheme: scheme,
+    source: 'probe',
+    warnings: differs
+      ? [
+          `The setting is ${setting}, but the app's probe shows ${scheme}: the app keeps one theme, or its own theme state.`,
+        ]
+      : [],
+  }
+}

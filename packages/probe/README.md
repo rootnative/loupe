@@ -47,6 +47,14 @@ sweep, and show it in a report:
 <LoupeProbe route={pathname} />
 ```
 
+When your app keeps its own theme state, for example a theme that a button
+switches, pass the theme that the app shows. Then loupe sees the app's
+theme, not only the system's:
+
+```tsx
+<LoupeProbe colorScheme={theme} />
+```
+
 Keep the probe on the screen: not in a scroll view, and not in a screen that
 is hidden. loupe reads it only while it is on the screen.
 
@@ -62,7 +70,7 @@ holds `loupe:` and a short JSON report:
 | `window` | The window size. |
 | `scale` | Pixels per point (pt on iOS, dp on Android). |
 | `direction` | `ltr` or `rtl`. |
-| `colorScheme` | `light` or `dark`. Left out when the system gives none. |
+| `colorScheme` | `light` or `dark`: the `colorScheme` prop, else the system's. Left out when neither gives one. |
 | `route` | The `route` prop, when you pass one. |
 | `hitSlops` | Each view with a `hitSlop` and a `testID`, an accessibility label or text inside it: those names, and the `hitSlop` of each side. 200 at most. Left out when React Native gives no React DevTools hook. |
 
