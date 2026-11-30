@@ -65,6 +65,10 @@ When adb isn't on your `PATH`, set `ANDROID_HOME` in the server's `env`.
 With more than one device, set `ANDROID_SERIAL`, or let the agent give
 `device` in each call.
 
+With no version, `npx` runs the newest loupe, or the one in your project's
+dependencies. To stay on one version, give it after the package name:
+`npx -y @rootnative/loupe@<version> mcp`.
+
 The server runs one call at a time, because two touches at the same time
 lose events. A sweep sends its progress, and a cancelled call stops at a
 safe point. `screenshot` and `sweep` also give their images in the result.
@@ -77,13 +81,18 @@ before it starts an emulator or opens an app.
 
 A client with the MCP skills extension gets the skill from the server. For
 another agent, copy the skill into the agent's skills folder. For Claude
-Code:
+Code with npm:
 
 ```sh
 npm install --save-dev @rootnative/loupe
 mkdir -p .claude/skills
 cp -R node_modules/@rootnative/loupe/skills/loupe .claude/skills/
 ```
+
+With pnpm, install it with `pnpm add -D @rootnative/loupe`. With Yarn,
+install it with `yarn add -D @rootnative/loupe`. The copy reads the skill
+from `node_modules`. When you pin a version for the server, install the
+same version here, so that the skill matches the server.
 
 ## Use it from the command line
 

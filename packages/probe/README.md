@@ -14,6 +14,9 @@ The probe reports them to loupe, in development only.
 npm install --save-dev @rootnative/loupe-probe
 ```
 
+With pnpm, install it with `pnpm add -D @rootnative/loupe-probe`. With
+Yarn, install it with `yarn add -D @rootnative/loupe-probe`.
+
 The probe needs `react`, `react-native` and `react-native-safe-area-context`
 in your app.
 
