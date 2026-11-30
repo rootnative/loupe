@@ -11,6 +11,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **A screenshot that timed out on a busy Mac gave `tool_failed`.** On iOS, when the simulator gave no screenshot in time, a command such as `expo-open` stopped with `tool_failed`, as if loupe were broken. Now loupe takes the screenshot once more, and when that one fails too, it gives `not_idle` with the advice to try again when the Mac is less busy.
 - **An iOS action that worked could give `timeout`.** After XCUITest sends a touch, a key, a turn, the home button or an app switch, it waits up to 60 s for the app to go idle, then goes on. loupe also waited 60 s for the answer, so with an app that never went idle, `tap` gave "The iOS runner gave no answer" about a second before the answer came, and a retry tapped twice. loupe now waits 90 s for these answers.
 - **False `touch-target` findings in an app with a stack navigator.** The probe sent the `hitSlop` of each mounted screen, also the screens behind the one in front. The views of the screen in front could fall past the probe's limit, and a view of a screen behind could match an element in front by its name. Each chip, switch or icon button of the screen then got a finding. The probe of this release reads only the screens that show with react-native-screens (React Navigation's native stack, Expo Router). To get the fix, update `@rootnative/loupe-probe` in the app.
 

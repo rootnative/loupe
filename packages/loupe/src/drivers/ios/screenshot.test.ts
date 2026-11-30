@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { LoupeError } from '../../core/errors'
 import { decodePng, type Image } from '../../core/png'
 import { fakeContext } from '../../testing/fake-exec'
 import { fakeRunner } from '../../testing/ios-runner'
@@ -6,8 +7,8 @@ import { recordedIos } from '../../testing/fixtures'
 import { pngHeader } from '../../testing/png'
 import { type IosTarget } from '../select'
 import { SPRINGBOARD } from './display'
-import { type RunnerAnswer } from './runner-client'
-import { captureIos, screenshotIos } from './screenshot'
+import { type RunnerAnswer, type RunnerClient } from './runner-client'
+import { captureIos, requestScreenshot, screenshotIos } from './screenshot'
 
 const TARGET: IosTarget = {
   udid: 'AAAAAAAA-0000-4000-8000-000000000001',
@@ -192,5 +193,48 @@ describe('screenshotIos', () => {
     await expect(
       screenshotIos(context, TARGET, undefined),
     ).rejects.toMatchObject({ code: 'invalid_input' })
+  })
+})
+
+describe('requestScreenshot', () => {
+  /** A runner whose screenshot fails with these errors, then gives a PNG. */
+  function failingRunner(errors: LoupeError[]) {
+    let calls = 0
+    const runner: RunnerClient = {
+      request: async () => {
+        const error = errors[calls]
+        calls += 1
+        if (error) throw error
+        return { ok: true, png: pngHeader(2, 2).toString('base64') }
+      },
+      close: () => undefined,
+    }
+    return { runner, calls: () => calls }
+  }
+  const busy = () =>
+    new LoupeError(
+      'not_idle',
+      'The simulator gave the iOS runner no screenshot in time, because the Mac is busy.',
+    )
+
+  it('takes the screenshot once more after the simulator gave none in time', async () => {
+    const { runner, calls } = failingRunner([busy()])
+
+    expect((await requestScreenshot(runner)).equals(pngHeader(2, 2))).toBe(true)
+    expect(calls()).toBe(2)
+  })
+
+  it('gives not_idle when the second screenshot fails too, and tries no other error again', async () => {
+    const twice = failingRunner([busy(), busy()])
+    await expect(requestScreenshot(twice.runner)).rejects.toMatchObject({
+      code: 'not_idle',
+    })
+    expect(twice.calls()).toBe(2)
+
+    const broken = failingRunner([new LoupeError('tool_failed', 'No PNG.')])
+    await expect(requestScreenshot(broken.runner)).rejects.toMatchObject({
+      code: 'tool_failed',
+    })
+    expect(broken.calls()).toBe(1)
   })
 })

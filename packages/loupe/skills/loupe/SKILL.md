@@ -210,7 +210,7 @@ to do. The codes:
 | `tool_missing` | loupe can't find adb, Xcode's `xcrun`, or its iOS runner. The message names which. For adb, ask the user to set `ANDROID_HOME`. For `xcrun`, ask the user to install Xcode. |
 | `tool_failed` | adb or Metro failed. Read the message: for a bundle, it gives Metro's error. |
 | `app_not_in_front` | Another app or a dialog is in front. Run `dismiss` for a dialog or a sheet, or `foreground` for the app. |
-| `not_idle` | The screen didn't keep still long enough to read it. Run `wait` with `still`, then try again. An animation that never stops, or a long one, keeps a screen from loupe: take a screenshot, wait until it ends, or open another route. |
+| `not_idle` | The screen didn't keep still long enough to read it. Run `wait` with `still`, then try again. An animation that never stops, or a long one, keeps a screen from loupe: take a screenshot, wait until it ends, or open another route. On iOS, a Mac that is too busy can also give no screenshot in time: loupe tries once more, then gives this code. Wait until the Mac is less busy. |
 | `element_not_found` | Run `ui`, find the element, and give its exact text, label, or id. |
 | `element_ambiguous` | More than one element matches. Give its `id`. |
 | `orientation_locked` | The app sets its own orientation. Check the orientations it allows. |

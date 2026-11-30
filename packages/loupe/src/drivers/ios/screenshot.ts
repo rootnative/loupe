@@ -11,13 +11,26 @@ import { type RunnerClient } from './runner-client'
 /** A screenshot comes as base64 in one answer, so it gets more time. */
 const SHOT_TIMEOUT_MS = 60_000
 
+/**
+ * On a busy Mac, the simulator can give no screenshot in time
+ * (`not_idle`), and the next request often gets one.
+ */
+const SHOT_TRIES = 2
+
 /** The runner's screenshot, as it gives it: in portrait order. */
 export async function requestScreenshot(runner: RunnerClient): Promise<Buffer> {
-  const shot = await runner.request(
-    { cmd: 'screenshot' },
-    { timeout: SHOT_TIMEOUT_MS },
-  )
-  return Buffer.from(typeof shot.png === 'string' ? shot.png : '', 'base64')
+  for (let tries = 1; ; tries += 1) {
+    try {
+      const shot = await runner.request(
+        { cmd: 'screenshot' },
+        { timeout: SHOT_TIMEOUT_MS },
+      )
+      return Buffer.from(typeof shot.png === 'string' ? shot.png : '', 'base64')
+    } catch (error) {
+      const busy = error instanceof LoupeError && error.code === 'not_idle'
+      if (!busy || tries >= SHOT_TRIES) throw error
+    }
+  }
 }
 
 const isLandscape = ({ orientation }: DisplayState): boolean =>

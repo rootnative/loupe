@@ -103,6 +103,11 @@ const SCREEN_CHANGED = /kAXErrorInvalidUIElement/
  * reads the screen (M3.12: Expo Go while it loaded an app, on a busy Mac).
  */
 const APP_BUSY = /XCTPerformOnMainRunLoop work timed out/
+/**
+ * XCUITest's error when the simulator gives no screenshot in time (M3.12:
+ * the Intel Mac at a load average of 100 to 300).
+ */
+const SHOT_TIMED_OUT = /Timed out while requesting screenshot/
 
 function failure(cmd: string, answer: Record<string, unknown>): LoupeError {
   const reason =
@@ -117,6 +122,12 @@ function failure(cmd: string, answer: Record<string, unknown>): LoupeError {
     return new LoupeError(
       'not_idle',
       `The app was too busy for the iOS runner to do "${cmd}" in 60 s. Try again when the screen keeps still.`,
+    )
+  }
+  if (SHOT_TIMED_OUT.test(reason)) {
+    return new LoupeError(
+      'not_idle',
+      'The simulator gave the iOS runner no screenshot in time, because the Mac is busy. Try again when the Mac is less busy.',
     )
   }
   return new LoupeError(

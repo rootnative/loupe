@@ -156,6 +156,24 @@ describe('connectRunner', () => {
     })
   })
 
+  it('fails with not_idle when the simulator gives no screenshot in time', async () => {
+    // M3.12: the Intel Mac at a load average of 100 to 300.
+    const client = await connected((request, socket) => {
+      send(socket, {
+        id: request.id,
+        ok: false,
+        error:
+          'Failed to get screenshot: Timed out while requesting screenshot.',
+      })
+    })
+
+    await expect(client.request({ cmd: 'screenshot' })).rejects.toMatchObject({
+      code: 'not_idle',
+      message:
+        'The simulator gave the iOS runner no screenshot in time, because the Mac is busy. Try again when the Mac is less busy.',
+    })
+  })
+
   it('fails with timeout, and a late answer is not the next answer', async () => {
     const client = await connected((request, socket) => {
       if (request.cmd === 'tree') {
