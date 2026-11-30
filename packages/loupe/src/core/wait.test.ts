@@ -6,7 +6,9 @@ import {
   noElement,
   notStill,
   sameRegion,
+  takeScreenBefore,
   untilElapsed,
+  waitForChange,
   waitForElement,
   waitForStill,
   withWaited,
@@ -21,6 +23,21 @@ function gray(at?: [number, number]): Image {
 
 const INNER = { x: 1, y: 1, width: 2, height: 2 }
 const NOW = { timeout: 10_000, interval: 0 }
+
+/** PNGs by name; `decode` looks each one up and counts the decodes. */
+function source(names: string[], images: Record<string, Image>) {
+  const queue = [...names]
+  let decodes = 0
+  return {
+    decodes: () => decodes,
+    take: async () => Buffer.from(queue.shift() ?? names.at(-1) ?? ''),
+    decode: (png: Buffer) => {
+      decodes += 1
+      return images[png.toString()] ?? gray()
+    },
+    regionOf: async () => INNER,
+  }
+}
 
 describe('sameRegion', () => {
   it.each([
@@ -39,21 +56,6 @@ describe('sameRegion', () => {
 })
 
 describe('waitForStill', () => {
-  /** PNGs by name; `decode` looks each one up and counts the decodes. */
-  function source(names: string[], images: Record<string, Image>) {
-    const queue = [...names]
-    let decodes = 0
-    return {
-      decodes: () => decodes,
-      take: async () => Buffer.from(queue.shift() ?? names.at(-1) ?? ''),
-      decode: (png: Buffer) => {
-        decodes += 1
-        return images[png.toString()] ?? gray()
-      },
-      regionOf: async () => INNER,
-    }
-  }
-
   it('stops at the first two equal PNGs, with no decode for them', async () => {
     const frames = source(['a', 'b', 'b'], { a: gray([1, 1]), b: gray() })
 
@@ -105,6 +107,64 @@ describe('waitForStill', () => {
       waitForStill(frames, { ...NOW, signal: controller.signal }),
     ).rejects.toMatchObject({ code: 'cancelled' })
     expect(taken).toBe(2)
+  })
+})
+
+describe('waitForChange', () => {
+  it('stops at the first screenshot that differs inside the region', async () => {
+    const frames = source(['a', 'a', 'b'], { a: gray(), b: gray([1, 1]) })
+
+    expect(await waitForChange(frames, Buffer.from('a'), NOW)).toMatchObject({
+      changed: true,
+      frames: 3,
+    })
+    // Equal PNG bytes need no decode.
+    expect(frames.decodes()).toBe(2)
+  })
+
+  it('takes a change outside the region as no change, and stops at the timeout', async () => {
+    // Only the clock in the status bar changes.
+    const frames = source(['b'], { a: gray(), b: gray([0, 0]) })
+
+    expect(
+      await waitForChange(frames, Buffer.from('a'), {
+        timeout: 0,
+        interval: 0,
+      }),
+    ).toMatchObject({ changed: false, frames: 1 })
+  })
+})
+
+describe('takeScreenBefore', () => {
+  it('waits for a change from the screen that it took', async () => {
+    const frames = source(['a', 'a', 'b'], { a: gray(), b: gray([1, 1]) })
+
+    const before = await takeScreenBefore(frames, NOW)
+
+    expect(await before?.changed()).toMatchObject({
+      changed: true,
+      frames: 2,
+    })
+  })
+
+  it('gives none while another app is in front', async () => {
+    const frames = source([], {})
+    frames.take = async () => {
+      throw new LoupeError('app_not_in_front', 'Another app is in front.')
+    }
+
+    expect(await takeScreenBefore(frames, NOW)).toBeUndefined()
+  })
+
+  it('gives the other errors', async () => {
+    const frames = source([], {})
+    frames.take = async () => {
+      throw new LoupeError('tool_failed', 'screencap failed.')
+    }
+
+    await expect(takeScreenBefore(frames, NOW)).rejects.toMatchObject({
+      code: 'tool_failed',
+    })
   })
 })
 

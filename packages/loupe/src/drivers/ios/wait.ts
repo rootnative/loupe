@@ -3,6 +3,7 @@ import { decodeCapture } from '../../core/screenshot'
 import {
   type ElementResult,
   type StillResult,
+  type StillSource,
   waitAfter,
   type WaitInput,
   type Waited,
@@ -17,30 +18,39 @@ import { requestScreenshot } from './screenshot'
 import { readIosUi } from './ui'
 
 /**
- * Takes screenshots until two in a row are the same, only while `app` is
- * in front. It compares the whole screen: the status bar changes only when
- * the clock ticks, once a minute, and that costs one more screenshot. The
- * pixels stay in the runner's order, as nothing turns them for a compare.
+ * The screenshots to compare, only while `app` is in front. A compare takes
+ * the whole screen: the status bar changes only when the clock ticks, once
+ * a minute, and that costs one more screenshot. The pixels stay in the
+ * runner's order, as nothing turns them for a compare.
  */
+export function stillSourceIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+): StillSource {
+  return {
+    take: async () =>
+      (
+        await whileIosInFront(runner, target, app, () =>
+          requestScreenshot(runner),
+        )
+      ).value,
+    decode: decodeCapture,
+    regionOf: async ({ width, height }) => ({ x: 0, y: 0, width, height }),
+  }
+}
+
+/** Takes screenshots until two in a row are the same (see `stillSourceIos`). */
 export function waitStillIos(
   runner: RunnerClient,
   target: IosTarget,
   app: string,
   options: WaitOptions,
 ): Promise<StillResult> {
-  return waitForStill(
-    {
-      take: async () =>
-        (
-          await whileIosInFront(runner, target, app, () =>
-            requestScreenshot(runner),
-          )
-        ).value,
-      decode: decodeCapture,
-      regionOf: async ({ width, height }) => ({ x: 0, y: 0, width, height }),
-    },
-    { ...options, signal: target.signal },
-  )
+  return waitForStill(stillSourceIos(runner, target, app), {
+    ...options,
+    signal: target.signal,
+  })
 }
 
 /** Reads the tree until an element that `selector` names is on the screen. */

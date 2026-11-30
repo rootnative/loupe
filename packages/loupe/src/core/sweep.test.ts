@@ -85,6 +85,10 @@ interface Script {
   probe?: Record<string, (string | undefined | LoupeError)[]>
   /** The route of the checked tree of each link, when it differs. */
   checkedRoute?: Record<string, string>
+  /** The links whose screen doesn't change after they open. */
+  unchanged?: string[]
+  /** loupe can't take the screen before a link. */
+  noBefore?: boolean
 }
 
 function fakeDriver(
@@ -102,6 +106,8 @@ function fakeDriver(
     directionErrors = {},
     probe = {},
     checkedRoute = {},
+    unchanged = [],
+    noBefore,
   }: Script = {},
   start: DeviceLook = { orientation: 'portrait', theme: 'light' },
 ) {
@@ -111,6 +117,7 @@ function fakeDriver(
   let below = false
   let reads = 0
   let allReads = 0
+  const watched = { befores: 0, changes: 0 }
   const shownRoute = () => {
     const last = probe[url]?.at(-1)
     return typeof last === 'string' ? last : undefined
@@ -146,6 +153,16 @@ function fakeDriver(
     waitStill: async () => {
       const error = errors[url]
       if (error) throw error
+    },
+    screenBefore: async () => {
+      watched.befores += 1
+      if (noBefore) return undefined
+      return {
+        changed: async () => {
+          watched.changes += 1
+          return { changed: !unchanged.includes(url), frames: 1, ms: 250 }
+        },
+      }
     },
     probeRoute: async () => {
       const answers = probe[url] ?? [undefined]
@@ -189,7 +206,12 @@ function fakeDriver(
       return restore
     },
   }
-  return { driver, calls, probeReads: () => allReads }
+  return {
+    driver,
+    calls,
+    probeReads: () => allReads,
+    watched: () => ({ ...watched }),
+  }
 }
 
 function pixel(file: string, x: number, y: number): number[] {
@@ -820,7 +842,7 @@ describe('sweep, the route of each link', () => {
     expect(report.screens[0]).not.toHaveProperty('route')
     expect(report.warnings).toEqual([
       expect.stringMatching(
-        /^The screens of links 1 and 2 showed no probe with a route, so loupe couldn't confirm/,
+        /^The screens of links 1 and 2 showed no probe with a route\. loupe waited only until the screen changed after each link, so it couldn't confirm/,
       ),
     ])
   })
@@ -836,7 +858,9 @@ describe('sweep, the route of each link', () => {
 
     expect(probeReads()).toBe(1)
     expect(report.warnings).toEqual([
-      expect.stringMatching(/^loupe can't tell the route that link 2 opens,/),
+      expect.stringMatching(
+        /^loupe can't tell the route that link 2 opens\. It waited only until the screen changed/,
+      ),
     ])
   })
 
@@ -851,5 +875,97 @@ describe('sweep, the route of each link', () => {
     expect(probeReads()).toBe(0)
     expect(report.screens[0]?.route).toBe('/a')
     expect(report.warnings).toEqual([])
+  })
+})
+
+describe('sweep, a screen with no probe route', () => {
+  it('waits until the screen changes after each link', async () => {
+    const { driver, watched } = fakeDriver()
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'change'),
+    })
+
+    expect(watched()).toEqual({ befores: 2, changes: 2 })
+    expect(report.screens.map(({ warnings }) => warnings)).toEqual([[], []])
+    expect(report.warnings).toEqual([])
+  })
+
+  it('warns when the screen did not change after the link, and still checks it', async () => {
+    const { driver } = fakeDriver({ unchanged: [B] })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'change-none'),
+    })
+
+    expect(report.screens[1]).toMatchObject({
+      passed: true,
+      check: { passed: true },
+      warnings: [
+        expect.stringMatching(
+          /^The screen didn't change in 250 ms after loupe opened the link, so this check can be of the screen of the link before/,
+        ),
+      ],
+    })
+  })
+
+  it('takes no screen before a link once a probe route showed', async () => {
+    const { driver, watched } = fakeDriver({
+      probe: { [A]: ['/a'], [B]: ['/b'] },
+    })
+
+    await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'change-probe'),
+      routeOf,
+    })
+
+    // Only before the first link, and the route of that link proved it.
+    expect(watched()).toEqual({ befores: 1, changes: 0 })
+  })
+
+  it('waits for a change after a link whose route loupe cannot tell', async () => {
+    const WEB = 'https://example.com/'
+    const { driver, watched } = fakeDriver({ probe: { [A]: ['/a'] } })
+
+    await sweep(driver, {
+      urls: [A, WEB],
+      out: path.join(out, 'change-unknown'),
+      routeOf,
+    })
+
+    expect(watched()).toEqual({ befores: 2, changes: 1 })
+  })
+
+  it('takes no screen before the same link again, or before a cold open', async () => {
+    const again = fakeDriver()
+    await sweep(again.driver, {
+      urls: [A],
+      orientations: ['portrait', 'landscape-left'],
+      out: path.join(out, 'change-again'),
+    })
+    expect(again.watched()).toEqual({ befores: 1, changes: 1 })
+
+    const cold = fakeDriver()
+    await sweep(cold.driver, {
+      urls: [A, B],
+      reloadEvery: 1,
+      out: path.join(out, 'change-cold'),
+    })
+    expect(cold.watched()).toEqual({ befores: 1, changes: 1 })
+  })
+
+  it('checks with no wait when loupe cannot take the screen before', async () => {
+    const { driver, watched } = fakeDriver({ noBefore: true })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'change-no-before'),
+    })
+
+    expect(watched()).toEqual({ befores: 2, changes: 0 })
+    expect(report.passed).toBe(true)
   })
 })

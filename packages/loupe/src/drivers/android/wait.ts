@@ -4,6 +4,7 @@ import { decodeCapture } from '../../core/screenshot'
 import {
   type ElementResult,
   type StillResult,
+  type StillSource,
   waitAfter,
   type WaitInput,
   type Waited,
@@ -33,32 +34,43 @@ function withoutBars(
 }
 
 /**
- * Takes screenshots until two in a row are the same, with the system bars
- * left out, only while `app` is in front. The bars come from `dumpsys`,
- * read again when the screen turns.
+ * The screenshots to compare, with the system bars left out, only while
+ * `app` is in front. The bars come from `dumpsys`, read again when the
+ * screen turns.
+ */
+export function stillSourceAndroid(
+  target: AndroidTarget,
+  app: string | undefined,
+): StillSource {
+  let insets: SystemInsets | undefined
+  return {
+    take: async () => (await captureAndroid(target, app)).png,
+    decode: decodeCapture,
+    regionOf: async (image) => {
+      if (
+        insets?.pixels.width !== image.width ||
+        insets.pixels.height !== image.height
+      ) {
+        insets = await readSystemInsets(target)
+      }
+      return withoutBars(image, insets)
+    },
+  }
+}
+
+/**
+ * Takes screenshots until two in a row are the same (see
+ * `stillSourceAndroid`).
  */
 export function waitStillAndroid(
   target: AndroidTarget,
   app: string | undefined,
   options: WaitOptions,
 ): Promise<StillResult> {
-  let insets: SystemInsets | undefined
-  return waitForStill(
-    {
-      take: async () => (await captureAndroid(target, app)).png,
-      decode: decodeCapture,
-      regionOf: async (image) => {
-        if (
-          insets?.pixels.width !== image.width ||
-          insets.pixels.height !== image.height
-        ) {
-          insets = await readSystemInsets(target)
-        }
-        return withoutBars(image, insets)
-      },
-    },
-    { ...options, signal: target.signal },
-  )
+  return waitForStill(stillSourceAndroid(target, app), {
+    ...options,
+    signal: target.signal,
+  })
 }
 
 /** Reads the tree until an element that `selector` names is on the screen. */

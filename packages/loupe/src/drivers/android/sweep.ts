@@ -5,7 +5,11 @@ import {
   type SweepDriver,
   type SweepMetro,
 } from '../../core/sweep'
-import { DEFAULT_WAIT_INTERVAL, notStill } from '../../core/wait'
+import {
+  DEFAULT_WAIT_INTERVAL,
+  notStill,
+  takeScreenBefore,
+} from '../../core/wait'
 import { EXPO_GO, routeOfLink } from '../../expo/expo-go'
 import { directionOf, switchRtl } from '../../expo/rtl'
 import { forceStopAndroid } from './app-switch'
@@ -19,7 +23,7 @@ import { type ThemeSetting } from '../../core/theme'
 import { flingToTopAndroid, scrollOnceAndroid } from './scroll'
 import { readThemeAndroid, restoreThemeAndroid, setThemeAndroid } from './theme'
 import { readAndroidUi } from './ui'
-import { waitStillAndroid } from './wait'
+import { stillSourceAndroid, waitStillAndroid } from './wait'
 
 export interface SweepTiming {
   /** Milliseconds to wait for each screen to keep still. */
@@ -130,6 +134,12 @@ export function androidSweepDriver(
         )
       }
     },
+    screenBefore: () =>
+      takeScreenBefore(stillSourceAndroid(target, app), {
+        timeout: waitTimeout,
+        interval: DEFAULT_WAIT_INTERVAL,
+        signal: target.signal,
+      }),
     probeRoute: async () =>
       (await readAndroidUi(target, app)).probe?.report?.route,
     check: async () => {

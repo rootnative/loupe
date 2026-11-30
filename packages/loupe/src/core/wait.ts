@@ -141,6 +141,64 @@ export async function waitForStill(
   }
 }
 
+export interface ChangeResult {
+  changed: boolean
+  frames: number
+  ms: number
+}
+
+/**
+ * Takes screenshots until one differs from `from` inside the region, for up
+ * to `timeout` ms. It takes one at least. Equal PNG bytes need no decode.
+ */
+export async function waitForChange(
+  source: StillSource,
+  from: Buffer,
+  { timeout, interval, signal }: WaitOptions,
+): Promise<ChangeResult> {
+  const start = Date.now()
+  let fromImage: Image | undefined
+  let frames = 0
+  for (;;) {
+    throwIfCancelled(signal)
+    const png = await source.take()
+    frames += 1
+    let changed = !png.equals(from)
+    if (changed) {
+      const image = source.decode(png)
+      fromImage ??= source.decode(from)
+      changed = !sameRegion(fromImage, image, await source.regionOf(image))
+    }
+    const ms = Date.now() - start
+    if (changed || ms >= timeout) return { changed, frames, ms }
+    await sleep(interval)
+  }
+}
+
+/** The screen before an action, to see whether the action changed it. */
+export interface ScreenBefore {
+  /** Waits until the screen differs from the one before. */
+  changed(): Promise<ChangeResult>
+}
+
+/**
+ * Takes the screen now, for a `waitForChange` with these options later.
+ * Undefined while loupe can't take it: another app in front.
+ */
+export async function takeScreenBefore(
+  source: StillSource,
+  options: WaitOptions,
+): Promise<ScreenBefore | undefined> {
+  let from: Buffer
+  try {
+    from = await source.take()
+  } catch (error) {
+    if (isNotYet(error)) return undefined
+    throw error
+  }
+  return { changed: () => waitForChange(source, from, options) }
+}
+
 export interface ElementResult {
   /** Left out when no element came in time. */
   element?: Element

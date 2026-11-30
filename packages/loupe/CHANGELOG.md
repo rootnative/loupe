@@ -7,6 +7,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 ### Fixed
 
 - **`sweep` waits until the app shows the route of each link.** It read the screen as soon as the screen kept still, so an app that was slow to change its route gave the check and the screenshot of the screen before, under the next link, with no warning. Now, when the app's probe gives its route, loupe reads the screen after each link until the probe shows the route of that link, for up to `waitTimeout`, and then waits until the screen keeps still. A screen whose route doesn't come gets `timeout`, and no check. So does a screen whose checked tree shows another route. Each screen in the report, and each failure in the result, has `route`: the route that the probe showed. When a screen shows no probe with a route, or loupe can't tell the route of a link (it knows the route of an Expo Go link), a warning names those links.
+- **`sweep` waits until the screen changes after a link when no probe route proves the screen.** That is an app with no probe route, or a link whose route loupe can't tell. loupe takes a screenshot before the link. After the link, it waits until the screen differs from that screenshot, for up to `waitTimeout`, and then until the screen keeps still. A screen that didn't change gets a warning: its check can be of the screen of the link before. A cold open, and the same link again, skip this wait.
 
 ## [0.0.0-alpha.4] - 2026-11-30
 

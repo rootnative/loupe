@@ -122,8 +122,10 @@ back at the end. Each variant name then ends with its direction:
 - When the app's probe gives its `route`, loupe waits after each link
   until the probe shows the route of that link. Each screen in the report
   then has `route`. A screen whose route doesn't come in `waitTimeout`
-  gets `timeout`, not a check. With no probe route, loupe can't tell that
-  a screen is the screen of its link: the warnings name those links.
+  gets `timeout`, not a check. With no probe route, loupe waits only until
+  the screen changes after each link, so it can't tell that a screen is
+  the screen of its link: the warnings name those links. A screen that
+  didn't change gets a warning of its own.
 - A sweep can take minutes. Over MCP, it sends its progress after each
   screen. When you cancel it, it stops before the next screen and puts
   the orientation and the theme back. It then writes no report.

@@ -7,7 +7,11 @@ import {
   type SweepMetro,
 } from '../../core/sweep'
 import { type Theme } from '../../core/theme'
-import { DEFAULT_WAIT_INTERVAL, notStill } from '../../core/wait'
+import {
+  DEFAULT_WAIT_INTERVAL,
+  notStill,
+  takeScreenBefore,
+} from '../../core/wait'
 import { EXPO_GO_IOS, routeOfLink } from '../../expo/expo-go'
 import { directionOf, switchRtl } from '../../expo/rtl'
 import { type IosTarget } from '../select'
@@ -26,7 +30,7 @@ import { flingToTopIos, scrollOnceIos } from './scroll'
 import { createSimctl } from './simctl'
 import { readThemeIos, restoreThemeIos, setThemeIos } from './theme'
 import { readIosUi } from './ui'
-import { waitStillIos } from './wait'
+import { stillSourceIos, waitStillIos } from './wait'
 
 export interface IosSweepTiming {
   /** Milliseconds to wait for each screen to keep still. */
@@ -138,6 +142,12 @@ export function iosSweepDriver(
         )
       }
     },
+    screenBefore: () =>
+      takeScreenBefore(stillSourceIos(runner, target, app), {
+        timeout: waitTimeout,
+        interval: DEFAULT_WAIT_INTERVAL,
+        signal: target.signal,
+      }),
     probeRoute: async () =>
       (await readIosUi(runner, target, app)).probe?.report?.route,
     check: async () => {

@@ -9,7 +9,12 @@ import { ERROR_CODES, LoupeError, throwIfCancelled } from './errors'
 import { writeOutputFile } from './output-file'
 import { decodePng, encodePng, type Image, scaleDown } from './png'
 import { normalRoute } from './probe'
-import { DEFAULT_WAIT_INTERVAL, DEFAULT_WAIT_TIMEOUT, isNotYet } from './wait'
+import {
+  DEFAULT_WAIT_INTERVAL,
+  DEFAULT_WAIT_TIMEOUT,
+  isNotYet,
+  type ScreenBefore,
+} from './wait'
 
 /** The themes that a sweep can set. */
 export const SWEEP_THEMES = ['light', 'dark'] as const
@@ -63,6 +68,12 @@ export interface SweepDriver {
   setTheme(theme: SweepTheme): Promise<string[]>
   /** Waits until the screen keeps still; `timeout` when it doesn't. */
   waitStill(): Promise<void>
+  /**
+   * Takes the screen before a link opens. Its `changed()` waits until the
+   * screen differs from it, for up to the wait timeout. Undefined while
+   * loupe can't take the screen.
+   */
+  screenBefore(): Promise<ScreenBefore | undefined>
   /**
    * The route that the app's probe shows now. Undefined when the screen
    * shows no probe with a route. Throws `not_idle` or `app_not_in_front`
@@ -329,6 +340,16 @@ async function waitForRoute(
   }
 }
 
+/** A warning when the screen didn't change after the link. */
+async function unchangedWarning(before: ScreenBefore): Promise<string[]> {
+  const { changed, ms } = await before.changed()
+  return changed
+    ? []
+    : [
+        `The screen didn't change in ${ms} ms after loupe opened the link, so this check can be of the screen of the link before: the link didn't move the app, or the app shows the same screen for it.`,
+      ]
+}
+
 /**
  * Runs `before`, waits until the screen keeps still, and checks it. Gives
  * the screenshot. When the probe in the checked tree shows a route other
@@ -417,12 +438,12 @@ function routeWarnings(
   return [
     ...(noProbe.size > 0
       ? [
-          `The screens of ${linksOf(noProbe)} showed no probe with a route, so loupe couldn't confirm that each one was the screen of its link, not of the link before. Render <LoupeProbe route={pathname} /> of @rootnative/loupe-probe in the app, with the route that its router gives: then loupe waits for the route of each link.`,
+          `The screens of ${linksOf(noProbe)} showed no probe with a route. loupe waited only until the screen changed after each link, so it couldn't confirm that each one was the screen of its link, not of the link before. Render <LoupeProbe route={pathname} /> of @rootnative/loupe-probe in the app, with the route that its router gives: then loupe waits for the route of each link.`,
         ]
       : []),
     ...(unknown.size > 0
       ? [
-          `loupe can't tell the route that ${linksOf(unknown)} open${unknown.size === 1 ? 's' : ''}, so it couldn't confirm that each screen was the one of its link, not of the link before. loupe knows the route of an Expo Go link: exp://…/--/<route>.`,
+          `loupe can't tell the route that ${linksOf(unknown)} open${unknown.size === 1 ? 's' : ''}. It waited only until the screen changed after each link, so it couldn't confirm that each one was the screen of its link, not of the link before. loupe knows the route of an Expo Go link: exp://…/--/<route>.`,
         ]
       : []),
   ]
@@ -430,8 +451,9 @@ function routeWarnings(
 
 /**
  * Opens each link in each variant (direction × orientation × theme), waits
- * until the app's probe shows the route of the link (`routeOf`) and the
- * screen keeps still, runs the rules and keeps the screenshot. With
+ * until the app's probe shows the route of the link (`routeOf`), or with no
+ * probe route until the screen changes, then until the screen keeps still,
+ * runs the rules and keeps the screenshot. With
  * `scroll`, it also checks each screen after one scroll down, then
  * scrolls back. With `reloadEvery`, it stops the app before each N-th
  * link that it opens, over all the variants. With `directions`, it sets
@@ -478,6 +500,7 @@ export async function sweep(
   let done = 0
   let opens = 0
   let coldNext = false
+  let lastUrl: string | undefined
   const routeWait: RouteWait = { timeout: routeTimeout, signal, seen: false }
   const noProbeLinks = new Set<number>()
   const unknownRouteLinks = new Set<number>()
@@ -551,13 +574,29 @@ export async function sweep(
             })
 
             const route = routeOf?.(url)
+            // With no probe route to wait for, loupe waits until the screen
+            // changes. A cold open shows no screen of the link before, and
+            // the same link again can show the same screen.
+            const watch =
+              !cold &&
+              url !== lastUrl &&
+              !(route !== undefined && routeWait.seen)
+            lastUrl = url
             const opened = Date.now()
             const top = screenOf(false)
             const png = await checkScreen(driver, top, route, async () => {
               if (reload) await driver.reload()
+              const before = watch ? await driver.screenBefore() : undefined
               await driver.open(url, { cold, direction })
               if (route !== undefined) {
                 await waitForRoute(driver, top, route, routeWait)
+              }
+              const confirmed =
+                route !== undefined &&
+                top.route !== undefined &&
+                sameRoute(top.route, route)
+              if (before && !confirmed) {
+                top.warnings.push(...(await unchangedWarning(before)))
               }
               if (orientations) await driver.rotate(orientation)
               if (themes) {

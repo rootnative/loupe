@@ -28,16 +28,31 @@ afterAll(removeExpoProjects)
 
 const link = (name: string) => `exp://127.0.0.1:8081/--/${name}`
 
+interface Slow {
+  /**
+   * The tree reads and screenshots after each link that still show the
+   * screen before it, as a slow app gives.
+   */
+  lag?: number
+  /** The probe gives no route. */
+  noRoute?: boolean
+}
+
 /**
  * The probe app's patterns of recorder round 6 on API 36, in portrait: a
  * link shows the screen of its pattern, and the screenshot never changes,
- * so the screen keeps still. With `lag`, that many tree reads after each
- * link still show the screen before it, as a slow app does.
+ * so the screen keeps still. Before the first link, the app is open on
+ * `/centred/fixed`.
  */
-function emulator(lag = 0) {
-  let shown = ''
-  let before = ''
+function emulator({ lag = 0, noRoute = false }: Slow = {}) {
+  let shown = 'centred-fixed'
+  let before = shown
   let lagging = 0
+  const screen = () => {
+    if (lagging === 0) return shown
+    lagging -= 1
+    return before
+  }
   const fixed = byCommand({
     'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
     [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
@@ -54,20 +69,19 @@ function emulator(lag = 0) {
     if (opened) {
       before = shown
       shown = opened[1]?.replace('/', '-') ?? ''
-      lagging = before ? lag : 0
+      lagging = lag
       return recorded('api-36/extra/am-start-https.txt')
     }
     if (args === 'shell am force-stop host.exp.exponent') return {}
     if (args === 'shell pidof host.exp.exponent') return { code: 1 }
     if (args === 'exec-out uiautomator dump /dev/tty') {
-      if (lagging > 0) {
-        lagging -= 1
-        return recorded(`${STEP}/${before}.ui-tty.txt`)
-      }
-      return recorded(`${STEP}/${shown}.ui-tty.txt`)
+      const dump = recorded(`${STEP}/${screen()}.ui-tty.txt`)
+      if (!noRoute) return dump
+      const text = dump.stdout?.toString('utf8') ?? ''
+      return { ...dump, stdout: text.replace(/,"route":"[^"]*"/, '') }
     }
     if (args === 'exec-out screencap -p') {
-      return recorded(`${STEP}/${shown}.png`)
+      return recorded(`${STEP}/${screen()}.png`)
     }
     return fixed(call)
   })
@@ -76,10 +90,11 @@ function emulator(lag = 0) {
 /**
  * The probe app in Expo Go in landscape-left (round 6, API 36), with the
  * Metro of the project in `root`: each read shows the RTL screen while the
- * app.json of the project forces RTL, else the LTR one.
+ * app.json of the project forces RTL, else the LTR one. Before the first
+ * link, the app is open on `/centred/fixed`.
  */
 function expoGoEmulator(root: string) {
-  let shown = ''
+  let shown = 'centred-fixed'
   const folder = () => {
     const config = JSON.parse(readFileSync(path.join(root, 'app.json'), 'utf8'))
     const rtl = config.expo.extra?.forcesRTL === true
@@ -116,8 +131,8 @@ function expoGoEmulator(root: string) {
   return { context: { ...context, fetch }, calls }
 }
 
-async function swept(input: object, lag = 0) {
-  const { context, calls } = emulator(lag)
+async function swept(input: object, slow: Slow = {}) {
+  const { context, calls } = emulator(slow)
   const result = await runCommand(registry, 'sweep', input, context)
   if (!result.ok) throw new Error(result.error.message)
   return { data: sweepCommand.output.parse(result.data), calls }
@@ -224,7 +239,7 @@ describe('sweep', { timeout: 30_000 }, () => {
     const folder = path.join(out, 'slow')
     const { data } = await swept(
       { url: [link('centred/defect'), link('overflow/defect')], out: folder },
-      2,
+      { lag: 2 },
     )
 
     expect(data.failures).toMatchObject([
@@ -232,6 +247,26 @@ describe('sweep', { timeout: 30_000 }, () => {
       { number: 2, route: '/overflow/defect', rules: ['overflow'] },
     ])
     expect(data.warnings).toEqual([])
+  })
+
+  it('with no probe route, waits until the screen changes after each link', async () => {
+    const folder = path.join(out, 'slow-no-route')
+    // Four reads: a still wait alone would end on the screen before.
+    const { data } = await swept(
+      { url: [link('centred/defect'), link('overflow/defect')], out: folder },
+      { lag: 4, noRoute: true },
+    )
+
+    expect(data.failures).toMatchObject([
+      { number: 1, rules: ['centred'] },
+      { number: 2, rules: ['overflow'] },
+    ])
+    expect(data.failures[0]?.route).toBeUndefined()
+    expect(data.warnings).toEqual([
+      expect.stringMatching(
+        /^The screens of links 1 and 2 showed no probe with a route\. loupe waited only until the screen changed/,
+      ),
+    ])
   })
 
   it('runs only the rules of the list', async () => {

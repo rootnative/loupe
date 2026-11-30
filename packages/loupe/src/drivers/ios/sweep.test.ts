@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { encodePng } from '../../core/png'
 import { RECORD_PATH } from '../../expo/app-config'
 import { byCommand, fakeContext } from '../../testing/fake-exec'
 import { fakeFetch } from '../../testing/fake-fetch'
@@ -28,6 +29,13 @@ const EXPO_GO = 'host.exp.Exponent'
 const LINK = 'exp://127.0.0.1:8081/--/centred/defect'
 const APPEARANCE = `xcrun simctl ui ${TARGET.udid} appearance`
 const TIMING = { waitTimeout: 1000 }
+
+/** A 2 × 2 PNG of one grey, as the runner's answer. */
+function grey(value: number) {
+  const data = new Uint8Array(16).fill(value)
+  for (let alpha = 3; alpha < 16; alpha += 4) data[alpha] = 255
+  return { png: encodePng({ width: 2, height: 2, data }).toString('base64') }
+}
 
 const display = (orientation: string, width: number, height: number) => ({
   orientation,
@@ -82,6 +90,22 @@ describe('iosSweepDriver', () => {
     const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], TIMING)
 
     expect(await driver.probeRoute()).toBe('/centred/defect')
+  })
+
+  it('takes the screen before a link, and waits until it changes', async () => {
+    const { context } = fakeContext(byCommand({}))
+    const { runner } = fakeRunner({
+      display: display('portrait', 402, 874),
+      screenshot: [grey(10), grey(10), grey(20)],
+    })
+    const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], TIMING)
+
+    const before = await driver.screenBefore()
+
+    expect(await before?.changed()).toMatchObject({
+      changed: true,
+      frames: 2,
+    })
   })
 
   it('stops the app for a reload, so the next link starts it', async () => {
