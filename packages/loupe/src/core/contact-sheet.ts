@@ -13,6 +13,11 @@ export interface SheetCell {
 export interface SheetOptions {
   /** The width of each thumbnail, in px. Default: 240. */
   thumbnailWidth?: number
+  /**
+   * The tallest thumbnail, in px: a taller one scales down to fit, as a
+   * portrait screenshot on a sheet of landscape ones. Default: no limit.
+   */
+  thumbnailHeight?: number
   /** Default: as many as fit in `maxWidth`, and at least 1. */
   columns?: number
   /** The widest sheet when `columns` isn't set, in px. Default: 1600. */
@@ -124,7 +129,12 @@ function badge(
  */
 export function contactSheet(
   cells: readonly SheetCell[],
-  { thumbnailWidth = 240, columns, maxWidth = 1600 }: SheetOptions = {},
+  {
+    thumbnailWidth = 240,
+    thumbnailHeight = Infinity,
+    columns,
+    maxWidth = 1600,
+  }: SheetOptions = {},
 ): Image {
   if (cells.length === 0) throw new RangeError('A contact sheet needs a cell.')
   for (const { number } of cells) {
@@ -134,7 +144,10 @@ export function contactSheet(
   }
 
   const thumbnails = cells.map(({ image }) =>
-    scaleDown(image, Math.min(1, thumbnailWidth / image.width)),
+    scaleDown(
+      image,
+      Math.min(1, thumbnailWidth / image.width, thumbnailHeight / image.height),
+    ),
   )
   const cellWidth =
     Math.max(...thumbnails.map(({ width }) => width)) + FRAME_WIDTH * 2

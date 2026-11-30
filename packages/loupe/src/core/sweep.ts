@@ -264,14 +264,33 @@ function blank({ width, height }: { width: number; height: number }): Image {
 
 type Cell = SheetCell | { number: number; failed: true }
 
-/** One contact sheet: each cell with no screenshot is dark. */
-async function writeSheet(file: string, cells: readonly Cell[]) {
-  const size = cells.find((cell) => 'image' in cell)?.image ?? NO_SHOT
+const isLandscape = ({ width, height }: { width: number; height: number }) =>
+  width > height
+
+/**
+ * One contact sheet: each cell with no screenshot is dark. The cells have
+ * the shape of the variant's orientation: a screenshot in the other one (an
+ * app that keeps its own orientation) scales down to fit.
+ */
+async function writeSheet(
+  file: string,
+  cells: readonly Cell[],
+  orientation: Orientation,
+) {
+  const landscape = orientation.startsWith('landscape')
+  const images = cells.flatMap((cell) => ('image' in cell ? [cell.image] : []))
+  const own = images.filter((image) => isLandscape(image) === landscape)
+  const size = own[0] ?? images[0] ?? NO_SHOT
   const sheet = contactSheet(
     cells.map((cell) =>
       'image' in cell ? cell : { ...cell, image: blank(size) },
     ),
-    { thumbnailWidth: THUMBNAIL_WIDTH },
+    {
+      thumbnailWidth: THUMBNAIL_WIDTH,
+      ...(own.length > 0
+        ? { thumbnailHeight: Math.max(...own.map(({ height }) => height)) }
+        : {}),
+    },
   )
   return writeOutputFile(file, encodePng(sheet))
 }
@@ -652,21 +671,42 @@ export async function sweep(
             const png = await checkScreen(driver, top, route, async () => {
               if (reload) await driver.reload()
               const before = watch ? await driver.screenBefore() : undefined
-              await driver.open(url, { cold, direction, probe: routeWait.seen })
-              if (route !== undefined) {
-                await waitForRoute(driver, top, route, routeWait, {
-                  timeout: cold ? restartTimeout : routeTimeout,
-                  restarted: cold,
+              // A link that fails still turns the screen: its screenshot and
+              // the links after it then have the variant's orientation.
+              let failure: unknown
+              try {
+                await driver.open(url, {
+                  cold,
+                  direction,
+                  probe: routeWait.seen,
                 })
+                if (route !== undefined) {
+                  await waitForRoute(driver, top, route, routeWait, {
+                    timeout: cold ? restartTimeout : routeTimeout,
+                    restarted: cold,
+                  })
+                }
+                const confirmed =
+                  route !== undefined &&
+                  top.route !== undefined &&
+                  sameRoute(top.route, route)
+                if (before && !confirmed) {
+                  top.warnings.push(...(await unchangedWarning(before)))
+                }
+              } catch (error) {
+                if (error instanceof LoupeError && error.code === 'cancelled') {
+                  throw error
+                }
+                failure = error
               }
-              const confirmed =
-                route !== undefined &&
-                top.route !== undefined &&
-                sameRoute(top.route, route)
-              if (before && !confirmed) {
-                top.warnings.push(...(await unchangedWarning(before)))
+              if (orientations) {
+                try {
+                  await driver.rotate(orientation)
+                } catch (error) {
+                  if (failure === undefined) throw error
+                }
               }
-              if (orientations) await driver.rotate(orientation)
+              if (failure !== undefined) throw failure
               if (themes) {
                 try {
                   top.warnings.push(
@@ -715,12 +755,17 @@ export async function sweep(
             orientation,
             theme,
             ...(direction ? { direction } : {}),
-            sheet: await writeSheet(path.join(folder, `${name}.png`), topCells),
+            sheet: await writeSheet(
+              path.join(folder, `${name}.png`),
+              topCells,
+              orientation,
+            ),
             ...(scrolledCells.length > 0
               ? {
                   scrolledSheet: await writeSheet(
                     path.join(folder, `${name}-scrolled.png`),
                     scrolledCells,
+                    orientation,
                   ),
                 }
               : {}),

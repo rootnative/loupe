@@ -91,6 +91,12 @@ interface Script {
   noBefore?: boolean
   /** The error of the switch to each theme. */
   themeErrors?: Record<string, LoupeError>
+  /** The links whose open fails with this error. */
+  openErrors?: Record<string, LoupeError>
+  /** The links whose app keeps portrait: the turn gives orientation_locked. */
+  lockedLinks?: string[]
+  /** Each screenshot has the orientation of the screen: 960 × 480 in landscape. */
+  turnShots?: boolean
 }
 
 function fakeDriver(
@@ -111,6 +117,9 @@ function fakeDriver(
     unchanged = [],
     noBefore,
     themeErrors = {},
+    openErrors = {},
+    lockedLinks = [],
+    turnShots,
   }: Script = {},
   start: DeviceLook = { orientation: 'portrait', theme: 'light' },
 ) {
@@ -121,6 +130,10 @@ function fakeDriver(
   let reads = 0
   let allReads = 0
   const watched = { befores: 0, changes: 0 }
+  const shotNow = () =>
+    turnShots && look.orientation.startsWith('landscape')
+      ? shot(960, 480)
+      : shot()
   const shownRoute = () => {
     const last = probe[url]?.at(-1)
     return typeof last === 'string' ? last : undefined
@@ -133,6 +146,8 @@ function fakeDriver(
       calls.push(
         `open ${link}${cold ? ' cold' : ''}${cold && direction ? ` ${direction}` : ''}${cold && probe ? ' probe' : ''}`,
       )
+      const error = openErrors[link]
+      if (error) throw error
     },
     setDirection: async (direction) => {
       calls.push(`direction ${direction}`)
@@ -145,6 +160,9 @@ function fakeDriver(
       if (reloadError) throw reloadError
     },
     rotate: async (orientation) => {
+      if (lockedLinks.includes(url) && look.orientation !== orientation) {
+        throw new LoupeError('orientation_locked', 'The app keeps portrait.')
+      }
       if (look.orientation !== orientation) calls.push(`rotate ${orientation}`)
       look.orientation = orientation
     },
@@ -182,12 +200,12 @@ function fakeDriver(
         look.orientation,
         !(below ? defectsBelow : defects).includes(url),
       ),
-      png: shot(),
+      png: shotNow(),
       route: checkedRoute[url] ?? shownRoute(),
     }),
     capture: async () => {
       if (noCapture) throw new LoupeError('app_not_in_front', 'Not in front.')
-      return shot()
+      return shotNow()
     },
     scroll: async () => {
       calls.push(`scroll ${url}`)
@@ -1113,5 +1131,54 @@ describe('sweep, a screen that never keeps still', () => {
       expect(report.screens[0]?.error).toBeDefined()
       expect(report.screens[0]?.check).toBeUndefined()
     }
+  })
+})
+
+describe('sweep, the orientation of a variant', () => {
+  it('turns the screen also when the open of a link fails, before its screenshot', async () => {
+    const { driver, calls } = fakeDriver({
+      openErrors: {
+        [A]: new LoupeError('timeout', "The app didn't show the route."),
+      },
+      turnShots: true,
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      orientations: ['landscape-left'],
+      out: path.join(out, 'turn-failed'),
+    })
+
+    expect(calls).toEqual([
+      `open ${A}`,
+      'rotate landscape-left',
+      `open ${B}`,
+      'restore portrait light true false',
+    ])
+    expect(report.screens[0]).toMatchObject({ error: { code: 'timeout' } })
+    expect(pngSize(readFileSync(report.screens[0]?.screenshot ?? ''))).toEqual({
+      width: 960,
+      height: 480,
+    })
+  })
+
+  it('fits a screenshot in the other orientation into the cell of the variant', async () => {
+    // The app keeps portrait on link 1, so its screenshot is in portrait.
+    const { driver } = fakeDriver({ lockedLinks: [A], turnShots: true })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      orientations: ['landscape-left'],
+      out: path.join(out, 'turn-locked'),
+    })
+
+    expect(report.screens[0]).toMatchObject({
+      error: { code: 'orientation_locked' },
+    })
+    // Two cells of 240 × 120 px with a 4 px frame, and 8 px gaps.
+    expect(pngSize(readFileSync(report.variants[0]?.sheet ?? ''))).toEqual({
+      width: 8 + 2 * (248 + 8),
+      height: 8 + 128 + 8,
+    })
   })
 })

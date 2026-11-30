@@ -106,6 +106,20 @@ describe('contactSheet', () => {
     expect(pixel(sheet, 264 + 4 + 239, 8 + 4 + 107)).toEqual(BLUE)
   })
 
+  it('scales a taller screenshot down to the tallest thumbnail', () => {
+    const sheet = contactSheet(
+      [
+        { number: 1, image: solid(480, 240, BLUE) },
+        { number: 2, image: solid(240, 480, BLUE) },
+      ],
+      { thumbnailWidth: 240, thumbnailHeight: 120 },
+    )
+
+    // Cells of 240 × 120 px: the portrait one is 60 × 120 px.
+    expect(sheet.height).toBe(8 + (120 + 8) + 8)
+    expect(sheet.width).toBe(8 + 2 * (240 + 8 + 8))
+  })
+
   it('refuses no cells, and a number that the font cannot write', () => {
     const image = solid(10, 10, BLUE)
 
