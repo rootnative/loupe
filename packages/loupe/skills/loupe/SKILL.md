@@ -44,7 +44,9 @@ It doesn't drive an iPhone.
    `id` is the testID, and a touchable view with no role (a plain
    `Pressable`) isn't `clickable`. On iOS, `dismiss` closes an alert only
    with a button that cancels it (Cancel, Close, Not Now, Don’t Allow), and
-   stops at the keyboard.
+   stops at the keyboard. loupe reads these labels and the names of the
+   scroll bars in English. On a simulator in another language, `dismiss`
+   closes no alert, and a rule can report a scroll bar: tell the user.
 3. Give `app` in each call that reads or touches the screen. For Expo Go,
    it's `host.exp.exponent` on Android and `host.exp.Exponent` on iOS. On
    an iOS simulator, loupe needs it, and `com.apple.springboard` is the
@@ -83,7 +85,8 @@ It doesn't drive an iPhone.
    out. A native UIKit part, such as a native tab bar, keeps the direction
    of the simulator's language, so `mirrored` can report it. To check such
    a part in RTL, ask the user to set an RTL language on the simulator
-   (Settings, General, Language & Region).
+   (Settings, General, Language & Region). Step 2 says what then stops
+   working.
 
 ## Units
 
