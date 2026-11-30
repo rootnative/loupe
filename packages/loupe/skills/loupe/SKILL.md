@@ -122,6 +122,10 @@ back at the end. Each variant name then ends with its direction:
   result also holds each contact sheet as an image.
 - A screen that loupe can't open or check gets its error in the report,
   and the sweep goes on.
+- When the app's probe keeps the other colour scheme, the app doesn't
+  show that theme: `theme` gives `timeout` and puts the setting back, and
+  a sweep gives each screen of that theme's variant the error, with no
+  check, then goes on with the next variant.
 - When the app's probe gives its `route`, loupe waits after each link
   until the probe shows the route of that link. Each screen in the report
   then has `route`. A screen whose route doesn't come in `waitTimeout`

@@ -49,9 +49,9 @@ export async function readThemeAndroid(
  * Sets the system theme with `cmd uimode night`, and reads the setting back
  * from its output. Then, when the screen has the probe, waits until the
  * probe shows the theme: the app has drawn it then. An app that keeps one
- * theme (for example `userInterfaceStyle` in Expo) never shows the other,
- * so that gives a warning, not an error. The setting stays after loupe
- * exits. A real device needs `app`.
+ * theme (for example `userInterfaceStyle` in Expo) never shows the other:
+ * that gives `timeout`, with the setting put back (`themeChangeOf`). The
+ * setting stays after loupe exits. A real device needs `app`.
  */
 export async function setThemeAndroid(
   target: AndroidTarget,
@@ -77,7 +77,13 @@ export async function setThemeAndroid(
     theme,
     { timeout, interval },
   )
-  return themeChangeOf(theme, was, scheme, Date.now() - start, timeout)
+  return themeChangeOf(
+    theme,
+    was,
+    scheme,
+    { ms: Date.now() - start, timeout },
+    () => restoreThemeAndroid(target, was),
+  )
 }
 
 /**

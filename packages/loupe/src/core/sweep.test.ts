@@ -89,6 +89,8 @@ interface Script {
   unchanged?: string[]
   /** loupe can't take the screen before a link. */
   noBefore?: boolean
+  /** The error of the switch to each theme. */
+  themeErrors?: Record<string, LoupeError>
 }
 
 function fakeDriver(
@@ -108,6 +110,7 @@ function fakeDriver(
     checkedRoute = {},
     unchanged = [],
     noBefore,
+    themeErrors = {},
   }: Script = {},
   start: DeviceLook = { orientation: 'portrait', theme: 'light' },
 ) {
@@ -146,6 +149,8 @@ function fakeDriver(
       look.orientation = orientation
     },
     setTheme: async (theme) => {
+      const error = themeErrors[theme]
+      if (error) throw error
       if (look.theme !== theme) calls.push(`theme ${theme}`)
       look.theme = theme
       return theme === 'dark' && url.endsWith('/fixed') ? ['Kept light.'] : []
@@ -1022,5 +1027,44 @@ describe('sweep, a restart', () => {
       },
     })
     expect(report.screens[1]?.check).toBeUndefined()
+  })
+})
+
+describe('sweep, a theme that the app does not show', () => {
+  it('stops that variant, and goes on with the next', async () => {
+    const { driver, calls } = fakeDriver({
+      themeErrors: {
+        dark: new LoupeError('timeout', "The app doesn't show the dark theme."),
+      },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      themes: ['dark', 'light'],
+      out: path.join(out, 'theme-not-shown'),
+    })
+
+    expect(
+      report.screens.map(({ variant, number, passed, error }) => [
+        variant,
+        number,
+        passed,
+        error?.code,
+      ]),
+    ).toEqual([
+      ['portrait-dark', 1, false, 'timeout'],
+      ['portrait-dark', 2, false, 'timeout'],
+      ['portrait-light', 1, true, undefined],
+      ['portrait-light', 2, true, undefined],
+    ])
+    expect(report.screens[1]?.error?.message).toBe(
+      "loupe checked no screen of portrait-dark: The app doesn't show the dark theme.",
+    )
+    // Link 2 of the dark variant doesn't open.
+    expect(calls.filter((call) => call.startsWith('open'))).toEqual([
+      `open ${A}`,
+      `open ${A}`,
+      `open ${B}`,
+    ])
   })
 })

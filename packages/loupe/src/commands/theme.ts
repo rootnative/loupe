@@ -59,7 +59,7 @@ export const themeCommand = defineCommand({
       .enum(['probe', 'setting'])
       .optional()
       .describe(
-        "What showed the theme: probe, the app's probe on the screen; setting, the system setting alone (no probe on the screen, or a probe that kept the other scheme).",
+        "What showed the theme: probe, the app's probe on the screen; setting, the system setting alone (no probe on the screen). A probe that keeps the other scheme gives timeout, and loupe puts the setting back.",
       ),
     ms: z
       .number()
@@ -114,9 +114,7 @@ export const themeCommand = defineCommand({
       summary =
         source === 'probe'
           ? `${set}. The app's probe shows it after ${ms} ms.`
-          : warnings.length > 0
-            ? `${set}. Only the setting shows it.`
-            : `${set}. Only the setting shows it: the screen has no probe.`
+          : `${set}. Only the setting shows it: the screen has no probe.`
     }
     return [
       withWaited(summary, waited),

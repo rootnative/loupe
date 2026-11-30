@@ -98,29 +98,41 @@ describe('setThemeIos', () => {
     ).toMatchObject({ theme: 'light', was: 'dark', source: 'probe' })
   })
 
-  it('warns when the probe keeps the other scheme', async () => {
-    const { context } = fakeContext(
+  it('gives timeout when the probe keeps the other scheme, and puts the setting back', async () => {
+    const { context, calls } = fakeContext(
       byCommand({
-        [READ]: [{ stdout: 'light\n' }, { stdout: 'dark\n' }],
+        // Before, after the write, before the way back, after it.
+        [READ]: [
+          { stdout: 'light\n' },
+          { stdout: 'dark\n' },
+          { stdout: 'dark\n' },
+          { stdout: 'light\n' },
+        ],
         [`${READ} dark`]: {},
+        [`${READ} light`]: {},
       }),
     )
     const { runner } = fakeRunner({
       display: DISPLAY,
       tree: { tree: lightProbe() },
     })
-    const change = await setThemeIos(
-      context,
-      runner,
-      TARGET,
-      EXPO_GO,
-      'dark',
-      FAST,
-    )
 
-    expect(change.source).toBe('setting')
-    expect(change.warnings).toEqual([
-      'The setting is dark, but the probe still shows light after 20 ms. The app can keep one theme (for example userInterfaceStyle in Expo), or it is slow.',
+    await expect(
+      setThemeIos(context, runner, TARGET, EXPO_GO, 'dark', FAST),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message:
+        "The app doesn't show the dark theme: its probe still shows light 20 ms after the setting changed. The app can keep one theme (for example userInterfaceStyle in Expo) or its own theme state, or it is slow. loupe put the setting back to light.",
+    })
+    expect(
+      calls.map(({ args }) => args.slice(3).join(' ')).filter(Boolean),
+    ).toEqual([
+      'appearance',
+      'appearance dark',
+      'appearance',
+      'appearance',
+      'appearance light',
+      'appearance',
     ])
   })
 

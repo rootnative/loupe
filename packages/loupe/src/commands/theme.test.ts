@@ -64,21 +64,21 @@ describe('theme', () => {
     )
   })
 
-  it('gives the warning when the probe keeps the other scheme', async () => {
+  it('gives timeout when the probe keeps the other scheme', async () => {
     const { code, out } = await cli(
       ['theme', 'dark', '--timeout', '0'],
       [LIGHT],
       false,
     )
 
-    expect(code).toBe(0)
+    expect(code).not.toBe(0)
     expect(JSON.parse(out)).toMatchObject({
-      ok: true,
-      data: {
-        theme: 'dark',
-        was: 'light',
-        source: 'setting',
-        warnings: [expect.stringContaining('the probe still shows light')],
+      ok: false,
+      error: {
+        code: 'timeout',
+        message: expect.stringContaining(
+          "The app doesn't show the dark theme: its probe still shows light",
+        ),
       },
     })
   })

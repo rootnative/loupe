@@ -16,8 +16,8 @@ function probeDump(level: number, theme: 'light' | 'dark'): FakeRun {
 }
 
 interface Runs {
-  /** The answer to `cmd uimode night` with no value. */
-  night: FakeRun
+  /** The answer to `cmd uimode night` with no value, or each in order. */
+  night: FakeRun | FakeRun[]
   /** The answer to `cmd uimode night yes`. Default: round 5's. */
   yes?: FakeRun
   dumps?: readonly FakeRun[]
@@ -121,20 +121,21 @@ describe('setThemeAndroid', () => {
     expect(writes()).toEqual([])
   })
 
-  it('warns when the probe keeps the other scheme', async () => {
-    const { target } = emulator(36, {
-      night: atStart,
+  it('gives timeout when the probe keeps the other scheme, and puts the setting back', async () => {
+    const { target, writes } = emulator(36, {
+      // Light before the write, dark when loupe puts it back.
+      night: [atStart, recorded('api-36/probe/night/uimode-yes.txt')],
       dumps: [probeDump(36, 'light')],
     })
 
-    expect(
-      await setThemeAndroid(await target(), 'dark', EXPO_GO, NO_WAIT),
-    ).toMatchObject({
-      source: 'setting',
-      warnings: [
-        'The setting is dark, but the probe still shows light after 0 ms. The app can keep one theme (for example userInterfaceStyle in Expo), or it is slow.',
-      ],
+    await expect(
+      setThemeAndroid(await target(), 'dark', EXPO_GO, NO_WAIT),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message:
+        "The app doesn't show the dark theme: its probe still shows light 0 ms after the setting changed. The app can keep one theme (for example userInterfaceStyle in Expo) or its own theme state, or it is slow. loupe put the setting back to light.",
     })
+    expect(writes()).toEqual(['cmd uimode night yes', 'cmd uimode night no'])
   })
 
   it('takes the setting alone on a screen with no probe', async () => {

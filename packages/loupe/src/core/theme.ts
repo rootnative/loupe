@@ -18,7 +18,7 @@ export interface ThemeChange {
   was: ThemeSetting
   /**
    * What showed the theme: the probe's colour scheme on the screen, or the
-   * setting alone (no probe, or a probe that kept the other scheme).
+   * setting alone (no probe on the screen).
    */
   source: 'probe' | 'setting'
   /** Milliseconds from the write until the source showed the theme. */
@@ -71,18 +71,36 @@ export async function waitForProbeScheme(
   }
 }
 
+/** Puts the setting back, and says what became of it. */
+async function settingBack(
+  theme: Theme,
+  was: ThemeSetting,
+  restore: () => Promise<void>,
+): Promise<string> {
+  if (was === theme) return `The setting was ${theme} already.`
+  try {
+    await restore()
+    return `loupe put the setting back to ${was}.`
+  } catch (error) {
+    if (!(error instanceof LoupeError)) throw error
+    return `loupe couldn't put the setting back to ${was}: ${error.message}`
+  }
+}
+
 /**
  * The change, from the scheme that the probe showed. A probe that keeps
- * the other scheme gives a warning, not an error: an app can keep one
- * theme (for example `userInterfaceStyle` in Expo).
+ * the other scheme gives `timeout`: an app can keep one theme (for example
+ * `userInterfaceStyle` in Expo) or its own theme state, and a check of it
+ * in the other theme would check the wrong screen. Then `restore` puts the
+ * setting back first.
  */
-export function themeChangeOf(
+export async function themeChangeOf(
   theme: Theme,
   was: ThemeSetting,
   scheme: Theme | undefined,
-  ms: number,
-  timeout: number,
-): ThemeChange {
+  { ms, timeout }: { ms: number; timeout: number },
+  restore: () => Promise<void>,
+): Promise<ThemeChange> {
   if (scheme === undefined || scheme === theme) {
     return {
       theme,
@@ -92,13 +110,8 @@ export function themeChangeOf(
       warnings: [],
     }
   }
-  return {
-    theme,
-    was,
-    source: 'setting',
-    ms,
-    warnings: [
-      `The setting is ${theme}, but the probe still shows ${scheme} after ${timeout} ms. The app can keep one theme (for example userInterfaceStyle in Expo), or it is slow.`,
-    ],
-  }
+  throw new LoupeError(
+    'timeout',
+    `The app doesn't show the ${theme} theme: its probe still shows ${scheme} ${timeout} ms after the setting changed. The app can keep one theme (for example userInterfaceStyle in Expo) or its own theme state, or it is slow. ${await settingBack(theme, was, restore)}`,
+  )
 }

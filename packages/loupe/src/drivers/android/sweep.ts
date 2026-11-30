@@ -5,6 +5,7 @@ import {
   type SweepDirection,
   type SweepDriver,
   type SweepMetro,
+  type SweepTheme,
 } from '../../core/sweep'
 import {
   DEFAULT_WAIT_INTERVAL,
@@ -65,6 +66,7 @@ export function androidSweepDriver(
 ): SweepDriver {
   let lastUrl: string | undefined
   let lastProbe = false
+  let shownTheme: SweepTheme | undefined
 
   /** Opens the link in a stopped Expo Go, and waits for the app. */
   const openCold = (
@@ -131,8 +133,15 @@ export function androidSweepDriver(
       await rotateAndroid(target, orientation, { timeout: rotateTimeout })
     },
     setTheme: async (theme) => {
-      if ((await readThemeAndroid(target)) === theme) return []
-      return (await setThemeAndroid(target, theme, app)).warnings
+      // The first link of each theme checks the probe, also when the setting
+      // is that theme already: a variant whose theme the app doesn't show
+      // stops there.
+      if (shownTheme === theme && (await readThemeAndroid(target)) === theme) {
+        return []
+      }
+      const { warnings } = await setThemeAndroid(target, theme, app)
+      shownTheme = theme
+      return warnings
     },
     waitStill: async () => {
       const still = await waitStillAndroid(target, app, {

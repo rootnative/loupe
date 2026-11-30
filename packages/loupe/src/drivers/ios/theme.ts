@@ -62,7 +62,9 @@ export async function restoreThemeIos(
  * Sets the appearance of the simulator with `simctl ui … appearance`, after
  * a check that `app` is in front, and reads it back. Then, when the screen
  * has the probe, waits until the probe shows the theme, as on Android (see
- * `waitForProbeScheme`). The setting stays after loupe exits.
+ * `waitForProbeScheme`): a probe that keeps the other scheme gives
+ * `timeout`, with the setting put back. The setting stays after loupe
+ * exits.
  */
 export async function setThemeIos(
   context: CommandContext,
@@ -91,5 +93,11 @@ export async function setThemeIos(
     theme,
     { timeout, interval },
   )
-  return themeChangeOf(theme, was, scheme, Date.now() - start, timeout)
+  return themeChangeOf(
+    theme,
+    was,
+    scheme,
+    { ms: Date.now() - start, timeout },
+    () => restoreThemeIos(context, target, was),
+  )
 }

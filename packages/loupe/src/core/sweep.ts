@@ -537,6 +537,9 @@ export async function sweep(
           const scrolledCells: Cell[] = []
           let count = 0
           let failed = 0
+          // The app doesn't show the theme of this variant: no screen of it
+          // can be checked.
+          let themeError: LoupeError | undefined
 
           const keep = async (
             screen: SweepScreen,
@@ -571,6 +574,30 @@ export async function sweep(
                 'cancelled',
                 `The call was cancelled, so loupe stopped the sweep after ${done} of ${total} screens. The screenshots so far are in ${folder}; it wrote no report.`,
               )
+            }
+            if (themeError) {
+              const skipped: SweepScreen = {
+                number: index + 1,
+                url,
+                variant: name,
+                scrolled: false,
+                reloaded: false,
+                passed: false,
+                error: {
+                  code: themeError.code,
+                  message: `loupe checked no screen of ${name}: ${themeError.message}`,
+                },
+                warnings: [],
+                ms: 0,
+              }
+              await keep(skipped, undefined, Date.now())
+              done += 1
+              progress?.({
+                progress: done,
+                total,
+                message: `${name}, link ${index + 1} of ${urls.length}: ${outcomeOf(skipped)}`,
+              })
+              continue
             }
             const reload =
               reloadEvery !== undefined &&
@@ -620,9 +647,18 @@ export async function sweep(
               }
               if (orientations) await driver.rotate(orientation)
               if (themes) {
-                top.warnings.push(
-                  ...(await driver.setTheme(theme as SweepTheme)),
-                )
+                try {
+                  top.warnings.push(
+                    ...(await driver.setTheme(theme as SweepTheme)),
+                  )
+                } catch (error) {
+                  // The app keeps the other theme: setTheme gives timeout
+                  // only for that.
+                  if (error instanceof LoupeError && error.code === 'timeout') {
+                    themeError = error
+                  }
+                  throw error
+                }
               }
             })
             await keep(top, png, opened)

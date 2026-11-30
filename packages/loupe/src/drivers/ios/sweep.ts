@@ -6,6 +6,7 @@ import {
   type SweepDirection,
   type SweepDriver,
   type SweepMetro,
+  type SweepTheme,
 } from '../../core/sweep'
 import { type Theme } from '../../core/theme'
 import {
@@ -79,6 +80,7 @@ export function iosSweepDriver(
 ): SweepDriver {
   let lastUrl: string | undefined
   let lastProbe = false
+  let shownTheme: SweepTheme | undefined
   let appName: Promise<string | undefined> | undefined
 
   /** The app's name from Metro; undefined when loupe can't read it. */
@@ -156,8 +158,24 @@ export function iosSweepDriver(
       })
     },
     setTheme: async (theme) => {
-      if ((await readThemeIos(context, target)) === theme) return []
-      return (await setThemeIos(context, runner, target, app, theme)).warnings
+      // The first link of each theme checks the probe, also when the setting
+      // is that theme already: a variant whose theme the app doesn't show
+      // stops there.
+      if (
+        shownTheme === theme &&
+        (await readThemeIos(context, target)) === theme
+      ) {
+        return []
+      }
+      const { warnings } = await setThemeIos(
+        context,
+        runner,
+        target,
+        app,
+        theme,
+      )
+      shownTheme = theme
+      return warnings
     },
     waitStill: async () => {
       const still = await waitStillIos(runner, target, app, {
