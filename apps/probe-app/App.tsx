@@ -15,17 +15,30 @@ import {
 import { OverlayScreen } from './overlay'
 import { PatternScreen, patternOf } from './patterns'
 import { ProbeChannelsScreen } from './probe-channels'
+import { RtlScreen } from './rtl'
 import { ScrollScreen, scrollVariantOf } from './scroll'
 import { SheetsScreen } from './sheets'
 import { SlopScreen } from './slop'
 
 /**
- * The route of a link: `exp://127.0.0.1:8081/--/inset/defect` gives
- * `/inset/defect`, and a link with no path gives `/`.
+ * The route of a link: `exp://127.0.0.1:8081/--/inset/defect` in Expo Go and
+ * `loupeprobe://inset/defect` in an installed build give `/inset/defect`. A
+ * link with no path gives `/`.
  */
 function routeOf(url: string | null | undefined): string {
-  const path = url?.split('/--/')[1]?.split(/[?#]/)[0] ?? ''
+  const path = pathOf(url ?? '').split(/[?#]/)[0] ?? ''
   return `/${path.replace(/^\/+|\/+$/g, '')}`
+}
+
+// In an Expo Go link the host and the port are Metro's, and the route comes
+// after `/--/`. In the link of an installed build, all after the scheme is
+// the route.
+function pathOf(url: string): string {
+  const expo = url.indexOf('/--/')
+  if (expo !== -1) return url.slice(expo + 4)
+  const scheme = url.indexOf('://')
+  if (scheme === -1 || /^exps?$/.test(url.slice(0, scheme))) return ''
+  return url.slice(scheme + 3)
 }
 
 /**
@@ -78,6 +91,7 @@ export default function App() {
   if (route === '/overlay') screen = <OverlayScreen />
   if (route === '/slop') screen = <SlopScreen />
   if (route === '/probe-channels') screen = <ProbeChannelsScreen />
+  if (route === '/rtl') screen = <RtlScreen />
   return (
     <SafeAreaProvider>
       {screen}
