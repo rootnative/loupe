@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+## [0.0.0-alpha.7] - 2026-12-01
+
+loupe works with React Native apps outside Expo Go: in a development build, and React Native CLI apps. `reload`, `rtl`, `warm` and `sweep --direction` work for any React Native app, and a sweep waits for the route of each link of the app's own scheme.
+
 ### Added
 
 - **`warm` warms the bundle of any React Native app, for the device's platform.** `expo-warm` needs the Expo manifest, and it warms only the Android bundle, also when the only device is an iOS simulator, so the first iOS open bundled cold again, and its `sha256` was of a bundle that the app didn't load. `warm` takes the platform of the device (or `--platform`), and says it in the result. With an Expo manifest, it warms the launch bundle that the manifest names. With none, as with React Native CLI's Metro, it warms `index.bundle`, or the entry that `--entry` gives.
@@ -165,7 +169,8 @@ loupe drives an Android emulator or device, measures each screen of your app in 
 - **The device:** `devices`, `open-url`, `rotate`, `theme`, `background`, `foreground`, and `dismiss`. `dismiss` closes a system sheet, a dialog, the keyboard, or an overlay of your app.
 - **The probe:** when your app renders `<LoupeProbe />` from `@rootnative/loupe-probe`, `insets` and the rules use the app's own safe area.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.6...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.7...HEAD
+[0.0.0-alpha.7]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.7
 [0.0.0-alpha.6]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.6
 [0.0.0-alpha.5]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.5
 [0.0.0-alpha.4]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.4
