@@ -1,67 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { runCommand } from '../core/run-command'
-import {
-  byCommand,
-  type FakeCall,
-  type FakeRun,
-  fakeContext,
-} from '../testing/fake-exec'
+import { type FakeCall, fakeContext } from '../testing/fake-exec'
+import { ADB, CLI_APP, cliDump, cliEmulator } from '../testing/cli-app'
 import { expoDump, expoEmulator, focusOn, opensOf } from '../testing/expo-go'
-import { recorded, recordedText } from '../testing/fixtures'
-import { pngHeader } from '../testing/png'
+import { recorded } from '../testing/fixtures'
 import { registry } from './index'
 
-const ADB = 'adb -s emulator-5554'
-const APP = 'com.probeappcli'
+const APP = CLI_APP
 const MAIN = `${APP}/${APP}.MainActivity`
-
-/**
- * Round 10's dump of the probe app on /appstate in Expo Go, as the probe
- * app CLI shows it: its package, and the probe on `route`.
- */
-function cliDump(level: 30 | 36, route = '/appstate'): FakeRun {
-  return {
-    stdout: recordedText(`api-${level}/expo/open/shown.ui-tty.txt`)
-      .replaceAll('host.exp.exponent', APP)
-      .replace('"route":"/appstate"', `"route":"${route}"`),
-  }
-}
-
-/**
- * An emulator with the probe app CLI in front, and round 12's output of
- * the app: its package dump, its launcher activity, and a cold start for
- * each `am start`. Each force-stop succeeds, and `pidof` finds no process
- * after it.
- */
-function cliEmulator(
-  level: 30 | 36,
-  dumps: readonly FakeRun[],
-  runs: Readonly<Record<string, FakeRun | readonly FakeRun[]>> = {},
-) {
-  const table = byCommand({
-    'adb devices -l': recorded(`api-${level}/host/adb-devices-l.txt`),
-    [`${ADB} shell getprop`]: recorded(`api-${level}/device/getprop.txt`),
-    [`${ADB} shell dumpsys package ${APP}`]: recorded(
-      `api-${level}/cli/device/dumpsys-package.txt`,
-    ),
-    [`${ADB} shell cmd package resolve-activity --brief ${APP}`]: recorded(
-      `api-${level}/cli/device/resolve-activity.txt`,
-    ),
-    [`${ADB} reverse tcp:8081 tcp:8081`]: {},
-    [`${ADB} shell dumpsys window displays`]: focusOn(level, MAIN),
-    [`${ADB} exec-out uiautomator dump /dev/tty`]: dumps,
-    [`${ADB} exec-out screencap -p`]: { stdout: pngHeader(1080, 2400) },
-    [`${ADB} shell pidof ${APP}`]: { code: 1 },
-    ...runs,
-  })
-  return fakeContext((call) => {
-    if (call.args.includes('force-stop')) return {}
-    if (call.args.includes('am') && call.args.includes('start')) {
-      return recorded(`api-${level}/cli/start/am-start-1.txt`)
-    }
-    return table(call)
-  })
-}
 
 const lineOf = (call: FakeCall) => call.args.join(' ')
 const dataOf = (result: unknown) =>

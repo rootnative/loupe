@@ -90,7 +90,12 @@ It doesn't drive an iPhone.
    of the simulator's language, so `mirrored` can report it. To check such
    a part in RTL, ask the user to set an RTL language on the simulator
    (Settings, General, Language & Region). Step 2 says what then stops
-   working.
+   working. For an app outside Expo Go, run `rtl on` with `app`: loupe
+   sets React Native's forceRTL flag while the app is stopped, and starts
+   it again. On Android that needs a debug build. When you're done, run
+   `rtl off`: it removes the flag. When the app stays in LTR, its own
+   config sets the direction (an Expo config with `forcesRTL`, or
+   `android:supportsRtl="false"`): ask the user.
 
 ## Units
 

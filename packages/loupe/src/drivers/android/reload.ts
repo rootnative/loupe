@@ -21,6 +21,8 @@ export interface ReloadInput {
   link?: string
   port: number
   timeout: number
+  /** Runs after the stop, before the start: for a change that needs the app stopped. */
+  beforeStart?: () => Promise<void>
 }
 
 /** The schemes of the app's activity links, from `dumpsys package`. */
@@ -105,7 +107,7 @@ async function probeBefore(
  */
 export async function reloadAndroid(
   target: AndroidTarget,
-  { app, route, link, port, timeout }: ReloadInput,
+  { app, route, link, port, timeout, beforeStart }: ReloadInput,
 ): Promise<Reloaded> {
   const warnings: string[] = []
   const before = await probeBefore(target, app)
@@ -126,6 +128,7 @@ export async function reloadAndroid(
 
   await reverseAndroid(target, port)
   await forceStopAndroid(target, app)
+  await beforeStart?.()
   const start = Date.now()
   const started = open
     ? await openUrlAndroid(target, open, app)

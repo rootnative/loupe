@@ -21,6 +21,8 @@ export interface ReloadInputIos {
   route?: string
   link?: string
   timeout: number
+  /** Runs after the stop, before the start: for a change that needs the app stopped. */
+  beforeStart?: () => Promise<void>
 }
 
 /** The folder of the installed app. One that isn't installed gives `no_handler`. */
@@ -126,7 +128,7 @@ export async function reloadIos(
   context: CommandContext,
   runner: RunnerClient,
   target: IosTarget,
-  { app, route, link, timeout }: ReloadInputIos,
+  { app, route, link, timeout, beforeStart }: ReloadInputIos,
 ): Promise<Reloaded> {
   const warnings: string[] = []
   const bundle = await appBundleIos(context, target, app)
@@ -147,6 +149,7 @@ export async function reloadIos(
   }
 
   await terminateIos(context, target, app)
+  await beforeStart?.()
   const start = Date.now()
   if (open) {
     await openUrlIos(context, runner, target, app, open, { timeout })
