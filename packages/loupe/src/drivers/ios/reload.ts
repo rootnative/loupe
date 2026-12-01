@@ -81,7 +81,11 @@ async function terminateIos(
   }
 }
 
-/** Starts the app from its icon, and waits until it runs in front. */
+/**
+ * Starts the app from its icon, and waits until it runs in front. `timeout`
+ * covers both: on a busy Mac, `simctl launch` alone can take more than the
+ * 30 s that loupe gives a tool by default.
+ */
 async function launchIos(
   context: CommandContext,
   runner: RunnerClient,
@@ -89,8 +93,21 @@ async function launchIos(
   app: string,
   timeout: number,
 ): Promise<void> {
-  await createSimctl(context).text(['launch', target.udid, app])
   const deadline = Date.now() + timeout
+  try {
+    await createSimctl(context).text(['launch', target.udid, app], {
+      timeout,
+    })
+  } catch (error) {
+    if (error instanceof LoupeError && error.code === 'timeout') {
+      throw new LoupeError(
+        'timeout',
+        `simctl didn't start ${app} on ${target.name} in ${timeout / 1000} s. The Mac can be busy: try again, or give a longer timeout.`,
+        { cause: error },
+      )
+    }
+    throw error
+  }
   for (;;) {
     throwIfCancelled(target.signal)
     if (await isInFrontIos(runner, app)) return

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { LoupeError } from '../../core/errors'
 import { encodePng } from '../../core/png'
 import {
   type FakeCall,
@@ -157,6 +158,36 @@ describe('reloadIos', () => {
       `xcrun simctl launch ${TARGET.udid} ${APP}`,
     )
     expect(calls.some((call) => call.file === 'plutil')).toBe(false)
+  })
+
+  it("gives simctl launch the reload's timeout, not the default of a tool", async () => {
+    const { context, calls, runner } = simulator({ running: false })
+
+    await reloadIos(context, runner, TARGET, { app: APP, timeout: TIMEOUT })
+
+    const launch = calls.find((call) => lineOf(call).includes('simctl launch'))
+    expect(launch?.options).toEqual({ timeout: TIMEOUT })
+  })
+
+  it('names the app when simctl launch runs out of time', async () => {
+    const { context, runner } = simulator({ running: false })
+    const exec = context.exec
+    context.exec = async (file, args, options) => {
+      if (args.includes('launch')) {
+        throw new LoupeError(
+          'timeout',
+          "xcrun didn't finish in 2 s, so loupe stopped it.",
+        )
+      }
+      return exec(file, args, options)
+    }
+
+    await expect(
+      reloadIos(context, runner, TARGET, { app: APP, timeout: TIMEOUT }),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: `simctl didn't start ${APP} on ${TARGET.name} in 2 s. The Mac can be busy: try again, or give a longer timeout.`,
+    })
   })
 
   it('launches the app with a warning when it has no URL types', async () => {
