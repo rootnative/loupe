@@ -28,8 +28,11 @@
 // Usage: node scripts/cli-app-smoke.mjs android <out> --apk <apk> --api <level>
 //        node scripts/cli-app-smoke.mjs ios <out> --app <ProbeAppCli.app>
 //          --runner <runner dir> --ios <version> --device <name>
+//          [--udid <udid>]
 // Android: one booted emulator. iOS: macOS with Xcode (DEVELOPER_DIR); the
-// script makes its own simulator, and deletes it at the end.
+// script makes its own simulator, or with `--udid` uses the one that
+// `scripts/boot-ios-simulator.mjs` made and waits for the end of its boot.
+// It deletes the simulator at the end.
 
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -42,7 +45,7 @@ import {
   stopCliMetro,
   untilCliMetroRuns,
 } from './lib/cli-app.mjs'
-import { iosRuntime, toolText } from './lib/ios.mjs'
+import { iosSimulator, toolText } from './lib/ios.mjs'
 import { RUNNER_DIR } from './lib/ios-runner.mjs'
 import { ADB, adbText } from './lib/recorder.mjs'
 import { settle } from './lib/settle.mjs'
@@ -56,6 +59,7 @@ const { positionals, values } = parseArgs({
     runner: { type: 'string' },
     ios: { type: 'string' },
     device: { type: 'string' },
+    udid: { type: 'string' },
   },
 })
 const [platform, outArg] = positionals
@@ -70,7 +74,7 @@ const usable =
 if (!usable) {
   console.error(
     'Usage: node scripts/cli-app-smoke.mjs android <out> --apk <apk> --api <level>\n' +
-      '       node scripts/cli-app-smoke.mjs ios <out> --app <ProbeAppCli.app> --runner <dir> --ios <version> --device <name>',
+      '       node scripts/cli-app-smoke.mjs ios <out> --app <ProbeAppCli.app> --runner <dir> --ios <version> --device <name> [--udid <udid>]',
   )
   process.exit(2)
 }
@@ -236,17 +240,13 @@ function prepareIos() {
   mkdirSync(path.dirname(packaged), { recursive: true })
   spawnSync('cp', ['-R', path.resolve(values.runner), packaged])
 
-  const list = JSON.parse(toolText('xcrun', ['simctl', 'list', '--json']))
-  const runtime = iosRuntime(list, values.ios)
-  if (!runtime) throw new Error(`No available iOS ${values.ios} runtime.`)
-  udid = toolText('xcrun', [
-    'simctl',
-    'create',
-    'loupe-cli-smoke',
-    values.device,
-    runtime.identifier,
-  ]).trim()
-  if (!udid) throw new Error('simctl create failed.')
+  const simulator = iosSimulator({
+    name: 'loupe-cli-smoke',
+    device: values.device,
+    version: values.ios,
+    udid: values.udid,
+  })
+  udid = simulator.udid
   spawnSync('xcrun', ['simctl', 'boot', udid])
   const booted = spawnSync('xcrun', ['simctl', 'bootstatus', udid, '-b'], {
     timeout: 900_000,
@@ -254,7 +254,7 @@ function prepareIos() {
   check(
     booted.status === 0,
     'the simulator boots',
-    `${values.device}, ${runtime.name}`,
+    `${values.device}, ${simulator.runtime}`,
   )
   const install = spawnSync('xcrun', ['simctl', 'install', udid, values.app], {
     encoding: 'utf8',

@@ -202,6 +202,14 @@ jobs:
           node-version-file: .nvmrc
           cache: "pnpm"
 
+      # A new simulator boots while the job installs and builds, so the
+      # smoke run doesn't wait for the boot. The script needs no package.
+      - name: Start the simulator
+        if: needs.changes.outputs.code == 'true'
+        run: |
+          udid=$(node scripts/boot-ios-simulator.mjs loupe-ios-smoke --ios 18.5 --device "iPhone 16 Pro")
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -227,7 +235,7 @@ jobs:
       # simulator: the CLI starts the runner, keeps it, and uses it again.
       - name: Run the smoke test on a simulator
         if: needs.changes.outputs.code == 'true'
-        run: node scripts/ios-smoke.mjs "$RUNNER_TEMP/ios-smoke" --runner "$RUNNER_TEMP/ios-runner" --ios 18.5 --device "iPhone 16 Pro"
+        run: node scripts/ios-smoke.mjs "$RUNNER_TEMP/ios-smoke" --runner "$RUNNER_TEMP/ios-runner" --ios 18.5 --device "iPhone 16 Pro" --udid "$SIMULATOR_UDID"
 
       - name: Upload the smoke output
         if: failure()
@@ -412,6 +420,13 @@ jobs:
           node-version-file: .nvmrc
           cache: "pnpm"
 
+      # A new simulator boots while the job installs and builds, as in the
+      # iOS runner job.
+      - name: Start the simulator
+        run: |
+          udid=$(node scripts/boot-ios-simulator.mjs loupe-cli-smoke --ios 18.5 --device "iPhone 16 Pro")
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -461,7 +476,7 @@ jobs:
         run: bash scripts/build-ios-runner.sh "$RUNNER_TEMP/ios-runner-build" "$RUNNER_TEMP/ios-runner"
 
       - name: Run the smoke test on a simulator
-        run: node scripts/cli-app-smoke.mjs ios "$RUNNER_TEMP/cli-smoke" --app "$RUNNER_TEMP/probe-app-cli-build/Build/Products/Debug-iphonesimulator/ProbeAppCli.app" --runner "$RUNNER_TEMP/ios-runner" --ios 18.5 --device "iPhone 16 Pro"
+        run: node scripts/cli-app-smoke.mjs ios "$RUNNER_TEMP/cli-smoke" --app "$RUNNER_TEMP/probe-app-cli-build/Build/Products/Debug-iphonesimulator/ProbeAppCli.app" --runner "$RUNNER_TEMP/ios-runner" --ios 18.5 --device "iPhone 16 Pro" --udid "$SIMULATOR_UDID"
 
       - name: Upload the smoke output
         if: failure()

@@ -63,6 +63,29 @@ export function iosRuntime(list, version) {
 }
 
 /**
+ * The simulator of a smoke run: `udid` when it is given (a simulator that
+ * `scripts/boot-ios-simulator.mjs` made), or a new simulator `name` of
+ * `device` with the iOS `version` runtime. It doesn't boot the simulator.
+ * Gives its UDID and the name of the runtime.
+ */
+export function iosSimulator({ name, device, version, udid }) {
+  const list = JSON.parse(toolText('xcrun', ['simctl', 'list', '--json']))
+  const runtime = iosRuntime(list, version)
+  if (!runtime) throw new Error(`No available iOS ${version} runtime.`)
+  const id =
+    udid ||
+    toolText('xcrun', [
+      'simctl',
+      'create',
+      name,
+      device,
+      runtime.identifier,
+    ]).trim()
+  if (!id) throw new Error('simctl create failed.')
+  return { udid: id, runtime: runtime.name }
+}
+
+/**
  * Installs Expo Go for the probe app's SDK on the simulator `udid`, from the
  * versions list that the Expo CLI reads too. The archive holds the files of
  * the app, not its folder. The output of simctl goes to `dir`. Gives the

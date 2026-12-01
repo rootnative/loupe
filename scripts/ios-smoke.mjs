@@ -47,10 +47,12 @@
 // check of these parts doesn't stop the run; the run fails at its end.
 //
 // Run it on macOS with Xcode, after `pnpm install` and the build.
-// DEVELOPER_DIR picks the Xcode.
+// DEVELOPER_DIR picks the Xcode. With `--udid`, it uses the simulator that
+// `scripts/boot-ios-simulator.mjs` made, and waits for the end of its boot.
+// It deletes the simulator at its end.
 //
 // Usage: node scripts/ios-smoke.mjs <out-dir> --runner <runner dir>
-//          --ios <version> --device <name>
+//          --ios <version> --device <name> [--udid <udid>]
 
 import { spawnSync } from 'node:child_process'
 import {
@@ -78,7 +80,7 @@ import { connectMcp, firstJson } from './lib/mcp.mjs'
 import {
   EXPO_GO_IOS,
   installExpoGoIos,
-  iosRuntime,
+  iosSimulator,
   toolText,
 } from './lib/ios.mjs'
 
@@ -88,12 +90,13 @@ const { positionals, values } = parseArgs({
     runner: { type: 'string' },
     ios: { type: 'string' },
     device: { type: 'string' },
+    udid: { type: 'string' },
   },
 })
 const [outArg] = positionals
 if (!outArg || !values.runner || !values.ios || !values.device) {
   throw new Error(
-    'Usage: node scripts/ios-smoke.mjs <out-dir> --runner <runner dir> --ios <version> --device <name>',
+    'Usage: node scripts/ios-smoke.mjs <out-dir> --runner <runner dir> --ios <version> --device <name> [--udid <udid>]',
   )
 }
 
@@ -1109,17 +1112,12 @@ rmSync(packaged, { recursive: true, force: true })
 mkdirSync(path.dirname(packaged), { recursive: true })
 spawnSync('cp', ['-R', path.resolve(values.runner), packaged])
 
-const list = JSON.parse(toolText('xcrun', ['simctl', 'list', '--json']))
-const runtime = iosRuntime(list, values.ios)
-if (!runtime) throw new Error(`No available iOS ${values.ios} runtime.`)
-const udid = toolText('xcrun', [
-  'simctl',
-  'create',
-  SIMULATOR,
-  values.device,
-  runtime.identifier,
-]).trim()
-if (!udid) throw new Error('simctl create failed.')
+const { udid, runtime } = iosSimulator({
+  name: SIMULATOR,
+  device: values.device,
+  version: values.ios,
+  udid: values.udid,
+})
 
 let record
 try {
@@ -1130,7 +1128,7 @@ try {
   check(
     'the simulator boots',
     booted.status === 0,
-    `${values.device}, ${runtime.name}`,
+    `${values.device}, ${runtime}`,
   )
 
   const devices = loupe('devices')
