@@ -107,9 +107,10 @@ describe.each(ERAS)('the MCP server, protocol $protocol', (era) => {
 
     expect(INSTRUCTIONS).toContain(`\`${SKILL_URI}\``)
     expect(resources.map((resource) => resource.uri)).toContain(SKILL_URI)
+    // Git on Windows checks out text files with CRLF line ends.
     expect(contents[0]).toMatchObject({
       uri: SKILL_URI,
-      text: expect.stringContaining('\n# loupe\n'),
+      text: expect.stringMatching(/\n# loupe\r?\n/),
     })
   })
 
