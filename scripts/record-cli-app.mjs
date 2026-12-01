@@ -35,22 +35,21 @@
 //        node scripts/record-cli-app.mjs ios <out> --app <ProbeAppCli.app>
 //          --ios <version> --device <name>
 
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { once } from 'node:events'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  openSync,
-  writeFileSync,
-} from 'node:fs'
-import { createRequire } from 'node:module'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
-import { CLI_APP_ID, CLI_APP_SCHEME } from './lib/cli-app.mjs'
+import {
+  CLI_APP_ID,
+  CLI_APP_SCHEME,
+  CLI_PORT as PORT,
+  startCliMetro as startMetro,
+  stopCliMetro as stopMetro,
+  untilCliMetroRuns as untilMetroRuns,
+} from './lib/cli-app.mjs'
 import { captureTool, iosRuntime, simctl, toolText } from './lib/ios.mjs'
 import {
   ADB,
@@ -88,8 +87,6 @@ const out = path.resolve(outArg)
 mkdirSync(out, { recursive: true })
 
 const BIN = path.resolve('packages/loupe/dist/bin.js')
-const CLI_APP = path.resolve('apps/probe-app-cli')
-const PORT = 8081
 const BASE = `http://127.0.0.1:${PORT}`
 const ROUNDS = 2
 // The first start of the app on iOS also starts the runner of loupe.
@@ -547,47 +544,6 @@ function iosPlatform() {
 }
 
 const platform = platformName === 'android' ? androidPlatform() : iosPlatform()
-
-// Metro of `react-native start`, shared by both platforms.
-
-function startMetro(logFile) {
-  mkdirSync(path.dirname(logFile), { recursive: true })
-  const log = openSync(logFile, 'w')
-  // The exports of react-native leave out cli.js; the CLI package has no
-  // exports, so its bin resolves.
-  const cli = createRequire(path.join(CLI_APP, 'package.json')).resolve(
-    '@react-native-community/cli/build/bin.js',
-  )
-  return spawn(process.execPath, [cli, 'start', '--port', String(PORT)], {
-    cwd: CLI_APP,
-    env: { ...process.env, CI: '1' },
-    stdio: ['ignore', log, log],
-  })
-}
-
-async function stopMetro(metro) {
-  if (metro.exitCode !== null || metro.signalCode !== null) return
-  metro.kill()
-  await Promise.race([once(metro, 'exit'), sleep(10_000)])
-}
-
-async function untilMetroRuns(metro) {
-  const start = Date.now()
-  for (;;) {
-    if (metro.exitCode !== null)
-      throw new Error('Metro stopped. See metro.log.')
-    const status = await fetch(`${BASE}/status`)
-      .then((response) => response.text())
-      .catch(() => '')
-    if (status.includes('packager-status:running')) {
-      return { status, ms: Date.now() - start }
-    }
-    if (Date.now() - start > 180_000) {
-      throw new Error("Metro didn't start in 3 minutes. See metro.log.")
-    }
-    await sleep(1000)
-  }
-}
 
 async function fetchBundle(url) {
   const start = performance.now()
