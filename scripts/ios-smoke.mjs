@@ -106,6 +106,10 @@ const BIN = path.resolve('packages/loupe/dist/bin.js')
 const SIMULATOR = 'loupe-ios-smoke'
 const HOME = 'com.apple.springboard'
 const SAFARI = 'com.apple.mobilesafari'
+// The defaults key in which Safari records that it showed the intro of
+// Safari Suggestions ("Parsec") with its Continue button: a string of
+// MobileSafariUI, next to `SearchUIFirstTimeExperienceViewController`.
+const SAFARI_INTRO_SHOWN = 'WBSParsecHasShownFirstTimeUserExperience'
 const SETTINGS = 'com.apple.Preferences'
 const EDGES = ['top', 'right', 'bottom', 'left']
 const VARIANTS = ['defect', 'fixed']
@@ -1131,6 +1135,27 @@ try {
     `${values.device}, ${runtime}`,
   )
 
+  // On a new simulator, the first focus of Safari's address shows the intro
+  // of Safari Suggestions over the field, and the intro takes the typing.
+  // Closing it cost about 30 s of the run. Safari reads this key as it
+  // starts, and with it set, it doesn't show the intro.
+  const noIntro = spawnSync('xcrun', [
+    'simctl',
+    'spawn',
+    udid,
+    'defaults',
+    'write',
+    SAFARI,
+    SAFARI_INTRO_SHOWN,
+    '-bool',
+    'YES',
+  ])
+  check(
+    "Safari's defaults record its search intro as shown",
+    noIntro.status === 0,
+    SAFARI_INTRO_SHOWN,
+  )
+
   const devices = loupe('devices')
   const listed = devices.data?.devices.find((device) => device.udid === udid)
   check(
@@ -1309,10 +1334,10 @@ try {
     SAFARI,
   )
   let editing = loupe('ui', '--device', udid, '--app', SAFARI)
-  // On a new simulator, Safari can show a first-time popover over the field
-  // when it gets the focus ("Safari search now shows personalized
-  // suggestions…"), and the popover then takes the typing. Its Continue
-  // closes it, and the address needs a tap again.
+  // The intro of Safari Suggestions ("Safari search now shows personalized
+  // suggestions…") can still come over the field, if Safari stops reading
+  // SAFARI_INTRO_SHOWN. Its Continue closes it, and the address needs a tap
+  // again. The note says that the key didn't work.
   const popover =
     editing.ok &&
     flat(editing.data.nodes).some(
@@ -1322,7 +1347,9 @@ try {
     loupe('tap', '--label', 'Continue', '--device', udid, '--app', SAFARI)
     loupe('tap', '--label', 'Address', '--device', udid, '--app', SAFARI)
     editing = loupe('ui', '--device', udid, '--app', SAFARI)
-    console.log("note: Safari's first-time popover showed; loupe closed it")
+    console.log(
+      `note: Safari's first-time popover showed, though ${SAFARI_INTRO_SHOWN} is set; loupe closed it`,
+    )
   }
   const field = editing.ok
     ? flat(editing.data.nodes).find(
@@ -1367,8 +1394,8 @@ try {
       : JSON.stringify(deleted.error),
   )
 
-  // On a new simulator, Safari shows a first-time popover and the
-  // keyboard's intro over the field. A new start puts its start page back.
+  // On a new simulator, the keyboard can show its intro over the field. A
+  // new start puts Safari's start page back.
   spawnSync('xcrun', ['simctl', 'terminate', udid, SAFARI])
   spawnSync('xcrun', ['simctl', 'launch', udid, SAFARI])
   check('Safari starts again', await untilInFront(record, SAFARI))
