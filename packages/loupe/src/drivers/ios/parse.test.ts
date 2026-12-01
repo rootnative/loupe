@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { recordedIosText } from '../../testing/fixtures'
-import { parseSimctlList } from './parse'
+import { parseSimctlList, parseUrlSchemes } from './parse'
 
 const RECORDED = recordedIosText('intel/host/simctl-list.json')
 
@@ -56,5 +56,21 @@ describe('parseSimctlList', () => {
         }),
       )
     }
+  })
+})
+
+describe('parseUrlSchemes', () => {
+  it('reads each scheme of each URL type, in order', () => {
+    expect(
+      parseUrlSchemes(
+        '[{"CFBundleURLSchemes":["loupeprobe"]},{"CFBundleURLName":"x","CFBundleURLSchemes":["exp+probe","other"]}]',
+      ),
+    ).toEqual(['loupeprobe', 'exp+probe', 'other'])
+  })
+
+  it('gives none for no list, a type with no schemes, and bad JSON', () => {
+    expect(parseUrlSchemes('{}')).toEqual([])
+    expect(parseUrlSchemes('[{"CFBundleURLName":"x"}]')).toEqual([])
+    expect(parseUrlSchemes('not json')).toEqual([])
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { API_LEVELS, recordedText } from '../../testing/fixtures'
 import {
+  parseActivitySchemes,
   parseAdbDevices,
   parseAmStart,
   parseAvdList,
@@ -9,6 +10,7 @@ import {
   parseInputFocus,
   parseNightMode,
   parseRecentTasks,
+  parseResolvedActivity,
   parseUiautomatorDump,
   parseUiautomatorWindows,
   parseWindowDisplays,
@@ -679,5 +681,46 @@ describe('parseRecentTasks', () => {
 
   it('gives no task for text with none', () => {
     expect(parseRecentTasks('ACTIVITY MANAGER RECENT TASKS\n')).toEqual([])
+  })
+})
+
+describe('parseActivitySchemes', () => {
+  it.each([30, 36] as const)(
+    "reads the probe app CLI's scheme, and no scheme of a receiver (API %i)",
+    (level) => {
+      expect(
+        parseActivitySchemes(
+          recordedText(`api-${level}/cli/device/dumpsys-package.txt`),
+        ),
+      ).toEqual(['loupeprobe'])
+    },
+  )
+
+  it('reads each scheme of the table, in order, and none with no table', () => {
+    const text = recordedText('api-36/cli/device/dumpsys-package.txt').replace(
+      '      loupeprobe:\n',
+      '      https:\n        1 com.app/.Main filter 2\n      loupeprobe:\n',
+    )
+    expect(parseActivitySchemes(text)).toEqual(['https', 'loupeprobe'])
+    expect(parseActivitySchemes('Unable to find package: com.none\n')).toEqual(
+      [],
+    )
+  })
+})
+
+describe('parseResolvedActivity', () => {
+  it.each([30, 36] as const)(
+    'reads the launcher activity of the probe app CLI (API %i)',
+    (level) => {
+      expect(
+        parseResolvedActivity(
+          recordedText(`api-${level}/cli/device/resolve-activity.txt`),
+        ),
+      ).toBe('com.probeappcli/.MainActivity')
+    },
+  )
+
+  it('gives none when Android found no activity', () => {
+    expect(parseResolvedActivity('No activity found\n')).toBeUndefined()
   })
 })

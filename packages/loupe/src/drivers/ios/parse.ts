@@ -66,3 +66,26 @@ export function parseSimctlList(text: string): SimulatorEntry[] {
         })),
     )
 }
+
+/**
+ * Reads the link schemes of an app from `plutil -extract CFBundleURLTypes
+ * json` of its Info.plist: each `CFBundleURLSchemes` entry, in order.
+ */
+export function parseUrlSchemes(text: string): string[] {
+  let types: unknown
+  try {
+    types = JSON.parse(text)
+  } catch {
+    return []
+  }
+  if (!Array.isArray(types)) return []
+  return types.flatMap((type: unknown) => {
+    const schemes =
+      typeof type === 'object' && type !== null
+        ? (type as { CFBundleURLSchemes?: unknown }).CFBundleURLSchemes
+        : undefined
+    return Array.isArray(schemes)
+      ? schemes.filter((scheme): scheme is string => typeof scheme === 'string')
+      : []
+  })
+}

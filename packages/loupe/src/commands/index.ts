@@ -16,6 +16,7 @@ import { keyCommand } from './key'
 import { measureCommand } from './measure'
 import { openUrlCommand } from './open-url'
 import { pinchCommand } from './pinch'
+import { reloadCommand } from './reload'
 import { rotateCommand } from './rotate'
 import { screenshotCommand } from './screenshot'
 import { scrollToCommand } from './scroll-to'
@@ -47,6 +48,7 @@ export const registry = createRegistry([
   measureCommand,
   openUrlCommand,
   pinchCommand,
+  reloadCommand,
   rotateCommand,
   screenshotCommand,
   scrollToCommand,

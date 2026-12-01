@@ -1,0 +1,156 @@
+Activity Resolver Table:
+  Schemes:
+      loupeprobe:
+        117ac0a com.probeappcli/.MainActivity filter 663aa98
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          Category: "android.intent.category.BROWSABLE"
+          Scheme: "loupeprobe"
+
+  Non-Data Actions:
+      android.intent.action.MAIN:
+        117ac0a com.probeappcli/.MainActivity filter 73b7c7b
+          Action: "android.intent.action.MAIN"
+          Category: "android.intent.category.LAUNCHER"
+
+Receiver Resolver Table:
+  Non-Data Actions:
+      androidx.profileinstaller.action.SAVE_PROFILE:
+        ffa22f1 com.probeappcli/androidx.profileinstaller.ProfileInstallReceiver filter 434d844
+          Action: "androidx.profileinstaller.action.SAVE_PROFILE"
+      androidx.profileinstaller.action.INSTALL_PROFILE:
+        ffa22f1 com.probeappcli/androidx.profileinstaller.ProfileInstallReceiver filter b8c7ed6
+          Action: "androidx.profileinstaller.action.INSTALL_PROFILE"
+      androidx.profileinstaller.action.SKIP_FILE:
+        ffa22f1 com.probeappcli/androidx.profileinstaller.ProfileInstallReceiver filter 8fb6557
+          Action: "androidx.profileinstaller.action.SKIP_FILE"
+      androidx.profileinstaller.action.BENCHMARK_OPERATION:
+        ffa22f1 com.probeappcli/androidx.profileinstaller.ProfileInstallReceiver filter cfcfd2d
+          Action: "androidx.profileinstaller.action.BENCHMARK_OPERATION"
+
+Permissions:
+  Permission [com.probeappcli.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION] (aa9b262):
+    sourcePackage=com.probeappcli
+    uid=10167 gids=null type=0 prot=signature
+    perm=Permission{5460515 com.probeappcli.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION}
+
+Registered ContentProviders:
+  com.probeappcli/androidx.startup.InitializationProvider:
+    Provider{79ac02a com.probeappcli/androidx.startup.InitializationProvider}
+
+ContentProvider Authorities:
+  [com.probeappcli.androidx-startup]:
+    Provider{79ac02a com.probeappcli/androidx.startup.InitializationProvider}
+      applicationInfo=ApplicationInfo{decce1b com.probeappcli}
+
+Key Set Manager:
+  [com.probeappcli]
+      Signing KeySets: 35
+
+Packages:
+  Package [com.probeappcli] (8822bb8):
+    userId=10167
+    pkg=Package{10edd91 com.probeappcli}
+    codePath=/data/app/~~N5lzy7mB5719E933XSY8eA==/com.probeappcli-nJI0tpRGiat9UGU9z-SyIw==
+    resourcePath=/data/app/~~N5lzy7mB5719E933XSY8eA==/com.probeappcli-nJI0tpRGiat9UGU9z-SyIw==
+    legacyNativeLibraryDir=/data/app/~~N5lzy7mB5719E933XSY8eA==/com.probeappcli-nJI0tpRGiat9UGU9z-SyIw==/lib
+    primaryCpuAbi=x86_64
+    secondaryCpuAbi=null
+    versionCode=1 minSdk=24 targetSdk=36
+    versionName=1.0
+    splits=[base]
+    apkSigningVersion=2
+    applicationInfo=ApplicationInfo{10edd91 com.probeappcli}
+    flags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    privateFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION ALLOW_AUDIO_PLAYBACK_CAPTURE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING ]
+    forceQueryable=false
+    queriesPackages=[]
+    dataDir=/data/user/0/com.probeappcli
+    supportsScreens=[small, medium, large, xlarge, resizeable, anyDensity]
+    usesOptionalLibraries:
+      androidx.window.extensions
+      androidx.window.sidecar
+    usesLibraryFiles:
+      /system_ext/framework/androidx.window.sidecar.jar
+    timeStamp=2026-12-01 12:19:38
+    firstInstallTime=2026-12-01 12:19:38
+    lastUpdateTime=2026-12-01 12:19:38
+    signatures=PackageSignatures{9fcb4f6 version:2, signatures:[51ed3f60], past signatures:[]}
+    installPermissionsFixed=true
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    declared permissions:
+      com.probeappcli.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: prot=signature, INSTALLED
+    requested permissions:
+      android.permission.INTERNET
+      android.permission.SYSTEM_ALERT_WINDOW
+      android.permission.ACCESS_LOCAL_NETWORK
+      com.probeappcli.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+    install permissions:
+      android.permission.SYSTEM_ALERT_WINDOW: granted=true
+      android.permission.INTERNET: granted=true
+      com.probeappcli.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: granted=true
+    User 0: ceDataInode=131398 installed=true hidden=false suspended=false distractionFlags=0 stopped=true notLaunched=true enabled=0 instant=false virtual=false
+      gids=[3003]
+      runtime permissions:
+
+Queries:
+  system apps queryable: false
+  queries via package name:
+  queries via intent:
+  queryable via interaction:
+    User 0:
+
+Package Changes:
+  Sequence number=357
+  User 0:
+    seq=0, package=com.google.android.permissioncontroller
+    seq=1, package=com.android.systemui
+    seq=4, package=com.google.android.cellbroadcastreceiver
+    seq=7, package=com.google.android.inputmethod.latin
+    seq=9, package=com.google.android.sdksetup
+    seq=16, package=com.google.android.partnersetup
+    seq=25, package=com.google.android.apps.youtube.music
+    seq=30, package=com.android.settings
+    seq=112, package=com.google.android.apps.docs
+    seq=173, package=com.google.android.gsf
+    seq=206, package=com.google.android.calendar
+    seq=207, package=com.android.camera2
+    seq=237, package=com.android.nfc
+    seq=240, package=com.android.traceur
+    seq=241, package=com.android.stk
+    seq=280, package=com.google.android.googlequicksearchbox
+    seq=313, package=com.google.android.apps.photos
+    seq=316, package=com.google.android.apps.wellbeing
+    seq=317, package=com.google.android.apps.messaging
+    seq=328, package=com.google.android.apps.maps
+    seq=329, package=com.android.vending
+    seq=330, package=com.google.android.youtube
+    seq=331, package=com.google.android.gm
+    seq=334, package=com.google.android.projection.gearhead
+    seq=335, package=com.google.android.setupwizard
+    seq=340, package=com.google.android.videos
+    seq=355, package=com.google.android.gms
+    seq=356, package=com.probeappcli
+
+
+Dexopt state:
+  [com.probeappcli]
+    path: /data/app/~~N5lzy7mB5719E933XSY8eA==/com.probeappcli-nJI0tpRGiat9UGU9z-SyIw==/base.apk
+      x86_64: [status=run-from-apk] [reason=unknown]
+
+
+Compiler stats:
+  [com.probeappcli]
+    (No recorded stats)
+
+APEX session state:
+
+Active APEX packages:
+
+
+Inactive APEX packages:
+
+
+Factory APEX packages:
+
+

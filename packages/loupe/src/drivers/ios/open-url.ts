@@ -143,7 +143,7 @@ export async function answerLinkAlert(
  * (`isInFrontIos`: XCUITest's state alone can stay stale). The first link
  * of a scheme makes iOS ask "Open in “<app>”?" on Springboard: loupe
  * answers Open only when the alert names `app`, by the name that `simctl
- * appinfo` gives.
+ * appinfo` gives. `timeout` is the wait for the front, 30 s by default.
  */
 export async function openUrlIos(
   context: CommandContext,
@@ -151,11 +151,12 @@ export async function openUrlIos(
   target: IosTarget,
   app: string,
   url: string,
+  { timeout = OPEN_TIMEOUT_MS }: { timeout?: number } = {},
 ): Promise<OpenedUrlIos> {
   await openLinkIos(context, target, url)
 
   let answered: string | undefined
-  const deadline = Date.now() + OPEN_TIMEOUT_MS
+  const deadline = Date.now() + timeout
   for (;;) {
     throwIfCancelled(target.signal)
     if (await isInFrontIos(runner, app)) {
@@ -168,7 +169,7 @@ export async function openUrlIos(
     if (Date.now() >= deadline) {
       throw new LoupeError(
         'timeout',
-        `${app} didn't come to the front of ${target.name} in ${OPEN_TIMEOUT_MS / 1000} s after loupe opened ${url}.`,
+        `${app} didn't come to the front of ${target.name} in ${timeout / 1000} s after loupe opened ${url}.`,
       )
     }
     await sleep(POLL_MS)

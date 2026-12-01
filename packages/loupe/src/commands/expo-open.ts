@@ -23,7 +23,7 @@ import { DEFAULT_PORT, portField, warmExpo } from '../expo/metro'
 
 // The first open took 13–15 s with the onboarding sheet and the menu, and
 // 50 s behind an "isn't responding" dialog (round 10).
-const DEFAULT_SHOW_TIMEOUT = 120_000
+export const DEFAULT_SHOW_TIMEOUT = 120_000
 // Metro (3 steps), then Expo Go opens the app, then it shows.
 const STEPS = 5
 

@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.probeappcli/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.probeappcli/.MainActivity
+TotalTime: 677
+WaitTime: 680
+Complete

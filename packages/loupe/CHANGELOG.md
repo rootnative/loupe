@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Added
+
+- **`reload` starts any React Native app again.** `expo-reload` works only in Expo Go. `reload --app <id>` stops the app, starts it again, and waits until it shows: on the route that its probe showed before the stop, opened with a link of the app's own scheme. loupe reads that scheme from the device: from the app's activities on Android, from its Info.plist on iOS. `--route` opens another route, and `--link` opens a link that you give, for an app whose links don't name its routes by their path. With no route or no scheme, loupe starts the app from its launcher. On Android, loupe first gives Metro's port to the device with `adb reverse`, as a debug build loads its JavaScript there. For Expo Go, `reload` does what `expo-reload` does.
+
 ### Fixed
 
 - **A sweep of an app with its own link scheme didn't wait for the route of each link.** loupe read a route only from an Expo Go link, so for a link such as `myapp://settings` it waited only until the screen changed, though the app's probe gave its route. Now the route of such a link is its path, `/settings`, and loupe waits until the probe shows it, as in Expo Go. A link to the root (`myapp://`) while the probe shows another route starts the app again, as in Expo Go, so it needs `app`. A web link and a link of Expo's development client (`exp+…`) still give no route.

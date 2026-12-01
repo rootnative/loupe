@@ -77,7 +77,11 @@ It doesn't drive an iPhone.
    Expo Go and opens the app again, on the route that the probe shows.
    With no probe, it opens the root: give `route` for another screen.
    Run it also after a Metro restart or a new package: until then, Expo Go
-   keeps the old JavaScript.
+   keeps the old JavaScript. For an app outside Expo Go (a development
+   build or a React Native CLI app), run `reload` with `app`. It opens the
+   probe's route with a link of the app's own scheme, else starts the app
+   from its launcher. Give `link` when the app's links don't name its
+   routes by their path.
 5. To see the app in RTL, run `expo-rtl on`. It writes `supportsRTL` and
    `forcesRTL` in the app's app.json, keeps the file as it was, and opens
    the app again in RTL. When you're done, run `expo-rtl off`: it puts

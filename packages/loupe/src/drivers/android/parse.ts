@@ -457,3 +457,40 @@ export function parseRecentTasks(text: string): RecentTask[] {
       ]
     })
 }
+
+/**
+ * Reads the schemes of the app's activity links from `dumpsys package
+ * <app>`: the names in the `Schemes:` table of "Activity Resolver Table",
+ * in order. The tables of receivers and services come after it.
+ */
+export function parseActivitySchemes(text: string): string[] {
+  const all = text.split(/\r?\n/)
+  const table = all.findIndex((line) =>
+    line.startsWith('Activity Resolver Table:'),
+  )
+  if (table === -1) return []
+  const schemes: string[] = []
+  let inSchemes = false
+  for (const line of all.slice(table + 1)) {
+    if (/^\S/.test(line)) break
+    if (/^ {2}\S/.test(line)) {
+      inSchemes = line.trim() === 'Schemes:'
+      continue
+    }
+    const scheme = inSchemes
+      ? /^ {6}([A-Za-z][A-Za-z0-9+.-]*):$/.exec(line)?.[1]
+      : undefined
+    if (scheme) schemes.push(scheme)
+  }
+  return schemes
+}
+
+/**
+ * Reads `cmd package resolve-activity --brief <app>`: the launcher activity
+ * as `package/activity` on its last line, or undefined when Android found
+ * none ("No activity found").
+ */
+export function parseResolvedActivity(text: string): string | undefined {
+  const last = lines(text).filter(Boolean).at(-1) ?? ''
+  return /^[A-Za-z][\w.]*\/[\w.$]+$/.test(last) ? last : undefined
+}

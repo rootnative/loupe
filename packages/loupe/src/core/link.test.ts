@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { routeOfLink } from './link'
+import { appLink, pickScheme, routeOfLink } from './link'
 
 describe('routeOfLink', () => {
   it.each([
@@ -29,5 +29,37 @@ describe('routeOfLink', () => {
     'settings',
   ])('gives none for %s', (link) => {
     expect(routeOfLink(link)).toBeUndefined()
+  })
+})
+
+describe('appLink', () => {
+  it.each([
+    ['/settings', 'myapp://settings'],
+    ['settings/', 'myapp://settings'],
+    ['/', 'myapp://'],
+    ['/inset/defect?x=1', 'myapp://inset/defect'],
+  ])('opens %s with %s', (route, link) => {
+    expect(appLink('myapp', route)).toBe(link)
+  })
+})
+
+describe('pickScheme', () => {
+  it('takes the one scheme that names routes', () => {
+    expect(pickScheme(['https', 'loupeprobe'], 'com.app')).toEqual({
+      scheme: 'loupeprobe',
+    })
+  })
+
+  it("leaves out Expo's development client and web links", () => {
+    expect(pickScheme(['exp+probe-app', 'http', 'https'], 'com.app')).toEqual(
+      {},
+    )
+  })
+
+  it('takes the first of more than one, and names them all', () => {
+    const picked = pickScheme(['first', 'second', 'first'], 'com.app')
+    expect(picked.scheme).toBe('first')
+    expect(picked.warning).toContain('first, second')
+    expect(picked.warning).toContain('Give link')
   })
 })

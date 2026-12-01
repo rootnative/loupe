@@ -22,3 +22,41 @@ export function routeOfLink(link: string): string | undefined {
   }
   return normalRoute(rest)
 }
+
+/**
+ * The link that opens `route` in an app with this scheme: `myapp://settings`
+ * for `/settings`, and `myapp://` for `/`.
+ */
+export function appLink(scheme: string, route: string): string {
+  return `${scheme}://${normalRoute(route).slice(1)}`
+}
+
+/** A scheme that can name a route of the app, as `routeOfLink` reads it. */
+function namesRoutes(scheme: string): boolean {
+  const lower = scheme.toLowerCase()
+  return lower !== 'http' && lower !== 'https' && !lower.startsWith('exp+')
+}
+
+export interface PickedScheme {
+  scheme?: string
+  warning?: string
+}
+
+/**
+ * The scheme of the app's links to its routes: the first one that isn't
+ * `http`, `https` or Expo's `exp+…`. With more than one, a warning names
+ * them all.
+ */
+export function pickScheme(
+  schemes: readonly string[],
+  app: string,
+): PickedScheme {
+  const usable = [...new Set(schemes.filter(namesRoutes))]
+  const [scheme] = usable
+  if (scheme === undefined) return {}
+  if (usable.length === 1) return { scheme }
+  return {
+    scheme,
+    warning: `${app} opens the link schemes ${usable.join(', ')}, and loupe took ${scheme}. Give link for a link of another scheme.`,
+  }
+}
