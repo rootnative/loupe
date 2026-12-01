@@ -10,11 +10,54 @@ on:
 permissions:
   contents: read
 
+# A new push stops the run of the push before it, on main too. A release
+# reads only the run of the commit that it releases, and the `changes` job
+# compares with the last run that passed, so a stopped run skips no check.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Changes
+    # `code` is false when each file that changed since the last run that
+    # passed on main (or since the base of a pull request) is Markdown. Then
+    # the device jobs and the app builds skip, and the iOS runner job only
+    # builds and uploads the runner, for the release. The other jobs run.
+    # When the job can't find the files, `code` is true.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Find the changed files
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=true
+          base=$PR_BASE
+          if [ -z "$base" ]; then
+            base=$(gh run list --workflow ci.yml --branch "$GITHUB_REF_NAME" --event push \
+              --status success --limit 1 --json headSha --jq '.[0].headSha // ""' || true)
+          fi
+          if [ -n "$base" ] && files=$(git diff --name-only "$base" HEAD) && [ -n "$files" ]; then
+            echo "Changed since $base:"
+            printf '%s\n' "$files"
+            if ! printf '%s\n' "$files" | grep -q -v -E '\.md$'; then
+              code=false
+            fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   validate:
     name: Validate
     runs-on: ubuntu-latest
@@ -65,15 +108,13 @@ jobs:
         run: node scripts/check-pack.mjs
 
   test:
-    name: Test (${{ matrix.os }})
+    name: Test (windows-latest)
     # loupe runs on all three hosts: iOS work needs macOS, and Android work
     # runs on each one. Path and process code that works on one system can
-    # fail on another. Validate covers Linux.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # fail on another. Validate covers Linux, and the iOS runner job covers
+    # macOS: GitHub gives few macOS runners at a time, so each macOS job
+    # costs queue time.
+    runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -138,6 +179,10 @@ jobs:
     # it. A release takes this build, so it publishes the bytes that this
     # job ran. Xcode 16.4 is the oldest Xcode on the image, and a build from
     # it also runs with Xcode 26. `macos-15` has it; `macos-latest` doesn't.
+    # The job also runs the tests on macOS. With `code` false (see the
+    # `changes` job), it skips the tests and the smoke run, and still
+    # uploads the runner: a release takes it from the run of its commit.
+    needs: changes
     runs-on: macos-15
     # The smoke run opens the probe app in Expo Go and runs the gate:
     # each restart of Expo Go on iOS takes up to 40 s (round 11).
@@ -160,8 +205,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Test
+        if: needs.changes.outputs.code == 'true'
+        run: pnpm run test
+
       - name: Build
         run: pnpm run build
+
+      - name: Run the built CLI
+        run: node packages/loupe/dist/bin.js version
 
       # The script gets XcodeGen, pinned by version and SHA-256, and fails
       # when a binary of the runner lacks one of the two slices.
@@ -174,6 +226,7 @@ jobs:
       # The built CLI with the runner in its package folder, on a new
       # simulator: the CLI starts the runner, keeps it, and uses it again.
       - name: Run the smoke test on a simulator
+        if: needs.changes.outputs.code == 'true'
         run: node scripts/ios-smoke.mjs "$RUNNER_TEMP/ios-smoke" --runner "$RUNNER_TEMP/ios-runner" --ios 18.5 --device "iPhone 16 Pro"
 
       - name: Upload the smoke output
@@ -207,6 +260,8 @@ jobs:
     # script: only the fixture tests cover it. At the end, the script opens
     # the probe app in Expo Go (downloaded from Expo, with Metro on
     # localhost), and checks the safe area of the probe against the system's.
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -269,7 +324,10 @@ jobs:
     # The React Native CLI fixture (apps/probe-app-cli) as a debug APK for
     # x86_64, the ABI of the emulators in CI and on an Intel Mac. A debug
     # build loads its JavaScript from Metro, so the build makes no bundle.
-    # The recorders and the smoke runs install this APK.
+    # The recorders and the smoke runs install this APK. A run with `code`
+    # false has no APK, so give `cli-fixtures.yml` a run that built one.
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -327,11 +385,16 @@ jobs:
           if-no-files-found: error
 
   cli-app-ios:
-    name: Probe app CLI (iOS build)
+    name: Probe app CLI (iOS)
     # The React Native CLI fixture as a debug app for the iOS simulator, with
     # an arm64 and an x86_64 slice: the CI Macs are arm64, and the
     # maintainer's Mac is Intel. React Native 0.88 needs Xcode 16.1 or later;
-    # 16.4 is the Xcode of the iOS runner job.
+    # 16.4 is the Xcode of the iOS runner job. Then the gate of milestone MR
+    # on a simulator, with that app. The build and the smoke run share one
+    # job: each macOS job waits for a runner. The job builds its own runner
+    # (under a minute), so it doesn't wait for the iOS runner job.
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -390,6 +453,24 @@ jobs:
           path: ${{ runner.temp }}/probe-app-cli-ios.tar.gz
           retention-days: 7
           if-no-files-found: error
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Build the runner
+        run: bash scripts/build-ios-runner.sh "$RUNNER_TEMP/ios-runner-build" "$RUNNER_TEMP/ios-runner"
+
+      - name: Run the smoke test on a simulator
+        run: node scripts/cli-app-smoke.mjs ios "$RUNNER_TEMP/cli-smoke" --app "$RUNNER_TEMP/probe-app-cli-build/Build/Products/Debug-iphonesimulator/ProbeAppCli.app" --runner "$RUNNER_TEMP/ios-runner" --ios 18.5 --device "iPhone 16 Pro"
+
+      - name: Upload the smoke output
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: cli-smoke-ios
+          path: ${{ runner.temp }}/cli-smoke/
+          retention-days: 7
+          if-no-files-found: ignore
 
   cli-app-smoke-android:
     name: Probe app CLI smoke (API ${{ matrix.api-level }})
@@ -456,59 +537,6 @@ jobs:
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: cli-smoke-api-${{ matrix.api-level }}
-          path: ${{ runner.temp }}/cli-smoke/
-          retention-days: 7
-          if-no-files-found: ignore
-
-  cli-app-smoke-ios:
-    name: Probe app CLI smoke (iOS)
-    # The gate of milestone MR on an iOS simulator, with the app of this
-    # run. The job builds its own runner (under a minute), so it doesn't
-    # wait for the iOS runner job.
-    needs: cli-app-ios
-    runs-on: macos-15
-    timeout-minutes: 60
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build
-        run: pnpm run build
-
-      - name: Build the runner
-        run: bash scripts/build-ios-runner.sh "$RUNNER_TEMP/ios-runner-build" "$RUNNER_TEMP/ios-runner"
-
-      - name: Get the app
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        with:
-          name: probe-app-cli-ios
-          path: ${{ runner.temp }}/cli-app
-
-      - name: Unpack the app
-        run: tar -xzf "$RUNNER_TEMP/cli-app/probe-app-cli-ios.tar.gz" -C "$RUNNER_TEMP/cli-app"
-
-      - name: Run the smoke test on a simulator
-        run: node scripts/cli-app-smoke.mjs ios "$RUNNER_TEMP/cli-smoke" --app "$RUNNER_TEMP/cli-app/ProbeAppCli.app" --runner "$RUNNER_TEMP/ios-runner" --ios 18.5 --device "iPhone 16 Pro"
-
-      - name: Upload the smoke output
-        if: failure()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
-        with:
-          name: cli-smoke-ios
           path: ${{ runner.temp }}/cli-smoke/
           retention-days: 7
           if-no-files-found: ignore
