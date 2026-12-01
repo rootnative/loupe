@@ -1,0 +1,31 @@
+{
+  "name": "probe-app-cli",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The probe app as a React Native CLI app: the screens of probe-app in a debug build with its own link scheme, loupeprobe://. CI builds it, and loupe checks an app outside Expo Go with it.",
+  "license": "MIT",
+  "scripts": {
+    "start": "react-native start",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "@rootnative/loupe-probe": "workspace:*",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/preset-env": "^7.25.3",
+    "@babel/runtime": "^7.25.0",
+    "@react-native-community/cli": "20.2.0",
+    "@react-native-community/cli-platform-android": "20.2.0",
+    "@react-native-community/cli-platform-ios": "20.2.0",
+    "@react-native/babel-preset": "0.88.1",
+    "@react-native/metro-config": "0.88.1",
+    "@react-native/typescript-config": "0.88.1",
+    "@types/react": "19.3.0",
+    "typescript": "^5.9.3"
+  }
+}

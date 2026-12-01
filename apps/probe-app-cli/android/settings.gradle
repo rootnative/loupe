@@ -1,0 +1,9 @@
+pluginManagement { includeBuild("../../../node_modules/@react-native/gradle-plugin") }
+plugins { id("com.facebook.react.settings") }
+// The hoisted linker of the workspace keeps node_modules at the repo root, and
+// npx looks only in the app's own node_modules. So autolinking runs the
+// installed CLI by its path, from the app's folder.
+extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand(["node", "../../node_modules/@react-native-community/cli/build/bin.js", "config"]) }
+rootProject.name = 'ProbeAppCli'
+include ':app'
+includeBuild('../../../node_modules/@react-native/gradle-plugin')
