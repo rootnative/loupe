@@ -23,7 +23,7 @@
 // in two orientations; `theme` sets dark and light; `rotate` turns Safari to
 // landscape-right and back, gives `orientation_locked` for the home screen
 // and turns the device back, and needs `app`; `sweep --direction` needs
-// Expo Go; `expo-open` gives `no_handler` with no Expo Go on the
+// `app`; `expo-open` gives `no_handler` with no Expo Go on the
 // simulator.
 //
 // Then it installs Expo Go for the probe app's SDK and starts Metro for
@@ -1885,7 +1885,7 @@ try {
       ? `${swept.data.screens} screens, ${swept.data.failed} failed, the device in ${afterSweep.orientation}`
       : JSON.stringify(swept.error),
   )
-  const safariRtl = loupe(
+  const noAppRtl = loupe(
     'sweep',
     '--url',
     'https://example.com',
@@ -1893,15 +1893,13 @@ try {
     'rtl',
     '--device',
     udid,
-    '--app',
-    SAFARI,
   )
   check(
-    'sweep with a direction needs Expo Go, by its iOS bundle id',
-    safariRtl.ok === false &&
-      safariRtl.error.code === 'invalid_input' &&
-      safariRtl.error.message.includes('app host.exp.Exponent'),
-    JSON.stringify(safariRtl.error),
+    'sweep with a direction needs app',
+    noAppRtl.ok === false &&
+      noAppRtl.error.code === 'invalid_input' &&
+      noAppRtl.error.message.includes('direction needs app'),
+    JSON.stringify(noAppRtl.error),
   )
   const expo = loupe('expo-open', '--device', udid)
   check(

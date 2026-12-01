@@ -78,6 +78,8 @@ interface Script {
   restartFor?: string[]
   /** The error of the switch to each direction. */
   directionErrors?: Record<string, LoupeError>
+  /** The warnings that setting each direction gives. */
+  directionWarnings?: Record<string, string[]>
   /**
    * What the probe shows at each read after each link opens; the last one
    * stays, and the check sees it too. An error throws.
@@ -112,6 +114,7 @@ function fakeDriver(
     reloadError,
     restartFor = [],
     directionErrors = {},
+    directionWarnings = {},
     probe = {},
     checkedRoute = {},
     unchanged = [],
@@ -153,7 +156,10 @@ function fakeDriver(
       calls.push(`direction ${direction}`)
       const error = directionErrors[direction]
       if (error) throw error
-      return { restarted: restartFor.includes(direction) }
+      return {
+        restarted: restartFor.includes(direction),
+        warnings: directionWarnings[direction],
+      }
     },
     reload: async () => {
       calls.push('reload')
@@ -377,6 +383,20 @@ describe('sweep', () => {
     expect(pixel(sheet, 8 + 124, 8 + 244)).toEqual([0, 0, 0, 255])
     expect(pixel(sheet, 264 + 247, 8 + 487)).toEqual(GREY)
     expect(pixel(sheet, 264 + 124, 8 + 244)).toEqual([255, 255, 255, 255])
+  })
+
+  it('keeps the warnings of each direction it set, with its name', async () => {
+    const { driver } = fakeDriver({
+      directionWarnings: { rtl: ['The app has no probe.'] },
+    })
+
+    const report = await sweep(driver, {
+      urls: ['app://sides/fixed'],
+      directions: ['ltr', 'rtl'],
+      out: path.join(out, 'direction-warnings'),
+    })
+
+    expect(report.warnings).toEqual(['RTL: The app has no probe.'])
   })
 
   it('keeps the warnings of a screen, and of the restore', async () => {

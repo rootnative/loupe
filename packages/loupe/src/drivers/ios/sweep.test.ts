@@ -147,20 +147,15 @@ describe('iosSweepDriver', () => {
     )
   })
 
-  it('needs the app in Expo Go and its Metro for a direction', async () => {
+  it('needs the Metro of the app for a direction in Expo Go', async () => {
     const { context } = fakeContext(byCommand({}))
     const { runner } = fakeRunner({})
-    const metro = { context, port: 8081 }
+    const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], TIMING)
 
-    for (const driver of [
-      iosSweepDriver(context, runner, TARGET, EXPO_GO, [], TIMING),
-      iosSweepDriver(context, runner, TARGET, SAFARI, [], TIMING, metro),
-    ]) {
-      await expect(driver.setDirection('rtl')).rejects.toMatchObject({
-        code: 'invalid_input',
-        message: `A sweep with direction needs the app in Expo Go: app ${EXPO_GO}.`,
-      })
-    }
+    await expect(driver.setDirection('rtl')).rejects.toMatchObject({
+      code: 'invalid_input',
+      message: 'A sweep with direction in Expo Go needs the Metro of the app.',
+    })
   })
 
   it('turns RTL on in app.json, stops Expo Go, opens the next link cold until the probe shows RTL, and puts it all back', async () => {

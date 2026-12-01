@@ -1,4 +1,5 @@
 import { type RuleName } from '../../core/check'
+import { restartInDirection } from '../../core/direction'
 import { LoupeError } from '../../core/errors'
 import {
   RESTART_TIMEOUT,
@@ -14,6 +15,7 @@ import {
 } from '../../core/wait'
 import { routeOfLink } from '../../core/link'
 import { EXPO_GO } from '../../expo/expo-go'
+import { DEFAULT_PORT } from '../../expo/metro'
 import { directionOf, switchRtl } from '../../expo/rtl'
 import { forceStopAndroid } from './app-switch'
 import { checkAndroid } from './check'
@@ -21,6 +23,8 @@ import { type AndroidTarget } from './devices'
 import { readAndroidDisplay, rotateAndroid } from './display'
 import { showInExpoGo } from './expo'
 import { openUrlAndroid } from './open-url'
+import { reloadAndroid } from './reload'
+import { setForceRtlAndroid } from './rtl'
 import { captureAndroid } from './screenshot'
 import { type ThemeSetting } from '../../core/theme'
 import { flingToTopAndroid, scrollOnceAndroid } from './scroll'
@@ -48,11 +52,23 @@ async function orWarning(restore: () => Promise<unknown>): Promise<string[]> {
   }
 }
 
+/** The warnings of a restore, or the message of a failed one. */
+async function warningsOf(restore: () => Promise<string[]>): Promise<string[]> {
+  try {
+    return await restore()
+  } catch (error) {
+    if (!(error instanceof LoupeError)) throw error
+    return [error.message]
+  }
+}
+
 /**
  * The sweep on an Android device. It turns the screen and sets the theme
  * only when they differ, with the app's screen open, so an app that sets
  * its own orientation gives `orientation_locked` for that screen. With
- * `metro`, it sets the direction of the app in Expo Go as `expo-rtl` does.
+ * `metro`, it sets the direction of the app in Expo Go as `expo-rtl` does;
+ * for another app it sets React Native's forceRTL flag as `rtl` does, and
+ * `port` is Metro's, for `adb reverse` when the app starts again.
  */
 export function androidSweepDriver(
   target: AndroidTarget,
@@ -64,6 +80,7 @@ export function androidSweepDriver(
     coldTimeout = RESTART_TIMEOUT,
   }: SweepTiming,
   metro?: SweepMetro,
+  port = DEFAULT_PORT,
 ): SweepDriver {
   let lastUrl: string | undefined
   let lastProbe = false
@@ -84,13 +101,42 @@ export function androidSweepDriver(
     })
 
   const needMetro = (): SweepMetro => {
-    if (!metro || app !== EXPO_GO) {
+    if (!metro) {
       throw new LoupeError(
         'invalid_input',
-        'A sweep with direction needs the app in Expo Go: app host.exp.exponent.',
+        'A sweep with direction in Expo Go needs the Metro of the app.',
       )
     }
     return metro
+  }
+
+  /**
+   * Sets the direction of an app outside Expo Go as `rtl` does, and leaves
+   * the app in it, on the last link. Gives the warnings.
+   */
+  const flagDirection = async (
+    direction: SweepDirection,
+  ): Promise<string[]> => {
+    if (!app) {
+      throw new LoupeError(
+        'invalid_input',
+        'A sweep with direction needs app: the package of the app whose React Native forceRTL flag loupe sets.',
+      )
+    }
+    const done = await restartInDirection(
+      app,
+      direction === 'rtl' ? 'on' : 'off',
+      (beforeStart) =>
+        reloadAndroid(target, {
+          app,
+          link: lastUrl,
+          port,
+          timeout: coldTimeout,
+          beforeStart,
+        }),
+      () => setForceRtlAndroid(target, app, direction === 'rtl'),
+    )
+    return done.shown.warnings
   }
 
   return {
@@ -110,6 +156,9 @@ export function androidSweepDriver(
       await openUrlAndroid(target, url, app)
     },
     setDirection: async (direction) => {
+      if (app !== EXPO_GO) {
+        return { restarted: false, warnings: await flagDirection(direction) }
+      }
       const { context, port } = needMetro()
       const change = await switchRtl(
         context,
@@ -199,9 +248,14 @@ export function androidSweepDriver(
             restoreThemeAndroid(target, look.theme as ThemeSetting),
           )
         : []),
+      // Outside Expo Go, the flag goes, and the app starts again on its
+      // last link.
+      ...(changed.direction && app !== EXPO_GO
+        ? await warningsOf(() => flagDirection('ltr'))
+        : []),
       // app.json goes back as it was, and the app opens its last link again
       // in that direction.
-      ...(changed.direction && metro
+      ...(changed.direction && app === EXPO_GO && metro
         ? await orWarning(async () => {
             const change = await switchRtl(metro.context, metro.port, 'off')
             if (!change.changed) return

@@ -102,9 +102,12 @@ export interface SweepDriver {
   scroll(): Promise<Scrolled | undefined>
   /**
    * Sets the layout direction of the app. Gives `restarted` when the app
-   * stopped for it, so the next open starts it.
+   * stopped for it, so the next open starts it, and the warnings of the
+   * change.
    */
-  setDirection(direction: SweepDirection): Promise<{ restarted: boolean }>
+  setDirection(
+    direction: SweepDirection,
+  ): Promise<{ restarted: boolean; warnings?: string[] }>
   /** Puts back what the sweep changed. Gives a warning for what stays. */
   restore(
     look: DeviceLook,
@@ -603,8 +606,13 @@ export async function sweep(
   try {
     for (const direction of directionList) {
       if (direction) {
-        const { restarted } = await driver.setDirection(direction)
-        if (restarted) coldNext = true
+        const set = await driver.setDirection(direction)
+        if (set.restarted) coldNext = true
+        warnings.push(
+          ...(set.warnings ?? []).map(
+            (warning) => `${direction.toUpperCase()}: ${warning}`,
+          ),
+        )
       }
       for (const orientation of orientationList) {
         for (const theme of themeList) {

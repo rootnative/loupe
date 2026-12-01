@@ -17,6 +17,12 @@ import {
 } from '../testing/expo-project'
 import { recorded } from '../testing/fixtures'
 import { metroRoutes } from '../testing/metro'
+import {
+  CLI_APP,
+  cliDump,
+  cliEmulator,
+  prefsOnDevice,
+} from '../testing/cli-app'
 import { registry } from './index'
 import { failureOf, sweepCommand } from './sweep'
 
@@ -445,17 +451,13 @@ describe('sweep', { timeout: 30_000 }, () => {
     ).toHaveLength(2)
   })
 
-  it('needs the app in Expo Go for direction', async () => {
+  it('needs app for direction', async () => {
     const { context } = emulator()
 
     const result = await runCommand(
       registry,
       'sweep',
-      {
-        url: [link('centred/defect')],
-        app: 'com.example.app',
-        direction: 'rtl',
-      },
+      { url: [link('centred/defect')], direction: 'rtl' },
       context,
     )
 
@@ -463,9 +465,36 @@ describe('sweep', { timeout: 30_000 }, () => {
       ok: false,
       error: {
         code: 'invalid_input',
-        message: expect.stringContaining('direction needs the app in Expo Go'),
+        message: expect.stringContaining('direction needs app'),
       },
     })
+  })
+
+  it('gives unsupported for a direction of a release build, before the first screen', async () => {
+    const { context, calls } = cliEmulator(
+      36,
+      [cliDump(36)],
+      {},
+      prefsOnDevice(undefined, { notDebuggable: true }).handle,
+    )
+
+    const result = await runCommand(
+      registry,
+      'sweep',
+      {
+        url: ['loupeprobe://inset/defect'],
+        app: CLI_APP,
+        direction: 'ltr,rtl',
+      },
+      context,
+    )
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'unsupported' } })
+    expect(
+      calls.some(
+        (call) => call.args.includes('am') || call.args.includes('force-stop'),
+      ),
+    ).toBe(false)
   })
 
   it('needs app for reloadEvery', async () => {

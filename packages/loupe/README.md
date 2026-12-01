@@ -139,10 +139,12 @@ screen. The route of a link is its path: `myapp://settings` and
 no route. With no probe route, loupe waits only until the screen changes
 after each link. For a long list, `--reload-every 10` stops the app before
 each 10th link, so stacked screens don't slow it down. After each restart,
-loupe waits up to 2 minutes for the route of the link. In Expo Go,
-`--direction ltr,rtl` checks each screen in both layout directions: loupe
-sets each one in `app.json`, as `expo-rtl` does, and puts the file back at
-the end.
+loupe waits up to 2 minutes for the route of the link. With `--app`,
+`--direction ltr,rtl` checks each screen in both layout directions. In Expo
+Go, loupe sets each one in `app.json`, as `expo-rtl` does, and puts the
+file back at the end. For another React Native app, loupe sets React
+Native's forceRTL flag, as `rtl` does, and removes the flag at the end. On
+Android that needs a debug build.
 
 ## The output
 
@@ -234,6 +236,9 @@ only the probe.
   your project: they edit `app.json`, keep the file as it was in
   `.expo/loupe-rtl.json`, and put it back (`expo-rtl off`, or the end of
   the sweep).
+- Outside Expo Go, `rtl` and `sweep --direction` write in the app's data on
+  the device: React Native's forceRTL flag of the app. `rtl off`, or the end
+  of the sweep, removes it.
 
 ## License
 

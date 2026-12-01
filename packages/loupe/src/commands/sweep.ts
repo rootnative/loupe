@@ -21,6 +21,7 @@ import { withRunner } from '../drivers/ios/runner'
 import { iosSweepDriver } from '../drivers/ios/sweep'
 import { selectDevice } from '../drivers/select'
 import { requireAppOnDevice } from '../drivers/android/foreground'
+import { readRtlPrefs } from '../drivers/android/rtl'
 import { androidSweepDriver } from '../drivers/android/sweep'
 import { requireAppJson } from '../expo/app-config'
 import { routeOfLink } from '../core/link'
@@ -202,10 +203,10 @@ export const sweepCommand = defineCommand({
       .regex(LIST, 'The directions are a comma list.')
       .optional()
       .describe(
-        `The layout directions to check, as a comma list of ${SWEEP_DIRECTIONS.join(', ')}. Only for an app in Expo Go (app ${EXPO_GO}, or ${EXPO_GO_IOS} on iOS): loupe sets each one in app.json as expo-rtl does, opens the app again, and puts app.json back at the end. Left out: only the direction that the app has.`,
+        `The layout directions to check, as a comma list of ${SWEEP_DIRECTIONS.join(', ')}. It needs app. For an app in Expo Go (app ${EXPO_GO}, or ${EXPO_GO_IOS} on iOS), loupe sets each one in app.json as expo-rtl does, opens the app again, and puts app.json back at the end. For another app, loupe sets React Native's forceRTL flag as rtl does, starts the app again, and removes the flag at the end; on Android that needs a debug build. Left out: only the direction that the app has.`,
       ),
     port: portField.describe(
-      `The port of Metro on this machine (npx expo start), for direction. ${DEFAULT_PORT} by default.`,
+      `The port of Metro on this machine, for direction: in Expo Go the port of npx expo start; for another app on Android, loupe gives it to the device with adb reverse when the app starts again. ${DEFAULT_PORT} by default.`,
     ),
     reloadEvery: z
       .number()
@@ -285,21 +286,24 @@ export const sweepCommand = defineCommand({
     }
     const selected = await selectDevice(context, input.device)
     const port = input.port ?? DEFAULT_PORT
-    if (directions) {
-      const expoGo = expoGoOf(selected.platform)
-      if (input.app !== expoGo) {
-        throw new LoupeError(
-          'invalid_input',
-          `direction needs the app in Expo Go: app ${expoGo}. loupe sets the direction in app.json, as expo-rtl does.`,
-        )
-      }
-      // Before the first screen, so a project that loupe can't switch
-      // fails at once, not after the screens of the first direction.
+    // Before the first screen, so an app whose direction loupe can't set
+    // fails at once, not after the screens of the first direction.
+    if (directions && input.app === expoGoOf(selected.platform)) {
       const { projectRoot, dynamicConfigPath } = await expoProject(
         context,
         port,
       )
       await requireAppJson(projectRoot, 'on', dynamicConfigPath)
+    } else if (directions) {
+      if (!input.app) {
+        throw new LoupeError(
+          'invalid_input',
+          'direction needs app: the package of the app, whose React Native forceRTL flag loupe sets as rtl does, or Expo Go.',
+        )
+      }
+      if (selected.platform === 'android') {
+        await readRtlPrefs(selected.target, input.app)
+      }
     }
     const metro =
       input.app === expoGoOf(selected.platform) ? { context, port } : undefined
@@ -326,7 +330,14 @@ export const sweepCommand = defineCommand({
       const { target } = selected
       requireAppOnDevice(target, input.app)
       report = await sweep(
-        androidSweepDriver(target, input.app, rules, { waitTimeout }, metro),
+        androidSweepDriver(
+          target,
+          input.app,
+          rules,
+          { waitTimeout },
+          metro,
+          port,
+        ),
         sweepInput,
         context,
       )
