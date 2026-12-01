@@ -69,10 +69,13 @@ It doesn't drive an iPhone.
    `host.exp.Exponent` on iOS. An animation that never stops, or a long
    one, hides a screen from loupe: `expo-open` then gives `not_idle`. A
    link to the root can start the animation again, so open another route.
-3. After an edit of the app's code, run `expo-warm`, and compare its
-   `sha256` with the one before the edit. The same hash means that Metro
-   didn't see the edit. Ask the user to restart Metro with
-   `npx expo start --clear`.
+3. After an edit of the app's code, run `warm`, and compare its `sha256`
+   with the one before the edit. The same hash means that Metro didn't see
+   the edit. Ask the user to restart Metro with `npx expo start --clear`
+   (`npx react-native start --reset-cache` in an app with no Expo). `warm`
+   takes the bundle of the device's platform: give `platform` when more
+   than one device runs. It works for any React Native app: with no Expo
+   manifest, it asks for `index.bundle`; give `entry` for another entry.
 4. To start the app again from a clean state, run `expo-reload`. It stops
    Expo Go and opens the app again, on the route that the probe shows.
    With no probe, it opens the root: give `route` for another screen.

@@ -105,7 +105,7 @@ interface MetroRequest {
 }
 
 const noServer = (port: number): string =>
-  `Nothing answers on port ${port}. Ask the user to start Metro with "npx expo start" in the folder of the app, or give the port of Metro.`
+  `Nothing answers on port ${port}. Ask the user to start Metro in the folder of the app ("npx expo start", or "npx react-native start" in an app with no Expo), or give the port of Metro.`
 
 function isRefused(error: unknown): boolean {
   const cause = error instanceof Error ? error.cause : undefined
@@ -169,7 +169,7 @@ export async function readMetroStatus(
   if (!status.includes('packager-status:running')) {
     throw new LoupeError(
       'no_server',
-      `Something answers on port ${port}, but it isn't Metro. Give the port that "npx expo start" prints.`,
+      `Something answers on port ${port}, but it isn't Metro. Give the port that "npx expo start" or "npx react-native start" prints.`,
     )
   }
 }
@@ -344,5 +344,67 @@ export async function warmExpo(
     app: { name: app.name, slug: app.slug, sdkVersion: app.sdkVersion },
     projectRoot: app.projectRoot,
     bundle: { path: app.bundlePath, ...bundle },
+  }
+}
+
+/** The app of Metro's Expo manifest, or undefined when Metro gives none. */
+async function expoAppOrNone(
+  context: CommandContext,
+  port: number,
+  platform: Platform,
+): Promise<ExpoApp | undefined> {
+  try {
+    return await readExpoApp(context, port, platform)
+  } catch (error) {
+    if (error instanceof LoupeError && error.code === 'unsupported') {
+      return undefined
+    }
+    throw error
+  }
+}
+
+export interface MetroWarmOptions {
+  port: number
+  timeout: number
+  platform: Platform
+  /** The entry of the bundle when Metro gives no Expo manifest. */
+  entry: string
+}
+
+/**
+ * Warms the bundle of any React Native app. With an Expo manifest (the dev
+ * server of the Expo CLI: Expo Go or a development build), the launch
+ * bundle that it names, as `warmExpo` does. With none (React Native CLI's
+ * Metro answers `/` with a page), `/<entry>.bundle` of the platform.
+ */
+export async function warmMetro(
+  context: CommandContext,
+  { port, timeout, platform, entry }: MetroWarmOptions,
+) {
+  const total = 3
+  await readMetroStatus(context, port)
+  context.progress?.({ progress: 1, total, message: 'Metro runs.' })
+  const app = await expoAppOrNone(context, port, platform)
+  context.progress?.({
+    progress: 2,
+    total,
+    message: 'Metro builds the bundle.',
+  })
+  const path =
+    app?.bundlePath ??
+    `/${entry}.bundle?platform=${platform}&dev=true&minify=false`
+  const bundle = await fetchBundle(context, port, path, timeout)
+  context.progress?.({ progress: 3, total })
+  return {
+    server: metroBase(port),
+    platform,
+    expo: app !== undefined,
+    ...(app
+      ? {
+          app: { name: app.name, slug: app.slug, sdkVersion: app.sdkVersion },
+          projectRoot: app.projectRoot,
+        }
+      : {}),
+    bundle: { path, ...bundle },
   }
 }

@@ -29,6 +29,7 @@ import { typeCommand } from './type'
 import { uiCommand } from './ui'
 import { versionCommand } from './version'
 import { waitCommand } from './wait'
+import { warmCommand } from './warm'
 
 /** Every loupe command. The CLI is made from this list. */
 export const registry = createRegistry([
@@ -62,4 +63,5 @@ export const registry = createRegistry([
   uiCommand,
   versionCommand,
   waitCommand,
+  warmCommand,
 ])

@@ -26,6 +26,7 @@ const READ_ONLY = [
   'ui',
   'version',
   'wait',
+  'warm',
 ]
 
 describe('toolsOf', () => {
