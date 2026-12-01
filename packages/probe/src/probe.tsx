@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import {
   I18nManager,
   StyleSheet,
@@ -7,8 +7,16 @@ import {
   View,
 } from 'react-native'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
+import { afterCommits } from './commits'
 import { readHitSlops, type HitSlopReading } from './hit-slop'
 import { encodeProbeReport } from './report'
+
+/**
+ * How long after a commit of the app the probe reads the views. A sheet
+ * that opens commits many times in a row, and the probe reads once for
+ * them; loupe reads the screen later than this after an action.
+ */
+const COMMIT_READ_MS = 200
 
 export interface LoupeProbeProps {
   /** The current route, for example the path that your router gives. */
@@ -40,15 +48,22 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
   const [hitSlops, setHitSlops] = useState<HitSlopReading>()
   const read = useRef<string>(undefined)
 
-  // After each commit, so the views of a new route are in the tree. The
-  // probe renders again only when the views give another answer.
-  useEffect(() => {
+  // The probe renders again only when the views give another answer.
+  const refresh = useCallback(() => {
     const next = readHitSlops()
     const text = JSON.stringify(next)
     if (text === read.current) return
     read.current = text
     setHitSlops(next)
-  })
+  }, [])
+
+  // After each render of the probe, so the views of a new route are in the
+  // tree at once.
+  useEffect(refresh)
+
+  // After each commit of the app: a view that mounts later on the same
+  // route, such as a sheet or a menu, doesn't render the probe.
+  useEffect(() => afterCommits(refresh, COMMIT_READ_MS), [refresh])
 
   const label = encodeProbeReport({
     insets: insets ?? undefined,

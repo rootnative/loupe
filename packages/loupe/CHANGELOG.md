@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Fixed
+
+- **False `touch-target` findings for a view that shows after its route opens.** The probe sent the `hitSlop` of the views that showed at its last render, so a sheet, a menu or a row of chips that opened later on the same route had no `hitSlop` in the report, and each of its small elements got a finding. The probe of this release reads the views again after React changes them. To get the fix, update `@rootnative/loupe-probe` in the app.
+
 ## [0.0.0-alpha.7] - 2026-12-02
 
 loupe works with React Native apps outside Expo Go: in a development build, and React Native CLI apps. `reload`, `rtl`, `warm` and `sweep --direction` work for any React Native app, and a sweep waits for the route of each link of the app's own scheme.

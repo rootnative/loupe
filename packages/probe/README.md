@@ -97,10 +97,10 @@ a view of a screen that doesn't show can match an element by its name.
 
 The accessibility tree doesn't show a `hitSlop`, so loupe's touch-target
 rule adds each one to the size of the element with the same `testID`,
-label or text. The probe reads the views after each of its renders: when
-the route, the window or the colour scheme changes. A view that shows later
-on the same route, such as an item of a menu that opens, is in the report
-after the next of those changes.
+label or text. The probe reads the views after each of its renders, and
+200 ms after React changes the app's views. So a view that shows later on
+the same route, such as an item of a menu that opens, is in the report a
+moment after it shows.
 
 Screen readers skip the view: TalkBack and VoiceOver don't read it.
 
