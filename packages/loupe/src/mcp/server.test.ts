@@ -17,7 +17,13 @@ import { type CommandContext } from '../core/context'
 import { throwIfCancelled } from '../core/errors'
 import { byCommand, fakeContext, missingTool } from '../testing/fake-exec'
 import { recorded } from '../testing/fixtures'
-import { createMcpServer, INSTRUCTIONS, serveMcp, skillsFolder } from './server'
+import {
+  createMcpServer,
+  INSTRUCTIONS,
+  serveMcp,
+  SKILL_URI,
+  skillsFolder,
+} from './server'
 
 const ERAS = [
   { protocol: '2025-11-25', options: {} },
@@ -90,6 +96,21 @@ describe.each(ERAS)('the MCP server, protocol $protocol', (era) => {
     ])
     expect(file.verified).toBe(true)
     expect(file.body).toMatch(/^\s*# loupe\n/)
+  })
+
+  it('names the resource of the skill in the instructions', async () => {
+    const catalog = await loadSkills(skillsFolder())
+    const client = await connect(era, registry, undefined, catalog)
+
+    const { resources } = await client.listResources()
+    const { contents } = await client.readResource({ uri: SKILL_URI })
+
+    expect(INSTRUCTIONS).toContain(`\`${SKILL_URI}\``)
+    expect(resources.map((resource) => resource.uri)).toContain(SKILL_URI)
+    expect(contents[0]).toMatchObject({
+      uri: SKILL_URI,
+      text: expect.stringContaining('\n# loupe\n'),
+    })
   })
 
   it('lists each command as a tool, with its schemas', async () => {

@@ -82,9 +82,17 @@ safe point. `screenshot` and `sweep` also give their images in the result.
 rules, and what to do for each error. It also tells the agent to ask you
 before it starts an emulator or opens an app.
 
-A client with the MCP skills extension gets the skill from the server. For
-another agent, copy the skill into the agent's skills folder. For Claude
-Code with npm:
+The server serves the skill, so your agent gets the skill of the server's
+version, in each project:
+
+- A client with the MCP skills extension loads it as a skill. In Claude
+  Code, [where it supports MCP skills](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers),
+  that's `loupe:loupe`.
+- In another client, the server's instructions tell the agent to read the
+  skill from the server, as the resource `skill://loupe/SKILL.md`.
+
+An agent that reads neither gets the skill from a copy in its skills
+folder. For Claude Code with npm:
 
 ```sh
 npm install --save-dev @rootnative/loupe

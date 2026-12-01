@@ -26,6 +26,9 @@ import { imageBlocks, toolResult, toolsOf } from './tools'
 /** How far a note goes above the last one when its own value would go down. */
 const PROGRESS_STEP = 0.001
 
+/** The resource of the skill, as the skills extension serves it. */
+export const SKILL_URI = 'skill://loupe/SKILL.md'
+
 /** What each MCP client shows its agent about loupe. The skill has the rest. */
 export const INSTRUCTIONS = [
   'loupe checks the layout of a mobile app on an Android emulator or device, or an iOS simulator. Its tools give numbers in dp (pt on iOS).',
@@ -33,7 +36,7 @@ export const INSTRUCTIONS = [
   'On a real phone and on an iOS simulator, give `app` in each call.',
   'Put back what you change: the orientation, the theme, and RTL (`expo-rtl off`). A sweep puts back the orientation and the theme itself.',
   'Decide pass or fail with `check` or `sweep`, not from a screenshot alone.',
-  'The loupe skill (skills/loupe/SKILL.md in the package) has the workflow, the rules, and what to do for each error code.',
+  `The loupe skill has the workflow, the rules, and what to do for each error code. When your client didn't load it as a skill, read the resource \`${SKILL_URI}\` of this server.`,
 ].join(' ')
 
 /** Runs each task after the one before it ends. */

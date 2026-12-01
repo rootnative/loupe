@@ -12,6 +12,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Changed
 
+- **The server's instructions tell the agent where to read the skill.** Only a client with the MCP skills extension got the skill from the server. In another client, the agent needed a copy of the skill in each project, and that copy stayed at its installed version while `npx` ran the newest loupe. Now the instructions tell the agent to read the resource `skill://loupe/SKILL.md` from the server when its client didn't load the skill, so the agent gets the skill of the server's version.
 - **A sweep screen whose route came late names `reloadEvery`.** In a long sweep with no restarts, each screen stays on the app's stack, and the app gets slower link by link, so later links can come after the wait. The `timeout` of such a screen now says that `reloadEvery` starts the app again each N links, next to the advice of a longer `waitTimeout`. A sweep that has `reloadEvery` doesn't get that line.
 
 ### Fixed
