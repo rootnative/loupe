@@ -5,6 +5,7 @@ import {
   type Element,
   elementSchema,
   type Selector,
+  selectorsOf,
 } from './element'
 import { LoupeError, throwIfCancelled } from './errors'
 import { type Image, type PixelRect } from './png'
@@ -36,7 +37,21 @@ export const waitFields = {
     .min(1)
     .optional()
     .describe(
-      'Then wait until an element with this text (the whole text) is on the screen. With waitStill too, this wait comes first.',
+      "Then wait until an element with this text (the whole text) is on the screen. A text doesn't match a label: for an icon button, give waitLabel. With waitStill too, this wait comes first.",
+    ),
+  waitLabel: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Then wait until an element with this accessibility label (content-desc on Android) is on the screen. With waitStill too, this wait comes first.',
+    ),
+  waitId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Then wait until an element with this id (the resource-id on Android, or the part after ":id/") is on the screen. With waitStill too, this wait comes first.',
     ),
   waitTimeout: timeoutField,
 }
@@ -44,7 +59,39 @@ export const waitFields = {
 export interface WaitInput {
   waitStill?: boolean
   waitText?: string
+  waitLabel?: string
+  waitId?: string
   waitTimeout?: number
+}
+
+/** The element that the wait fields name: one of text, label and id, or none. */
+export function waitSelectorOf({
+  waitText,
+  waitLabel,
+  waitId,
+}: WaitInput): Selector | undefined {
+  const [selector, ...more] = selectorsOf({
+    text: waitText,
+    label: waitLabel,
+    id: waitId,
+  })
+  if (more.length > 0) {
+    throw new LoupeError(
+      'invalid_input',
+      'Name one element to wait for: one of waitText, waitLabel and waitId.',
+    )
+  }
+  return selector
+}
+
+/**
+ * The wait fields of an action's input. Call it before the action, so that
+ * a wrong wait stops the call before the action runs.
+ */
+export function waitInputOf(input: WaitInput): WaitInput {
+  waitSelectorOf(input)
+  const { waitStill, waitText, waitLabel, waitId, waitTimeout } = input
+  return { waitStill, waitText, waitLabel, waitId, waitTimeout }
 }
 
 export const waitedSchema = z.object({
@@ -251,29 +298,32 @@ export interface Waiters {
 }
 
 /**
- * The wait after an action: for the text first, then for a still screen,
+ * The wait after an action: for the element first, then for a still screen,
  * both inside one timeout. A wait that runs out gives `timeout`, and its
  * message says that the action ran.
  */
 export async function waitAfter(
   waiters: Waiters,
-  { waitStill, waitText, waitTimeout = DEFAULT_WAIT_TIMEOUT }: WaitInput,
+  input: WaitInput,
   action: string,
 ): Promise<Waited | undefined> {
-  if (!waitStill && waitText === undefined) return undefined
+  const { waitStill, waitTimeout = DEFAULT_WAIT_TIMEOUT } = input
+  const selector = waitSelectorOf(input)
+  if (!waitStill && !selector) return undefined
 
   const start = Date.now()
   const interval = DEFAULT_WAIT_INTERVAL
   const waited: Waited = { ms: 0 }
-  if (waitText !== undefined) {
-    const found = await waiters.element(
-      { by: 'text', value: waitText },
-      { timeout: waitTimeout, interval },
-    )
+  if (selector) {
+    const found = await waiters.element(selector, {
+      timeout: waitTimeout,
+      interval,
+    })
     if (!found.element) {
+      const what = `${selector.by} ${JSON.stringify(selector.value)}`
       throw new LoupeError(
         'timeout',
-        `The ${action} ran, but ${noElement(`text ${JSON.stringify(waitText)}`, found)}`,
+        `The ${action} ran, but ${noElement(what, found)}`,
       )
     }
     waited.element = found.element

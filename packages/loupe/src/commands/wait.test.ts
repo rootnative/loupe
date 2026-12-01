@@ -10,6 +10,13 @@ const ADB = 'adb -s emulator-5554'
 const SETTINGS = recorded('api-36/none/rotation-1/settings.png')
 const TREE = recorded('api-36/none/rotation-1/settings.ui-tty.txt')
 const NOT_IDLE = { stdout: 'ERROR: could not get idle state.\n' }
+/** The Settings tree, where the row "Network & internet" also has a label. */
+const LABELLED = {
+  stdout: String(TREE.stdout).replace(
+    /(text="Network &amp; internet"[^>]*?)content-desc=""/,
+    '$1content-desc="Network settings"',
+  ),
+}
 
 /** The Settings screen with one pixel changed, at x, y in px. */
 function changed(x: number, y: number): FakeRun {
@@ -261,6 +268,76 @@ describe('the wait options of the actions', () => {
       },
     })
   })
+
+  it('tap --wait-label waits for the element with the label', async () => {
+    const { context } = emulator36(undefined, [NOT_IDLE, LABELLED], TAP)
+
+    const result = await runCommand(
+      registry,
+      'tap',
+      { x: 100, y: 200, waitLabel: 'Network settings' },
+      context,
+    )
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        waited: { reads: 2, element: { label: 'Network settings' } },
+      },
+    })
+  })
+
+  it('names the id in the timeout of --wait-id', async () => {
+    const { context } = emulator36(undefined, undefined, {
+      [`${ADB} shell input keyevent KEYCODE_BACK`]: {},
+    })
+
+    expect(
+      await runCommand(
+        registry,
+        'key',
+        { key: 'back', waitId: 'nothing', waitTimeout: 0 },
+        context,
+      ),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: 'timeout',
+        message: expect.stringMatching(
+          /^The key ran, but no element with the id "nothing" came on the screen/,
+        ),
+      },
+    })
+  })
+
+  it.each([
+    ['tap', { x: 100, y: 200 }],
+    ['key', { key: 'back' }],
+    ['pinch', { x: 100, y: 200 }],
+    ['background', { for: 1500 }],
+  ])(
+    '%s refuses two elements to wait for, before the action',
+    async (command, input) => {
+      const { context, calls } = emulator36()
+
+      expect(
+        await runCommand(
+          registry,
+          command,
+          { ...input, waitText: 'Title', waitLabel: 'Title' },
+          context,
+        ),
+      ).toMatchObject({
+        ok: false,
+        error: {
+          code: 'invalid_input',
+          message:
+            'Name one element to wait for: one of waitText, waitLabel and waitId.',
+        },
+      })
+      expect(calls).toEqual([])
+    },
+  )
 
   it('gives no waited field with no wait option', async () => {
     const { context } = emulator36(undefined, undefined, TAP)

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { KEY_NAMES } from '../core/keys'
-import { waitedSchema, waitFields, withWaited } from '../core/wait'
+import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { pressAndroid } from '../drivers/android/keys'
 import { waitAfterAction } from '../drivers/android/wait'
 import { requireIosApp } from '../drivers/ios/display'
@@ -29,7 +29,8 @@ export const keyCommand = defineCommand({
     key: z.enum(KEY_NAMES),
     waited: waitedSchema.optional(),
   }),
-  run: async ({ key, app, device, ...wait }, context) => {
+  run: async ({ key, app, device, ...input }, context) => {
+    const wait = waitInputOf(input)
     const selected = await selectDevice(context, device)
     if (selected.platform === 'android') {
       const { target } = selected

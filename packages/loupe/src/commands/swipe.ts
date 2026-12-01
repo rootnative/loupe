@@ -7,7 +7,7 @@ import {
   durationField,
   touchSchema,
 } from '../core/touch'
-import { waitedSchema, waitFields, withWaited } from '../core/wait'
+import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { swipeAndroid } from '../drivers/android/touch'
 import { waitAfterAction } from '../drivers/android/wait'
 import { requireIosApp } from '../drivers/ios/display'
@@ -32,9 +32,10 @@ export const swipeCommand = defineCommand({
   positionals: ['fromX', 'fromY', 'toX', 'toY'],
   output: touchSchema.extend({ waited: waitedSchema.optional() }),
   run: async (
-    { fromX, fromY, toX, toY, duration, app, device, ...wait },
+    { fromX, fromY, toX, toY, duration, app, device, ...input },
     context,
   ) => {
+    const wait = waitInputOf(input)
     const from = { x: fromX, y: fromY }
     const to = { x: toX, y: toY }
     const selected = await selectDevice(context, device)

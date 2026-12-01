@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { LoupeError } from '../core/errors'
-import { waitedSchema, waitFields, withWaited } from '../core/wait'
+import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { backgroundAndroid } from '../drivers/android/app-switch'
 import { waitAfterAction } from '../drivers/android/wait'
 import { backgroundIos } from '../drivers/ios/app-switch'
@@ -42,17 +42,13 @@ export const backgroundCommand = defineCommand({
     waited: waitedSchema.optional(),
   }),
   run: async (input, context) => {
-    const waits = [input.waitStill, input.waitText, input.waitTimeout]
+    const waitInput = waitInputOf(input)
+    const waits = Object.values(waitInput)
     if (input.for === undefined && waits.some((wait) => wait !== undefined)) {
       throw new LoupeError(
         'invalid_input',
         'The wait options need --for: with no --for, the app stays in the background, and there is nothing to wait for.',
       )
-    }
-    const waitInput = {
-      waitStill: input.waitStill,
-      waitText: input.waitText,
-      waitTimeout: input.waitTimeout,
     }
     const selected = await selectDevice(context, input.device)
     if (selected.platform === 'android') {

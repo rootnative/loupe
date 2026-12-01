@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
-import { waitedSchema, waitFields, withWaited } from '../core/wait'
+import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { openUrlAndroid } from '../drivers/android/open-url'
 import { waitAfterAction } from '../drivers/android/wait'
 import { requireIosApp } from '../drivers/ios/display'
@@ -46,7 +46,8 @@ export const openUrlCommand = defineCommand({
       ),
     waited: waitedSchema.optional(),
   }),
-  run: async ({ url, app, device, ...wait }, context) => {
+  run: async ({ url, app, device, ...input }, context) => {
+    const wait = waitInputOf(input)
     const selected = await selectDevice(context, device)
     if (selected.platform === 'android') {
       const { target } = selected

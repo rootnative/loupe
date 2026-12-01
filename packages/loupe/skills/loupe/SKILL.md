@@ -98,8 +98,9 @@ It doesn't drive an iPhone.
 ## Check one screen
 
 1. Open the screen with `open-url` and its deep link (in Expo Go, with
-   `expo-open`). Give `waitText` (a text on that screen) or `waitStill`, so
-   the call ends when the screen is there.
+   `expo-open`). Give `waitText` (a text on that screen), `waitLabel` (the
+   label of an element with no text, such as an icon button) or
+   `waitStill`, so the call ends when the screen is there.
 2. Run `check`. Read `passed`, then the findings of each rule that failed.
 3. Run `rotate` with `landscape-left`, then `check` again.
 4. Run `rotate` with `landscape-right`, then `check` again. A cutout on one

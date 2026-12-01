@@ -51,7 +51,8 @@ interface TargetInput {
   id?: string
 }
 
-function selectorsOf({ text, label, id }: TargetInput): Selector[] {
+/** The elements that the input names, in the order text, label, id. */
+export function selectorsOf({ text, label, id }: TargetInput): Selector[] {
   return [
     ...(text === undefined ? [] : [{ by: 'text', value: text } as const]),
     ...(label === undefined ? [] : [{ by: 'label', value: label } as const]),

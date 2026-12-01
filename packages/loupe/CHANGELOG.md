@@ -8,6 +8,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 - **The result gives the start time of the iOS runner.** The first command on a simulator starts loupe's runner, which can take minutes, and the result's `ms` left that time out, so an agent took a call of several minutes for a fast one. Now the result of a command that started the runner gives `runnerStartMs` (CLI JSON and MCP), the text output says how long the start took, and the last progress note of the start gives its time. The command's own times and limits, such as `ms` and `--timeout`, still leave the start out.
 - **`touch-target` warns when the probe's list of `hitSlop` views is cut.** The probe of this release says when its `hitSlops` stopped at its limit of 200 views (`hitSlopsCut` in the probe report of `ui`). Then, on a screen where an element had no matching `hitSlop`, `touch-target` gives a warning: the probe didn't send each `hitSlop`, so a finding can be wrong.
+- **Each action can wait for a label or an id.** An action could wait only for a text after it, and a text doesn't match the label of an icon button, so `tap --wait-text` after a tap on such a button ran out, though the app changed. Now each action also takes `waitLabel` and `waitId` (`--wait-label` and `--wait-id` on the CLI), as `wait` takes `label` and `id`. Give one of `waitText`, `waitLabel` and `waitId`: with two, the call gives `invalid_input` before the action.
 
 ### Changed
 

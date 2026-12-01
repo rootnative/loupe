@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
-import { waitedSchema, waitFields, withWaited } from '../core/wait'
+import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { foregroundAndroid, WAYS_BACK } from '../drivers/android/app-switch'
 import { waitAfterAction } from '../drivers/android/wait'
 import { foregroundIos, IOS_WAYS_BACK } from '../drivers/ios/app-switch'
@@ -64,8 +64,8 @@ export const foregroundCommand = defineCommand({
     app: z.string(),
     waited: waitedSchema.optional(),
   }),
-  run: async ({ app, device, waitStill, waitText, waitTimeout }, context) => {
-    const waitInput = { waitStill, waitText, waitTimeout }
+  run: async ({ app, device, ...input }, context) => {
+    const waitInput = waitInputOf(input)
     const selected = await selectDevice(context, device)
     if (selected.platform === 'android') {
       const { target } = selected

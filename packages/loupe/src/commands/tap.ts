@@ -8,7 +8,7 @@ import {
   describePoint,
   describeTouched,
 } from '../core/touch'
-import { waitedSchema, waitFields, withWaited } from '../core/wait'
+import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { aimAndroid } from '../drivers/android/element'
 import { tapAndroid } from '../drivers/android/touch'
 import { waitAfterAction } from '../drivers/android/wait'
@@ -29,12 +29,9 @@ export const tapCommand = defineCommand({
   }),
   positionals: ['x', 'y'],
   output: aimedTouchSchema.extend({ waited: waitedSchema.optional() }),
-  run: async (
-    { app, device, waitStill, waitText, waitTimeout, ...input },
-    context,
-  ) => {
+  run: async ({ app, device, ...input }, context) => {
     const touchTarget = targetOf(input)
-    const waitInput = { waitStill, waitText, waitTimeout }
+    const waitInput = waitInputOf(input)
     const selected = await selectDevice(context, device)
     if (selected.platform === 'android') {
       const { target } = selected

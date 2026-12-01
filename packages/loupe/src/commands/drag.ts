@@ -8,7 +8,7 @@ import {
   durationField,
   touchSchema,
 } from '../core/touch'
-import { waitedSchema, waitFields, withWaited } from '../core/wait'
+import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { LoupeError } from '../core/errors'
 import { dragAndroid } from '../drivers/android/gesture'
 import { waitAfterAction } from '../drivers/android/wait'
@@ -77,6 +77,8 @@ export const dragCommand = defineCommand({
       device,
       waitStill,
       waitText,
+      waitLabel,
+      waitId,
       waitTimeout,
       ...timing
     },
@@ -84,7 +86,13 @@ export const dragCommand = defineCommand({
   ) => {
     const from = { x: fromX, y: fromY }
     const to = { x: toX, y: toY }
-    const waitInput = { waitStill, waitText, waitTimeout }
+    const waitInput = waitInputOf({
+      waitStill,
+      waitText,
+      waitLabel,
+      waitId,
+      waitTimeout,
+    })
     const selected = await selectDevice(context, device)
     if (selected.platform === 'android') {
       const { target } = selected

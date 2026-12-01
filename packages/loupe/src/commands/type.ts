@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
-import { waitedSchema, waitFields, withWaited } from '../core/wait'
+import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { typeAndroid } from '../drivers/android/keys'
 import { waitAfterAction } from '../drivers/android/wait'
 import { requireIosApp } from '../drivers/ios/display'
@@ -30,7 +30,8 @@ export const typeCommand = defineCommand({
     characters: z.number().int(),
     waited: waitedSchema.optional(),
   }),
-  run: async ({ text, app, device, ...wait }, context) => {
+  run: async ({ text, app, device, ...input }, context) => {
+    const wait = waitInputOf(input)
     const selected = await selectDevice(context, device)
     if (selected.platform === 'android') {
       const { target } = selected

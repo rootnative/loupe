@@ -4,7 +4,7 @@ import { appField, deviceField } from '../core/device'
 import { selectorFields, targetOf } from '../core/element'
 import { describePinch, pinchFields, pinchSchema } from '../core/pinch'
 import { coordinateField, durationField } from '../core/touch'
-import { waitedSchema, waitFields, withWaited } from '../core/wait'
+import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { LoupeError } from '../core/errors'
 import { aimAndroid } from '../drivers/android/element'
 import { pinchAndroid } from '../drivers/android/pinch'
@@ -41,11 +41,20 @@ export const pinchCommand = defineCommand({
       id,
       waitStill,
       waitText,
+      waitLabel,
+      waitId,
       waitTimeout,
       ...shape
     },
     context,
   ) => {
+    const waitInput = waitInputOf({
+      waitStill,
+      waitText,
+      waitLabel,
+      waitId,
+      waitTimeout,
+    })
     const selected = await selectDevice(context, device)
     if (selected.platform === 'ios') {
       throw new LoupeError(
@@ -60,12 +69,7 @@ export const pinchCommand = defineCommand({
       app,
     )
     const pinch = await pinchAndroid(target, point, shape, app)
-    const waited = await waitAfterAction(
-      target,
-      app,
-      { waitStill, waitText, waitTimeout },
-      'pinch',
-    )
+    const waited = await waitAfterAction(target, app, waitInput, 'pinch')
     return { ...pinch, element, waited }
   },
   format: (pinch) => withWaited(describePinch(pinch), pinch.waited),
