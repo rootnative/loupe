@@ -1375,20 +1375,27 @@ try {
         )?.text
       : undefined
   }
+  // The checks compare with the text that the field held before `type`, and
+  // the detail gives it. After Safari's intro, the field held " hello" (runs
+  // 46650394364 and 46693630424), and nothing showed whether the space came
+  // before `type` or from it.
+  const beforeType = field?.text ?? ''
   const typed = loupe('type', 'hello', '--device', udid, '--app', SAFARI)
   const afterType = addressText()
   check(
     'type puts its text into the field with the focus',
-    typed.ok && typed.data.characters === 5 && afterType === 'hello',
+    typed.ok &&
+      typed.data.characters === 5 &&
+      afterType === `${beforeType}hello`,
     typed.ok
-      ? `the field holds ${JSON.stringify(afterType)}`
+      ? `the field held ${JSON.stringify(beforeType)}, then ${JSON.stringify(afterType)}`
       : JSON.stringify(typed.error),
   )
   const deleted = loupe('key', 'delete', '--device', udid, '--app', SAFARI)
   const afterDelete = addressText()
   check(
     'key delete takes the last character away',
-    deleted.ok && afterDelete === 'hell',
+    deleted.ok && afterDelete === `${beforeType}hell`,
     deleted.ok
       ? `the field holds ${JSON.stringify(afterDelete)}`
       : JSON.stringify(deleted.error),
@@ -1757,29 +1764,39 @@ try {
     link.ok ? `${link.ms} ms` : JSON.stringify(link.error),
   )
 
-  const share = loupe(
-    'tap',
-    '--label',
-    'Share',
-    '--device',
-    udid,
-    '--app',
-    SAFARI,
-  )
+  // In run 46669707537 the tap on Share passed, but the share sheet didn't
+  // show in 15 s. So the tap waits until the page keeps still (its result
+  // isn't a check), and a sheet that doesn't show gets a screenshot, the
+  // tree, a note and one more tap.
+  loupe('wait', '--still', '--device', udid, '--app', SAFARI)
+  const tapShare = () =>
+    loupe('tap', '--label', 'Share', '--device', udid, '--app', SAFARI)
   // The share sheet shows in Safari's tree only once it has loaded. Its
   // Close by id: while the page loads, Safari's stop button
   // (`StopButton`) has the label Close too (run 46273087149).
-  const sheet = loupe(
-    'wait',
-    '--id',
-    'header.closeButton',
-    '--timeout',
-    '15000',
-    '--device',
-    udid,
-    '--app',
-    SAFARI,
-  )
+  const waitSheet = () =>
+    loupe(
+      'wait',
+      '--id',
+      'header.closeButton',
+      '--timeout',
+      '15000',
+      '--device',
+      udid,
+      '--app',
+      SAFARI,
+    )
+  let share = tapShare()
+  let sheet = share.ok ? waitSheet() : undefined
+  if (share.ok && !sheet.ok) {
+    keepScreen('share-missing.png')
+    loupe('ui', '--device', udid, '--app', SAFARI)
+    console.log(
+      `note: the share sheet didn't show after a tap on Share (${sheet.error?.code}); loupe taps Share again`,
+    )
+    share = tapShare()
+    sheet = share.ok ? waitSheet() : undefined
+  }
   const dismissed = loupe('dismiss', '--device', udid, '--app', SAFARI)
   const clear = loupe('dismiss', '--device', udid, '--app', SAFARI)
   check(
@@ -1790,9 +1807,11 @@ try {
       dismissed.data.closed[0]?.layer === 'share-sheet' &&
       clear.ok &&
       clear.data.closed.length === 0,
-    dismissed.ok
-      ? JSON.stringify(dismissed.data.closed)
-      : JSON.stringify(share.error ?? sheet.error ?? dismissed.error),
+    !share.ok || !sheet.ok
+      ? `the share sheet didn't show: ${JSON.stringify(share.error ?? sheet.error)}`
+      : dismissed.ok
+        ? JSON.stringify(dismissed.data.closed)
+        : JSON.stringify(dismissed.error),
   )
 
   const themeBefore = loupe('theme', '--device', udid)
