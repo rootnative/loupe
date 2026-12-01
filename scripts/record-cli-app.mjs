@@ -18,7 +18,8 @@
 //   direction after a restart. Then the recorder writes the flag itself
 //   while the app is stopped, in each way (the `writes` of the platform),
 //   from no stored flag, and reads the direction after a start; then it
-//   writes LTR back the same way.
+//   writes LTR back the same way. On iOS one way writes nothing: the app
+//   starts with the flag as a launch argument (round 12b).
 // - summary.txt: the lines of each part, and the gate: in one way at least,
 //   the write gives RTL after a start, and the write back gives LTR.
 //
@@ -382,6 +383,13 @@ function iosPlatform() {
   let dataDir = ''
   const plistOf = () =>
     path.join(dataDir, 'Library', 'Preferences', `${CLI_APP_ID}.plist`)
+  // cfprefsd keeps the app's defaults by the path of this plist in the data
+  // container, and the file can lag behind it. `defaults` with the bundle id
+  // reads another plist (round 12), so the reads and the writes go through
+  // this path.
+  const domainOf = () => plistOf().replace(/\.plist$/, '')
+  const defaults = (file, ...args) =>
+    simctl(file, ['spawn', udid, 'defaults', ...args])
   const platform = {
     name: 'ios',
     loupeArgs: [],
@@ -456,57 +464,59 @@ function iosPlatform() {
     shot(file) {
       simctl(path.join(out, 'shots.log'), ['io', udid, 'screenshot', file])
     },
+    launch(file, args) {
+      simctl(file, ['launch', udid, CLI_APP_ID, ...args])
+    },
     readFlag(dir, name) {
-      simctl(path.join(dir, `${name}.defaults.txt`), [
-        'spawn',
-        udid,
-        'defaults',
-        'read',
-        CLI_APP_ID,
-      ])
+      defaults(path.join(dir, `${name}.defaults.txt`), 'read', CLI_APP_ID)
       if (existsSync(plistOf())) {
         captureTool(path.join(dir, `${name}.plist.txt`), 'plutil', [
           '-p',
           plistOf(),
         ])
       }
-      const key = simctl(path.join(dir, `${name}.key.txt`), [
-        'spawn',
-        udid,
-        'defaults',
+      const key = defaults(
+        path.join(dir, `${name}.key.txt`),
         'read',
-        CLI_APP_ID,
+        domainOf(),
         FLAG,
-      ])
+      )
       return key.status === 0
         ? `${FLAG}=${key.stdout.toString().trim()}`
         : `no ${FLAG}`
     },
     removeFlag() {
-      spawnSync('xcrun', [
-        'simctl',
-        'spawn',
-        udid,
-        'defaults',
+      defaults(
+        path.join(out, 'rtl', 'remove-flag.txt'),
         'delete',
-        CLI_APP_ID,
+        domainOf(),
         FLAG,
-      ])
+      )
     },
     writes: {
-      // cfprefsd of the simulator writes the value into the app's domain.
+      // `defaults` with the path of the app's plist: through cfprefsd, as
+      // the app reads it.
+      'defaults-path': (file, rtl) =>
+        defaults(file, 'write', domainOf(), FLAG, '-bool', String(rtl))
+          .status === 0,
+      // No write: the app starts with `-RCTI18nUtil_forceRTL YES`, which
+      // iOS puts in the argument domain of its defaults for that launch.
+      'launch-arg': (file, rtl) => {
+        const launchArgs = rtl ? [`-${FLAG}`, 'YES'] : []
+        mkdirSync(path.dirname(file), { recursive: true })
+        writeFileSync(
+          file,
+          `launch arguments: ${launchArgs.join(' ') || 'none'}\n`,
+        )
+        return { ok: true, launchArgs }
+      },
+      // `defaults` with the bundle id: another plist than the app's (round
+      // 12).
       'defaults-write': (file, rtl) =>
-        simctl(file, [
-          'spawn',
-          udid,
-          'defaults',
-          'write',
-          CLI_APP_ID,
-          FLAG,
-          '-bool',
-          String(rtl),
-        ]).status === 0,
-      // The plist in the app's data container, with no cfprefsd between.
+        defaults(file, 'write', CLI_APP_ID, FLAG, '-bool', String(rtl))
+          .status === 0,
+      // The plist in the app's data container, with no cfprefsd between: a
+      // value that cfprefsd keeps hides it (round 12).
       'plist-file': (file, rtl) => {
         mkdirSync(path.dirname(plistOf()), { recursive: true })
         if (!existsSync(plistOf())) {
@@ -690,9 +700,15 @@ async function recordLinks() {
   report(path.join(dir, 'summary.txt'), 'link', lines)
 }
 
-/** Starts the app on /rtl with a link, and gives what it shows. */
-async function rtlScreen(dir, name) {
+/**
+ * Starts the app on /rtl with a link, and gives what it shows. With
+ * `launchArgs` (iOS), the app starts with them first, and the link then
+ * goes to the running app.
+ */
+async function rtlScreen(dir, name, launchArgs) {
   const log = []
+  if (launchArgs)
+    platform.launch(path.join(dir, `${name}.launch.txt`), launchArgs)
   loupe(
     path.join(dir, `${name}.open-url.json`),
     'open-url',
@@ -756,9 +772,11 @@ async function recordRtl() {
       const name = `write-${way}-${want}`
       await platform.stop()
       if (rtl) platform.removeFlag()
-      const wrote = write(path.join(dir, `${name}.write.txt`), rtl)
+      const result = write(path.join(dir, `${name}.write.txt`), rtl)
+      const { ok: wrote, launchArgs } =
+        typeof result === 'object' ? result : { ok: result }
       const flag = platform.readFlag(dir, name)
-      const shown = await rtlScreen(dir, `${name}-start`)
+      const shown = await rtlScreen(dir, `${name}-start`, launchArgs)
       results[way].push(shown.direction === want)
       lines.push(
         `${way} ${want}: write ${wrote ? 'ok' : 'failed'}; flag ${flag}; the app shows ${shown.direction} (${shown.now}) after ${shown.time}`,

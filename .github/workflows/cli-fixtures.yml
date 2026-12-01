@@ -14,7 +14,7 @@ on:
         description: "The id of a CI run that passed, for its builds"
         required: true
       api-levels:
-        description: "API levels, as a JSON list"
+        description: "API levels, as a JSON list; [] records no Android"
         required: true
         default: "[30, 36]"
 
@@ -26,6 +26,8 @@ permissions:
 jobs:
   android:
     name: Record (API ${{ matrix.api-level }})
+    # An empty matrix is an error, so [] skips the job.
+    if: ${{ inputs.api-levels != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
