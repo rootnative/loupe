@@ -263,3 +263,113 @@ jobs:
           path: ${{ runner.temp }}/android-smoke/
           retention-days: 7
           if-no-files-found: ignore
+
+  cli-app-android:
+    name: Probe app CLI (Android build)
+    # The React Native CLI fixture (apps/probe-app-cli) as a debug APK for
+    # x86_64, the ABI of the emulators in CI and on an Intel Mac. A debug
+    # build loads its JavaScript from Metro, so the build makes no bundle.
+    # The recorders and the smoke runs install this APK.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Gradle 9 and the Android Gradle plugin need JDK 17 or later. The
+      # image has JDK 17, whatever its default Java is.
+      - name: Use JDK 17
+        run: |
+          test -n "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+
+      - name: Build the APK
+        working-directory: apps/probe-app-cli/android
+        run: ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
+
+      - name: Check the APK
+        run: node scripts/check-cli-app.mjs android apps/probe-app-cli/android/app/build/outputs/apk/debug/app-debug.apk --abi x86_64
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: probe-app-cli-android
+          path: apps/probe-app-cli/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  cli-app-ios:
+    name: Probe app CLI (iOS build)
+    # The React Native CLI fixture as a debug app for the iOS simulator, with
+    # an arm64 and an x86_64 slice: the CI Macs are arm64, and the
+    # maintainer's Mac is Intel. React Native 0.88 needs Xcode 16.1 or later;
+    # 16.4 is the Xcode of the iOS runner job.
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The Gemfile of the template pins CocoaPods, and leaves out the gem
+      # versions that broke it.
+      - name: Install CocoaPods
+        working-directory: apps/probe-app-cli
+        run: bundle install
+
+      - name: Install the pods
+        working-directory: apps/probe-app-cli/ios
+        run: bundle exec pod install
+
+      # ONLY_ACTIVE_ARCH=NO on the command line holds for the targets of the
+      # pods too, so each one gets both slices. A simulator build signs to
+      # run locally, with no certificate.
+      - name: Build the app
+        working-directory: apps/probe-app-cli/ios
+        run: >-
+          xcodebuild -quiet -workspace ProbeAppCli.xcworkspace
+          -scheme ProbeAppCli -configuration Debug -sdk iphonesimulator
+          -destination "generic/platform=iOS Simulator"
+          -derivedDataPath "$RUNNER_TEMP/probe-app-cli-build"
+          ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build
+
+      - name: Check the app on a simulator
+        run: node scripts/check-cli-app.mjs ios "$RUNNER_TEMP/probe-app-cli-build/Build/Products/Debug-iphonesimulator/ProbeAppCli.app" --ios 18.5 --device "iPhone 16 Pro"
+
+      # An artifact doesn't keep the executable bits of a file, so the app
+      # goes into a tar file, as the runner does.
+      - name: Pack the app
+        run: COPYFILE_DISABLE=1 tar --no-xattrs -czf "$RUNNER_TEMP/probe-app-cli-ios.tar.gz" -C "$RUNNER_TEMP/probe-app-cli-build/Build/Products/Debug-iphonesimulator" ProbeAppCli.app
+
+      - name: Upload the app
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: probe-app-cli-ios
+          path: ${{ runner.temp }}/probe-app-cli-ios.tar.gz
+          retention-days: 7
+          if-no-files-found: error
