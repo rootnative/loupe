@@ -4,7 +4,7 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
-## [0.0.0-alpha.7] - 2026-12-01
+## [0.0.0-alpha.7] - 2026-12-02
 
 No change in the probe since 0.0.0-alpha.6. Its README now says that `route` is the path of the screen, as your links name it.
 

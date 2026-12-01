@@ -4,7 +4,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
-## [0.0.0-alpha.7] - 2026-12-01
+## [0.0.0-alpha.7] - 2026-12-02
 
 loupe works with React Native apps outside Expo Go: in a development build, and React Native CLI apps. `reload`, `rtl`, `warm` and `sweep --direction` work for any React Native app, and a sweep waits for the route of each link of the app's own scheme.
 
@@ -21,6 +21,7 @@ loupe works with React Native apps outside Expo Go: in a development build, and 
 
 ### Fixed
 
+- **On an iOS simulator, a link to an app in front could stop at iOS's "Open in …?" alert.** iOS asks before the first link of a scheme, also when the app already runs in front, and the app's state doesn't change while the alert shows. loupe answered the alert only while the app wasn't in front, so `open-url` ended with the alert still on the screen, and each screen of a `sweep` gave `timeout` behind it. Now, when the app runs in front before the first link of a scheme, loupe looks for the alert for up to 3 s after the link, and answers Open when the alert names the app. A sweep does this once for each scheme.
 - **A sweep of an app with its own link scheme didn't wait for the route of each link.** loupe read a route only from an Expo Go link, so for a link such as `myapp://settings` it waited only until the screen changed, though the app's probe gave its route. Now the route of such a link is its path, `/settings`, and loupe waits until the probe shows it, as in Expo Go. A link to the root (`myapp://`) while the probe shows another route starts the app again, as in Expo Go, so it needs `app`. A web link and a link of Expo's development client (`exp+…`) still give no route.
 
 ## [0.0.0-alpha.6] - 2026-12-01

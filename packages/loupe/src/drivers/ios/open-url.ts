@@ -19,6 +19,21 @@ const POLL_MS = 500
 /** iOS's question before a link opens an app: `Open in “Expo Go”?` */
 const LINK_ALERT = /^Open in “(.+)”\?$/
 
+/**
+ * How long loupe looks for the link alert after a link to an app that runs
+ * in front: the app's state doesn't change while the alert shows.
+ */
+const LINK_ALERT_WAIT_MS = 3000
+
+/**
+ * The schemes of each runner whose first link loupe already opened. iOS
+ * asks only for the first link of a scheme, so a sweep looks for the alert
+ * once.
+ */
+const openedSchemes = new WeakMap<RunnerClient, Set<string>>()
+
+const schemeOf = (url: string) => url.slice(0, url.indexOf(':')).toLowerCase()
+
 /** LSApplicationNotFound: no installed app opens the link. */
 const NO_HANDLER = /-10814\b/
 
@@ -143,7 +158,9 @@ export async function answerLinkAlert(
  * (`isInFrontIos`: XCUITest's state alone can stay stale). The first link
  * of a scheme makes iOS ask "Open in “<app>”?" on Springboard: loupe
  * answers Open only when the alert names `app`, by the name that `simctl
- * appinfo` gives. `timeout` is the wait for the front, 30 s by default.
+ * appinfo` gives. iOS also asks when `app` runs in front already, so then
+ * loupe looks for the alert for `alertWait` after the first link of each
+ * scheme. `timeout` is the wait for the front, 30 s by default.
  */
 export async function openUrlIos(
   context: CommandContext,
@@ -151,15 +168,26 @@ export async function openUrlIos(
   target: IosTarget,
   app: string,
   url: string,
-  { timeout = OPEN_TIMEOUT_MS }: { timeout?: number } = {},
+  {
+    timeout = OPEN_TIMEOUT_MS,
+    alertWait = LINK_ALERT_WAIT_MS,
+  }: { timeout?: number; alertWait?: number } = {},
 ): Promise<OpenedUrlIos> {
+  const scheme = schemeOf(url)
+  const opened = openedSchemes.get(runner) ?? new Set<string>()
+  openedSchemes.set(runner, opened)
+  const watch = !opened.has(scheme) && (await isInFrontIos(runner, app))
   await openLinkIos(context, target, url)
 
   let answered: string | undefined
-  const deadline = Date.now() + timeout
+  const start = Date.now()
+  const deadline = start + timeout
+  const watchUntil = watch ? start + Math.min(alertWait, timeout) : start
   for (;;) {
     throwIfCancelled(target.signal)
-    if (await isInFrontIos(runner, app)) {
+    const inFront = await isInFrontIos(runner, app)
+    if (inFront && (answered || Date.now() >= watchUntil)) {
+      opened.add(scheme)
       return answered ? { url, alert: answered } : { url }
     }
     if (!answered) {

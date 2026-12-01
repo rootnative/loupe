@@ -61,7 +61,11 @@ describe('openUrlIos', () => {
   it('opens the link, and waits until the app runs in front', async () => {
     const { context, calls } = fakeContext(byCommand({ [OPENURL]: {} }))
     const { runner, requests } = fakeRunner({
-      state: [{ state: 'notRunning' }, { state: 'runningForeground' }],
+      state: [
+        { state: 'notRunning' },
+        { state: 'notRunning' },
+        { state: 'runningForeground' },
+      ],
       tree: { tree: NO_ALERT },
     })
 
@@ -71,8 +75,11 @@ describe('openUrlIos', () => {
     expect(calls.map(({ args }) => args.join(' '))).toEqual([
       `simctl openurl ${TARGET.udid} ${URL}`,
     ])
-    // Each front check reads Springboard's home screen, then the state.
+    // Each front check reads Springboard's home screen, then the state: one
+    // before the link, then one for each read until the app is in front.
     expect(requests.map(({ cmd }) => cmd)).toEqual([
+      'display',
+      'state',
       'display',
       'state',
       'tree',
@@ -84,7 +91,11 @@ describe('openUrlIos', () => {
   it('waits past a stale state while the home screen shows', async () => {
     const { context } = fakeContext(byCommand({ [OPENURL]: {} }))
     const { runner, requests } = fakeRunner({
-      [`display ${SPRINGBOARD}`]: [{ home: true }, { home: false }],
+      [`display ${SPRINGBOARD}`]: [
+        { home: true },
+        { home: true },
+        { home: false },
+      ],
       state: { state: 'runningForeground' },
       tree: { tree: NO_ALERT },
     })
@@ -101,7 +112,11 @@ describe('openUrlIos', () => {
       byCommand({ [OPENURL]: {}, [APPINFO]: { stdout: appinfo('Expo Go') } }),
     )
     const { runner, requests } = fakeRunner({
-      state: [{ state: 'notRunning' }, { state: 'runningForeground' }],
+      state: [
+        { state: 'notRunning' },
+        { state: 'notRunning' },
+        { state: 'runningForeground' },
+      ],
       tree: { tree: alertTree() },
     })
 
@@ -114,6 +129,48 @@ describe('openUrlIos', () => {
       x: expect.closeTo(268.67, 1),
       y: expect.closeTo(481.33, 1),
     })
+  })
+
+  it('answers the link alert that shows over the app in front', async () => {
+    const { context } = fakeContext(
+      byCommand({ [OPENURL]: {}, [APPINFO]: { stdout: appinfo('Expo Go') } }),
+    )
+    // XCUITest gives the app runningForeground also while the alert shows.
+    const { runner, requests } = fakeRunner({
+      state: { state: 'runningForeground' },
+      tree: [{ tree: NO_ALERT }, { tree: alertTree() }],
+    })
+
+    expect(
+      await openUrlIos(context, runner, TARGET, EXPO_GO, URL, {
+        alertWait: 2000,
+      }),
+    ).toEqual({ url: URL, alert: 'Open in “Expo Go”?' })
+    expect(requests.filter(({ cmd }) => cmd === 'tap')).toHaveLength(1)
+  })
+
+  it('looks for the alert over the app in front once for each scheme', async () => {
+    const { context } = fakeContext(byCommand({ [OPENURL]: {} }))
+    const { runner, requests } = fakeRunner({
+      state: { state: 'runningForeground' },
+      tree: { tree: NO_ALERT },
+    })
+    const treeReads = () => requests.filter(({ cmd }) => cmd === 'tree').length
+
+    expect(
+      await openUrlIos(context, runner, TARGET, EXPO_GO, URL, {
+        alertWait: 600,
+      }),
+    ).toEqual({ url: URL })
+    const afterFirst = treeReads()
+    expect(afterFirst).toBeGreaterThan(0)
+
+    expect(
+      await openUrlIos(context, runner, TARGET, EXPO_GO, URL, {
+        alertWait: 600,
+      }),
+    ).toEqual({ url: URL })
+    expect(treeReads()).toBe(afterFirst)
   })
 
   it('leaves a link alert for another app, with app_not_in_front', async () => {
@@ -139,7 +196,9 @@ describe('openUrlIos', () => {
     const { context } = fakeContext(() => {
       throw new LoupeError('timeout', "xcrun didn't finish in 10 s.")
     })
-    const { runner } = fakeRunner({ state: { state: 'runningForeground' } })
+    const { runner } = fakeRunner({
+      state: [{ state: 'notRunning' }, { state: 'runningForeground' }],
+    })
 
     expect(await openUrlIos(context, runner, TARGET, EXPO_GO, URL)).toEqual({
       url: URL,
@@ -164,6 +223,7 @@ describe('openUrlIos', () => {
       code: 'no_handler',
       message: `No app on iPhone 16 Pro opens ${URL}.`,
     })
-    expect(requests).toEqual([])
+    // Only the front check before the link: no wait after it.
+    expect(requests.map(({ cmd }) => cmd)).toEqual(['display', 'state'])
   })
 })
