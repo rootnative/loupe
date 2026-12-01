@@ -134,7 +134,9 @@ contact sheet of each variant. A red frame on the contact sheet marks a
 screen that failed. At the end, loupe puts the orientation and the theme
 back. When the app's probe gives its `route`, loupe waits after each link
 until the app shows the route of that link, so each check is of the right
-screen. With no probe route, loupe waits only until the screen changes
+screen. The route of a link is its path: `myapp://settings` and
+`exp://127.0.0.1:8081/--/settings` both give `/settings`. A web link gives
+no route. With no probe route, loupe waits only until the screen changes
 after each link. For a long list, `--reload-every 10` stops the app before
 each 10th link, so stacked screens don't slow it down. After each restart,
 loupe waits up to 2 minutes for the route of the link. In Expo Go,

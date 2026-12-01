@@ -149,7 +149,9 @@ back at the end. Each variant name then ends with its direction:
   the setting and the app's theme from its probe (`appTheme`); a warning
   says when they differ.
 - When the app's probe gives its `route`, loupe waits after each link
-  until the probe shows the route of that link. Each screen in the report
+  until the probe shows the route of that link: its path, so
+  `myapp://settings` and `exp://…/--/settings` both give `/settings`, and
+  a web link gives none. Each screen in the report
   then has `route`. A screen whose route doesn't come in `waitTimeout`
   gets `timeout`, not a check. When many links in a row get `timeout`
   and the probe shows the route of the link before, the app is slow: its

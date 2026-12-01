@@ -12,7 +12,8 @@ import {
   notStill,
   takeScreenBefore,
 } from '../../core/wait'
-import { EXPO_GO, routeOfLink } from '../../expo/expo-go'
+import { routeOfLink } from '../../core/link'
+import { EXPO_GO } from '../../expo/expo-go'
 import { directionOf, switchRtl } from '../../expo/rtl'
 import { forceStopAndroid } from './app-switch'
 import { checkAndroid } from './check'

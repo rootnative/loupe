@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A sweep of an app with its own link scheme didn't wait for the route of each link.** loupe read a route only from an Expo Go link, so for a link such as `myapp://settings` it waited only until the screen changed, though the app's probe gave its route. Now the route of such a link is its path, `/settings`, and loupe waits until the probe shows it, as in Expo Go. A link to the root (`myapp://`) while the probe shows another route starts the app again, as in Expo Go, so it needs `app`. A web link and a link of Expo's development client (`exp+…`) still give no route.
+
 ## [0.0.0-alpha.6] - 2026-12-01
 
 With the probe of this release, `touch-target` gives no false findings for the screens behind the one in front. Each action can wait for a label or an id, a result gives the start time of the iOS runner, and the agent can read the skill from the server.

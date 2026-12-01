@@ -1,5 +1,4 @@
 import { type Selector } from '../core/element'
-import { normalRoute } from '../core/probe'
 import { isExpoGoOverlay, type UiNode } from '../core/ui'
 import { type Platform } from '../core/units'
 
@@ -97,17 +96,6 @@ function onlyName(node: UiNode, name: string | undefined): boolean {
     !node.clickable &&
     !node.longClickable
   )
-}
-
-/**
- * The route of an Expo Go link: `/settings` for
- * `exp://127.0.0.1:8081/--/settings`, and `/` with no `/--/`. Undefined for
- * a link that isn't `exp:` or `exps:`.
- */
-export function routeOfLink(link: string): string | undefined {
-  if (!/^exps?:\/\//.test(link)) return undefined
-  const at = link.indexOf('/--/')
-  return at === -1 ? '/' : normalRoute(link.slice(at + 3))
 }
 
 /**

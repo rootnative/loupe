@@ -14,7 +14,8 @@ import {
   notStill,
   takeScreenBefore,
 } from '../../core/wait'
-import { EXPO_GO_IOS, routeOfLink } from '../../expo/expo-go'
+import { routeOfLink } from '../../core/link'
+import { EXPO_GO_IOS } from '../../expo/expo-go'
 import { readExpoApp } from '../../expo/metro'
 import { directionOf, switchRtl } from '../../expo/rtl'
 import { type IosTarget } from '../select'
