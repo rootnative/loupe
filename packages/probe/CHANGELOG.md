@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+## [0.0.0-alpha.6] - 2026-12-01
+
+The probe reports only the views of the screens that show, and it says when its list of `hitSlop` views is cut.
+
 ### Added
 
 - **`hitSlopsCut` in the report.** It is `true` when `hitSlops` stopped at its limit of 200 views, so loupe can say that a view with a `hitSlop` can be missing. It is left out otherwise.
@@ -40,7 +44,8 @@ No change since 0.0.0-alpha.1.
 - **`<LoupeProbe />`**. Render it once, inside your `SafeAreaProvider`. In development it gives loupe the safe-area insets, the window size, the scale, the layout direction, the colour scheme, and the `route` that you pass. It renders nothing in a release build.
 - Peer dependencies: `react` 18 or later, `react-native` 0.73 or later, and `react-native-safe-area-context` 4 or later.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.5...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.6...HEAD
+[0.0.0-alpha.6]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.6
 [0.0.0-alpha.5]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.5
 [0.0.0-alpha.4]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.4
 [0.0.0-alpha.3]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.3

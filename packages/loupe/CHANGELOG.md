@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+## [0.0.0-alpha.6] - 2026-12-01
+
+With the probe of this release, `touch-target` gives no false findings for the screens behind the one in front. Each action can wait for a label or an id, a result gives the start time of the iOS runner, and the agent can read the skill from the server.
+
 ### Added
 
 - **The result gives the start time of the iOS runner.** The first command on a simulator starts loupe's runner, which can take minutes, and the result's `ms` left that time out, so an agent took a call of several minutes for a fast one. Now the result of a command that started the runner gives `runnerStartMs` (CLI JSON and MCP), the text output says how long the start took, and the last progress note of the start gives its time. The command's own times and limits, such as `ms` and `--timeout`, still leave the start out.
@@ -146,7 +150,8 @@ loupe drives an Android emulator or device, measures each screen of your app in 
 - **The device:** `devices`, `open-url`, `rotate`, `theme`, `background`, `foreground`, and `dismiss`. `dismiss` closes a system sheet, a dialog, the keyboard, or an overlay of your app.
 - **The probe:** when your app renders `<LoupeProbe />` from `@rootnative/loupe-probe`, `insets` and the rules use the app's own safe area.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.5...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.6...HEAD
+[0.0.0-alpha.6]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.6
 [0.0.0-alpha.5]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.5
 [0.0.0-alpha.4]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.4
 [0.0.0-alpha.3]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.3
