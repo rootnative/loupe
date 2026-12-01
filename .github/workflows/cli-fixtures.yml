@@ -1,0 +1,157 @@
+name: CLI app fixtures
+
+# Recorder round 12: what loupe must handle for a React Native app outside
+# Expo Go. It takes the React Native CLI fixture (apps/probe-app-cli) and the
+# iOS runner from a CI run, installs the fixture on clean emulators and
+# simulators, and records Metro, the ways to start, stop and link the app,
+# and where React Native keeps its forceRTL flag, with a write of that flag
+# while the app is stopped. Run it by hand with the id of a CI run that
+# passed: its artifacts live 7 days. Each job uploads one artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      ci-run:
+        description: "The id of a CI run that passed, for its builds"
+        required: true
+      api-levels:
+        description: "API levels, as a JSON list"
+        required: true
+        default: "[30, 36]"
+
+# The token reads the repository, and the artifacts of the CI run.
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  android:
+    name: Record (API ${{ matrix.api-level }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: ${{ fromJSON(inputs.api-levels) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Metro loads the probe from its build output, and the script runs the
+      # built loupe CLI.
+      - name: Build
+        run: pnpm run build
+
+      - name: Get the APK from the CI run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_RUN: ${{ inputs.ci-run }}
+        run: gh run download "$CI_RUN" --name probe-app-cli-android --dir "$RUNNER_TEMP/cli-app"
+
+      # The emulator needs KVM. A Linux runner gives access to it only with
+      # this udev rule.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The same emulator as the smoke run.
+      - name: Record on an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          script: node scripts/record-cli-app.mjs android "${{ runner.temp }}/cli/api-${{ matrix.api-level }}" --apk "${{ runner.temp }}/cli-app/app-debug.apk" --api ${{ matrix.api-level }}
+
+      # A partial recording still helps, so it uploads after a failure too.
+      - name: Upload the recording
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: cli-api-${{ matrix.api-level }}
+          path: ${{ runner.temp }}/cli/
+          retention-days: 14
+          if-no-files-found: error
+
+  ios:
+    name: Record (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    # The first boot of a new simulator takes about 10 minutes in CI.
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # An Intel Mac with Xcode 16.4 and iOS 18.6: its simulator runs
+          # the x86_64 slice of the app.
+          - name: intel
+            runner: macos-15-intel
+            xcode: "16.4"
+            ios: "18.6"
+            device: iPhone 16 Pro
+          - name: arm
+            runner: macos-15
+            xcode: "16.4"
+            ios: "18.5"
+            device: iPhone 16 Pro
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm run build
+
+      # The runner goes into the package folder after the build, which
+      # empties `dist`, as a release puts it there.
+      - name: Get the app and the runner from the CI run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_RUN: ${{ inputs.ci-run }}
+        run: |
+          gh run download "$CI_RUN" --name probe-app-cli-ios --dir "$RUNNER_TEMP/cli-app"
+          tar -xzf "$RUNNER_TEMP/cli-app/probe-app-cli-ios.tar.gz" -C "$RUNNER_TEMP/cli-app"
+          gh run download "$CI_RUN" --name ios-runner --dir "$RUNNER_TEMP/ios-runner"
+          mkdir -p packages/loupe/dist/ios-runner
+          tar -xzf "$RUNNER_TEMP/ios-runner/ios-runner.tar.gz" -C packages/loupe/dist/ios-runner
+
+      - name: Record on a simulator
+        run: node scripts/record-cli-app.mjs ios "$RUNNER_TEMP/cli/${{ matrix.name }}" --app "$RUNNER_TEMP/cli-app/ProbeAppCli.app" --ios "${{ matrix.ios }}" --device "${{ matrix.device }}"
+
+      - name: Upload the recording
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: cli-ios-${{ matrix.name }}
+          path: ${{ runner.temp }}/cli/
+          retention-days: 14
+          if-no-files-found: error
