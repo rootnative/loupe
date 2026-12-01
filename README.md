@@ -36,6 +36,10 @@ Android SDK platform tools, and an emulator or a device with Android 11
 (API level 30) or later. For iOS, it needs a Mac with Xcode 16.4 or later,
 and a simulator with iOS 18.5 or later.
 
+loupe works with React Native apps: in Expo Go, in a development build,
+and React Native CLI apps. The package README says what each kind of app
+needs.
+
 ## What loupe finds
 
 - An element under a system bar or the cutout, or outside the safe area.

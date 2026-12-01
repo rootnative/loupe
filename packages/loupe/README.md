@@ -25,6 +25,34 @@ cutouts, and edges, in dp (pt on iOS). Your agent can then say "pass" or
   alert. On a simulator in another language, a rule can report a scroll
   bar, and `dismiss` closes no alert.
 
+### Your app
+
+loupe works with React Native apps. Pick the part for your app:
+
+- **In Expo Go.** Start Metro with `npx expo start`. When the device has no
+  Expo Go, press `a` or `i` in `npx expo start`: Expo CLI installs it. The
+  app id is `host.exp.exponent` on Android and `host.exp.Exponent` on iOS.
+  The `expo-open`, `expo-reload`, `expo-rtl` and `expo-warm` commands work
+  only in Expo Go.
+- **In a development build.** Install a debug build of the app, for
+  example with `npx expo run:android` or `npx expo run:ios`, and start
+  Metro with `npx expo start`. Open your project in the app once. Then the
+  app opens it when it starts, which `reload`, `rtl` and `sweep
+  --direction` need. That's the default of `expo-dev-client`
+  (`launchMode: "most-recent"`). Give links of the app's own scheme, such
+  as `myapp://settings`: a link of the development client (`exp+…`) gives
+  no route.
+- **A React Native CLI app.** Install a debug build of the app, for
+  example with `npx react-native run-android` or `npx react-native
+  run-ios`, and start Metro with `npx react-native start`.
+
+Outside Expo Go, the app id is the app's package name on Android and its
+bundle id on iOS. To open a screen by a link, the app needs a link scheme.
+On Android, `rtl` and `sweep --direction` need a debug build.
+
+In each kind of app, render the [probe](#the-probe), so that loupe gets the
+app's own safe area and route.
+
 ## Use it with an agent
 
 ### The MCP server
@@ -113,6 +141,18 @@ npx @rootnative/loupe open-url "exp://127.0.0.1:8081/--/settings" --app host.exp
 npx @rootnative/loupe check --app host.exp.exponent
 npx @rootnative/loupe rotate landscape-left
 npx @rootnative/loupe check --app host.exp.exponent
+```
+
+For an app outside Expo Go, give its own id. `reload` starts the app again
+on a route, and `rtl` turns RTL on or off:
+
+```sh
+npx @rootnative/loupe warm
+npx @rootnative/loupe reload /settings --app com.example.myapp
+npx @rootnative/loupe check --app com.example.myapp
+npx @rootnative/loupe rtl on --app com.example.myapp
+npx @rootnative/loupe check --app com.example.myapp
+npx @rootnative/loupe rtl off --app com.example.myapp
 ```
 
 Run `npx @rootnative/loupe --help` for the commands, and
@@ -232,11 +272,12 @@ only the probe.
 - On a real phone, give `--app`. loupe then reads the screen only while that
   app is in front, so it never shows another app to your agent.
 - loupe makes no call over the network. It talks to the device through adb,
-  and the Expo commands talk to Metro on this machine (127.0.0.1) only.
-- `expo-rtl` and `sweep --direction` are the only commands that write in
-  your project: they edit `app.json`, keep the file as it was in
-  `.expo/loupe-rtl.json`, and put it back (`expo-rtl off`, or the end of
-  the sweep).
+  and `warm` and the Expo commands talk to Metro on this machine
+  (127.0.0.1) only.
+- In Expo Go, `expo-rtl`, `rtl` and `sweep --direction` are the only
+  commands that write in your project: they edit `app.json`, keep the file
+  as it was in `.expo/loupe-rtl.json`, and put it back (`expo-rtl off`,
+  `rtl off`, or the end of the sweep).
 - Outside Expo Go, `rtl` and `sweep --direction` write in the app's data on
   the device: React Native's forceRTL flag of the app. `rtl off`, or the end
   of the sweep, removes it.

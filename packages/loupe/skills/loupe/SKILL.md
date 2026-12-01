@@ -24,9 +24,11 @@ It doesn't drive an iPhone.
 - On a real phone, give `app` in each call. loupe then reads the screen
   only while that app is in front, so it never shows you another app.
 - Don't change a setting that the user didn't ask for. `rotate` and
-  `theme` change the device, and `expo-rtl` changes the app.json of the
-  app. Put back what you changed: after `expo-rtl on`, run `expo-rtl off`.
-  `sweep` puts the orientation and the theme back itself.
+  `theme` change the device. `expo-rtl` and `rtl` change the app: its
+  app.json in Expo Go, and React Native's forceRTL flag in the app's data
+  outside Expo Go. Put back what you changed: after `expo-rtl on`, run
+  `expo-rtl off`, and after `rtl on`, run `rtl off`. `sweep` puts the
+  orientation and the theme back itself.
 
 ## Before the first check
 
@@ -48,9 +50,11 @@ It doesn't drive an iPhone.
    scroll bars in English. On a simulator in another language, `dismiss`
    closes no alert, and a rule can report a scroll bar: tell the user.
 3. Give `app` in each call that reads or touches the screen. For Expo Go,
-   it's `host.exp.exponent` on Android and `host.exp.Exponent` on iOS. On
-   an iOS simulator, loupe needs it, and `com.apple.springboard` is the
-   home screen: loupe reads the orientation of the screen from that app.
+   it's `host.exp.exponent` on Android and `host.exp.Exponent` on iOS. For
+   another app, it's the app's package name on Android and its bundle id
+   on iOS. On an iOS simulator, loupe needs it, and
+   `com.apple.springboard` is the home screen: loupe reads the orientation
+   of the screen from that app.
 4. Run one loupe call at a time on a device. Two touches at the same time
    lose events. The MCP server already runs its calls one after the other.
 
@@ -71,20 +75,14 @@ It doesn't drive an iPhone.
    link to the root can start the animation again, so open another route.
 3. After an edit of the app's code, run `warm`, and compare its `sha256`
    with the one before the edit. The same hash means that Metro didn't see
-   the edit. Ask the user to restart Metro with `npx expo start --clear`
-   (`npx react-native start --reset-cache` in an app with no Expo). `warm`
-   takes the bundle of the device's platform: give `platform` when more
-   than one device runs. It works for any React Native app: with no Expo
-   manifest, it asks for `index.bundle`; give `entry` for another entry.
+   the edit. Ask the user to restart Metro with `npx expo start --clear`.
+   `warm` takes the bundle of the device's platform: give `platform` when
+   more than one device runs.
 4. To start the app again from a clean state, run `expo-reload`. It stops
    Expo Go and opens the app again, on the route that the probe shows.
    With no probe, it opens the root: give `route` for another screen.
    Run it also after a Metro restart or a new package: until then, Expo Go
-   keeps the old JavaScript. For an app outside Expo Go (a development
-   build or a React Native CLI app), run `reload` with `app`. It opens the
-   probe's route with a link of the app's own scheme, else starts the app
-   from its launcher. Give `link` when the app's links don't name its
-   routes by their path.
+   keeps the old JavaScript.
 5. To see the app in RTL, run `expo-rtl on`. It writes `supportsRTL` and
    `forcesRTL` in the app's app.json, keeps the file as it was, and opens
    the app again in RTL. When you're done, run `expo-rtl off`: it puts
@@ -92,13 +90,46 @@ It doesn't drive an iPhone.
    out. A native UIKit part, such as a native tab bar, keeps the direction
    of the simulator's language, so `mirrored` can report it. To check such
    a part in RTL, ask the user to set an RTL language on the simulator
-   (Settings, General, Language & Region). Step 2 says what then stops
-   working. For an app outside Expo Go, run `rtl on` with `app`: loupe
-   sets React Native's forceRTL flag while the app is stopped, and starts
-   it again. On Android that needs a debug build. When you're done, run
-   `rtl off`: it removes the flag. When the app stays in LTR, its own
-   config sets the direction (an Expo config with `forcesRTL`, or
-   `android:supportsRtl="false"`): ask the user.
+   (Settings, General, Language & Region). Step 2 of "Before the first
+   check" says what then stops working.
+
+## A development build or a React Native CLI app
+
+1. The user installs a debug build of the app on the device and starts
+   Metro: `npx expo start` for a development build, `npx react-native
+   start` for a React Native CLI app. loupe doesn't build, install or
+   start either. Give `port` when Metro doesn't use 8081.
+2. Give `app` in each call: the app's package name on Android, its bundle
+   id on iOS.
+3. Open a screen with `open-url` and a link of the app's own scheme, for
+   example `myapp://settings`. A link of Expo's development client
+   (`exp+…`) gives no route, so don't use it.
+4. After an edit of the app's code, run `warm`, and compare its `sha256`
+   with the one before the edit. The same hash means that Metro didn't see
+   the edit. Ask the user to restart Metro with `npx expo start --clear` or
+   `npx react-native start --reset-cache`. With no Expo manifest, `warm`
+   asks for `index.bundle`: give `entry` for another entry file.
+5. To start the app again from a clean state, run `reload`. It stops the
+   app and opens the probe's route with a link of the app's own scheme,
+   which loupe reads from the device. With no probe route or no scheme, it
+   starts the app from its launcher. Give `route` for another screen, or
+   `link` when the app's links don't name its routes by their path. On
+   Android, `reload` first gives Metro's port to the device with `adb
+   reverse`. Run it also after a Metro restart: until then, the app keeps
+   the old JavaScript. A new package with native code needs a new build:
+   ask the user.
+6. A development build must open the project when it starts, not the
+   launcher of the development client. Else `reload`, `rtl` and a sweep
+   with `direction` don't get to the app. When a start shows the launcher,
+   ask the user to open the project from `npx expo start` once.
+7. To see the app in RTL, run `rtl on`. loupe sets React Native's forceRTL
+   flag while the app is stopped, and starts it again on the route of
+   `reload`. On Android that needs a debug build: a release build gives
+   `unsupported`. When you're done, run `rtl off`: it removes the flag.
+   When the app stays in LTR, its own config sets the direction (an Expo
+   config with `forcesRTL`, or `android:supportsRtl="false"`): ask the
+   user. On iOS, the flag turns only what React Native lays out, as in
+   Expo Go (step 5 above).
 
 ## Units
 
@@ -199,9 +230,11 @@ To check `mirrored`:
 
 1. Show the screen in LTR. Run `ui` with `out` set to a file.
 2. Show the same screen in RTL, in the same orientation. In Expo Go, run
-   `expo-rtl on` with the route of the screen.
+   `expo-rtl on` with the route of the screen. Outside Expo Go, run
+   `rtl on` with `app` and the route.
 3. Run `check` with `mirrorOf` set to that file.
-4. In Expo Go, run `expo-rtl off` when you're done.
+4. When you're done, run `expo-rtl off` in Expo Go, or `rtl off`
+   outside Expo Go.
 
 ## Read a result
 
@@ -219,10 +252,11 @@ To check `mirrored`:
 
 `@rootnative/loupe-probe` gives loupe the app's own safe area, layout
 direction, colour scheme, and route. Render `<LoupeProbe route={path} />`
-once, inside your `SafeAreaProvider`. It renders nothing in a release
-build. Without it, loupe takes the safe area from Android. iOS gives loupe
-no safe area: with no probe, `insets` gives `unsupported`, and `check`
-skips the `inset` rule with a warning.
+once, inside your `SafeAreaProvider`. `route` is the path of the screen,
+as its links name it: `myapp://settings` gives `/settings`. The probe
+renders nothing in a release build. Without it, loupe takes the safe area
+from Android. iOS gives loupe no safe area: with no probe, `insets` gives
+`unsupported`, and `check` skips the `inset` rule with a warning.
 
 ## Errors
 
@@ -242,8 +276,8 @@ to do. The codes:
 | `element_ambiguous` | More than one element matches. Give its `id`. |
 | `orientation_locked` | The app sets its own orientation. Check the orientations it allows. |
 | `timeout` | The screen didn't get there in time. The message says whether the action ran. |
-| `no_handler` | No app on the device opens that link. With no Expo Go, ask the user to install it: press "a" in `npx expo start`. |
-| `no_server` | Nothing answers on the port, or it isn't Metro. Ask the user to run `npx expo start`, or give `port`. |
+| `no_handler` | No app on the device opens that link, or the app isn't on the device. With no Expo Go, ask the user to install it: press "a" in `npx expo start`. For another app, ask the user to install a debug build of it. |
+| `no_server` | Nothing answers on the port, or it isn't Metro. Ask the user to run `npx expo start` (`npx react-native start` for a React Native CLI app), or give `port`. |
 | `invalid_input` | Fix the input. The message names the field. |
 | `unsupported` | loupe can't do this on this device or API level, or with this server. The message says why. |
 | `cancelled` | The call was cancelled. loupe stopped at a safe point. |

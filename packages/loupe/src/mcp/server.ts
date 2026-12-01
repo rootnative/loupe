@@ -34,7 +34,7 @@ export const INSTRUCTIONS = [
   'loupe checks the layout of a mobile app on an Android emulator or device, or an iOS simulator. Its tools give numbers in dp (pt on iOS).',
   'Ask the user before you start an emulator, and before you open an app or a link on a device.',
   'On a real phone and on an iOS simulator, give `app` in each call.',
-  'Put back what you change: the orientation, the theme, and RTL (`expo-rtl off`). A sweep puts back the orientation and the theme itself.',
+  'Put back what you change: the orientation, the theme, and RTL (`rtl off`, or `expo-rtl off` after `expo-rtl on`). A sweep puts back the orientation and the theme itself.',
   'Decide pass or fail with `check` or `sweep`, not from a screenshot alone.',
   `The loupe skill has the workflow, the rules, and what to do for each error code. When your client didn't load it as a skill, read the resource \`${SKILL_URI}\` of this server.`,
 ].join(' ')

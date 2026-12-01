@@ -19,7 +19,8 @@ With pnpm, install it with `pnpm add -D @rootnative/loupe-probe`. With
 Yarn, install it with `yarn add -D @rootnative/loupe-probe`.
 
 The probe needs `react`, `react-native` and `react-native-safe-area-context`
-in your app.
+in your app. It works the same in Expo Go, in a development build and in a
+React Native CLI app.
 
 ## Use
 
@@ -46,6 +47,13 @@ sweep, and show it in a report:
 ```tsx
 <LoupeProbe route={pathname} />
 ```
+
+The route is the path of the screen, as your links name it. loupe takes
+the path of each link and compares it with the route: for
+`myapp://settings` and `exp://127.0.0.1:8081/--/settings`, that's
+`/settings`. With Expo Router, pass `usePathname()`. With React
+Navigation, make the path from the navigation state with
+`getPathFromState` and your linking config.
 
 When your app keeps its own theme state, for example a theme that a button
 switches, pass the theme that the app shows. Then loupe sees the app's
