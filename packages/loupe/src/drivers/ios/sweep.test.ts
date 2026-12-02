@@ -141,6 +141,65 @@ describe('iosSweepDriver', () => {
     ).toEqual([])
   })
 
+  it("sends the link again once when the route doesn't come after loupe answers the alert of the link", async () => {
+    const { context, calls } = linkSimulator()
+    const { runner } = fakeRunner({
+      ...appInFront(),
+      [`tree ${SPRINGBOARD}`]: [{ tree: alertTree() }, { tree: {} }],
+    })
+    const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], {
+      ...TIMING,
+      resendAfter: 0,
+    })
+
+    await driver.open(INSET_LINK, { cold: false })
+    expect(await driver.probeRoute('/inset/defect')).toBe('/centred/defect')
+    expect(await driver.probeRoute('/inset/defect')).toBe('/centred/defect')
+    expect(simctlOf(calls).filter(isOpenUrl)).toEqual([
+      `openurl ${TARGET.udid} ${INSET_LINK}`,
+      `openurl ${TARGET.udid} ${INSET_LINK}`,
+    ])
+  })
+
+  it('sends the link again after a late alert too', async () => {
+    const { context, calls } = linkSimulator()
+    const { runner } = fakeRunner({
+      // The app isn't in front before the link, so the open doesn't look
+      // for the alert.
+      ...appInFront([{ home: true }, { home: false }]),
+      [`tree ${SPRINGBOARD}`]: [{ tree: alertTree() }, { tree: {} }],
+    })
+    const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], {
+      ...TIMING,
+      resendAfter: 0,
+    })
+
+    await driver.open(INSET_LINK, { cold: false })
+    expect(simctlOf(calls).filter(isOpenUrl)).toHaveLength(1)
+    await driver.probeRoute('/inset/defect')
+    expect(simctlOf(calls).filter(isOpenUrl)).toHaveLength(1)
+    await driver.probeRoute('/inset/defect')
+    await driver.probeRoute('/inset/defect')
+    expect(simctlOf(calls).filter(isOpenUrl)).toHaveLength(2)
+  })
+
+  it("doesn't send the link again when loupe answered no alert", async () => {
+    const { context, calls } = linkSimulator()
+    const { runner } = fakeRunner({
+      ...appInFront([{ home: true }, { home: false }]),
+      [`tree ${SPRINGBOARD}`]: { tree: {} },
+    })
+    const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], {
+      ...TIMING,
+      resendAfter: 0,
+    })
+
+    await driver.open(INSET_LINK, { cold: false })
+    await driver.probeRoute('/inset/defect')
+    await driver.probeRoute('/inset/defect')
+    expect(simctlOf(calls).filter(isOpenUrl)).toHaveLength(1)
+  })
+
   it('takes the screen before a link, and waits until it changes', async () => {
     const { context } = fakeContext(byCommand({}))
     const { runner } = fakeRunner({
@@ -336,6 +395,33 @@ function expoGoSimulator() {
     }),
   )
 }
+
+const INSET_LINK = 'exp://127.0.0.1:8081/--/inset/defect'
+
+/** The simulator's answers to the app's name and to the inset link. */
+function linkSimulator() {
+  return fakeContext(
+    byCommand({
+      [APPINFO]: { stdout: appinfo('Expo Go') },
+      [`xcrun simctl openurl ${TARGET.udid} ${INSET_LINK}`]: {},
+    }),
+  )
+}
+
+/**
+ * Expo Go in front on `/centred/defect`, with Springboard's `home` answers
+ * in order.
+ */
+function appInFront(home: { home: boolean }[] = [{ home: false }]) {
+  return {
+    display: display('portrait', 402, 874),
+    'display com.apple.springboard': home,
+    state: { state: 'runningForeground' },
+    [`tree ${EXPO_GO}`]: { tree: probeApp('ltr') },
+  }
+}
+
+const isOpenUrl = (call: string) => call.startsWith('openurl ')
 
 const simctlOf = (calls: { file: string; args: string[] }[]) =>
   calls

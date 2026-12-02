@@ -30,7 +30,7 @@ import {
   setDeviceOrientation,
 } from './display'
 import { showInExpoGoIos, terminateExpoGoIos } from './expo'
-import { answerLinkAlert, openUrlIos } from './open-url'
+import { answerLinkAlert, openLinkIos, openUrlIos } from './open-url'
 import { reloadIos } from './reload'
 import { setForceRtlIos } from './rtl'
 import { type RunnerClient } from './runner-client'
@@ -48,7 +48,20 @@ export interface IosSweepTiming {
   rotateTimeout?: number
   /** Milliseconds for Expo Go to show the app after a restart. Default: `RESTART_TIMEOUT`. */
   coldTimeout?: number
+  /**
+   * Milliseconds after loupe answers the link alert until it sends the link
+   * again, while the probe shows another route. Default: `RESEND_AFTER_MS`.
+   */
+  resendAfter?: number
 }
+
+/**
+ * iOS can lose the link of the alert: on a slow simulator, loupe tapped
+ * Open, the alert closed, and the app stayed on its route (CI run
+ * `46959745612`). iOS doesn't ask again for that scheme, so the link sent
+ * again opens.
+ */
+const RESEND_AFTER_MS = 3000
 
 /** The message of a failed restore, as a warning. */
 async function orWarning(restore: () => Promise<unknown>): Promise<string[]> {
@@ -93,11 +106,15 @@ export function iosSweepDriver(
     waitTimeout,
     rotateTimeout = 5000,
     coldTimeout = RESTART_TIMEOUT,
+    resendAfter = RESEND_AFTER_MS,
   }: IosSweepTiming,
   metro?: SweepMetro,
 ): SweepDriver {
   let lastUrl: string | undefined
   let lastProbe = false
+  /** When loupe answered the link alert of `lastUrl`. */
+  let answeredAt: number | undefined
+  let resent = false
   let shownTheme: SweepTheme | undefined
   let appName: Promise<string | undefined> | undefined
 
@@ -168,13 +185,16 @@ export function iosSweepDriver(
     open: async (url, { cold, direction, probe = false }) => {
       lastUrl = url
       lastProbe = probe
+      answeredAt = undefined
+      resent = false
       // A cold Expo Go shows its loading screen and its developer menu, and
       // can lose the link.
       if (cold && app === EXPO_GO_IOS) {
         await openCold(url, direction, probe)
         return
       }
-      await openUrlIos(context, runner, target, app, url)
+      const { alert } = await openUrlIos(context, runner, target, app, url)
+      if (alert) answeredAt = Date.now()
     },
     setDirection: async (direction) => {
       if (app !== EXPO_GO_IOS) {
@@ -243,8 +263,19 @@ export function iosSweepDriver(
       // slow simulator the alert shows later and holds back this link and
       // each link after it, so the wait for the route answers it too.
       const answerAlert = async () => {
-        if (expected !== undefined) {
-          await answerLinkAlert(context, runner, target, app)
+        if (expected === undefined) return
+        if (await answerLinkAlert(context, runner, target, app)) {
+          answeredAt = Date.now()
+          return
+        }
+        if (
+          lastUrl !== undefined &&
+          answeredAt !== undefined &&
+          !resent &&
+          Date.now() - answeredAt >= resendAfter
+        ) {
+          resent = true
+          await openLinkIos(context, target, lastUrl)
         }
       }
       let shown: string | undefined

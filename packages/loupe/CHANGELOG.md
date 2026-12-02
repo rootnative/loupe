@@ -7,6 +7,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 ### Fixed
 
 - **A sweep on a slow iOS simulator failed each link with `timeout`.** iOS asks "Open in “<app>”?" for the first link of a scheme, and loupe looked for that alert for 3 s only. When it showed later, it stayed open and held back each link of the sweep. Now the sweep also answers the alert while it waits for the route of a link.
+- **On an iOS simulator, the first link of a sweep could give `timeout` after loupe answered "Open in “<app>”?".** iOS closed the alert, but the link didn't reach the app, so the app stayed on its route. Now, when the probe still shows another route 3 s after loupe answers the alert, the sweep sends the link once more. iOS doesn't ask again for that scheme.
 - **False `touch-target` findings for a view that shows after its route opens.** The probe sent the `hitSlop` of the views that showed at its last render, so a sheet, a menu or a row of chips that opened later on the same route had no `hitSlop` in the report, and each of its small elements got a finding. The probe of this release reads the views again after React changes them. To get the fix, update `@rootnative/loupe-probe` in the app.
 
 ## [0.0.0-alpha.7] - 2026-12-02
