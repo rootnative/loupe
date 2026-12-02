@@ -132,6 +132,7 @@ function fakeDriver(
   let below = false
   let reads = 0
   let allReads = 0
+  const expectedRoutes: (string | undefined)[] = []
   const watched = { befores: 0, changes: 0 }
   const shotNow = () =>
     turnShots && look.orientation.startsWith('landscape')
@@ -193,7 +194,8 @@ function fakeDriver(
         },
       }
     },
-    probeRoute: async () => {
+    probeRoute: async (expected) => {
+      expectedRoutes.push(expected)
       const answers = probe[url] ?? [undefined]
       const answer = answers[Math.min(reads, answers.length - 1)]
       reads += 1
@@ -239,6 +241,7 @@ function fakeDriver(
     driver,
     calls,
     probeReads: () => allReads,
+    expectedRoutes,
     watched: () => ({ ...watched }),
   }
 }
@@ -780,7 +783,7 @@ const routeOf = (link: string) =>
 
 describe('sweep, the route of each link', () => {
   it('waits until the probe shows the route of the link, and keeps the route in the screen', async () => {
-    const { driver, probeReads } = fakeDriver({
+    const { driver, probeReads, expectedRoutes } = fakeDriver({
       probe: { [A]: ['/a'], [B]: ['/a', '/a', '/b'] },
     })
 
@@ -795,6 +798,7 @@ describe('sweep, the route of each link', () => {
       { number: 2, route: '/b', passed: true },
     ])
     expect(probeReads()).toBe(4)
+    expect(expectedRoutes).toEqual(['/a', '/b', '/b', '/b'])
     expect(report.warnings).toEqual([])
   })
 

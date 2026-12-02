@@ -12,10 +12,12 @@ import {
 import { type Theme } from '../../core/theme'
 import {
   DEFAULT_WAIT_INTERVAL,
+  isNotYet,
   notStill,
   takeScreenBefore,
 } from '../../core/wait'
 import { routeOfLink } from '../../core/link'
+import { normalRoute } from '../../core/probe'
 import { EXPO_GO_IOS } from '../../expo/expo-go'
 import { readExpoApp } from '../../expo/metro'
 import { directionOf, switchRtl } from '../../expo/rtl'
@@ -28,7 +30,7 @@ import {
   setDeviceOrientation,
 } from './display'
 import { showInExpoGoIos, terminateExpoGoIos } from './expo'
-import { openUrlIos } from './open-url'
+import { answerLinkAlert, openUrlIos } from './open-url'
 import { reloadIos } from './reload'
 import { setForceRtlIos } from './rtl'
 import { type RunnerClient } from './runner-client'
@@ -236,8 +238,30 @@ export function iosSweepDriver(
         interval: DEFAULT_WAIT_INTERVAL,
         signal: target.signal,
       }),
-    probeRoute: async () =>
-      (await readIosUi(runner, target, app)).probe?.report?.route,
+    probeRoute: async (expected) => {
+      // openUrlIos looks for the link alert for a few seconds only. On a
+      // slow simulator the alert shows later and holds back this link and
+      // each link after it, so the wait for the route answers it too.
+      const answerAlert = async () => {
+        if (expected !== undefined) {
+          await answerLinkAlert(context, runner, target, app)
+        }
+      }
+      let shown: string | undefined
+      try {
+        shown = (await readIosUi(runner, target, app)).probe?.report?.route
+      } catch (error) {
+        if (isNotYet(error)) await answerAlert()
+        throw error
+      }
+      if (
+        expected !== undefined &&
+        (shown === undefined || normalRoute(shown) !== normalRoute(expected))
+      ) {
+        await answerAlert()
+      }
+      return shown
+    },
     check: async () => {
       const { check, png, ui } = await checkIos(
         runner,

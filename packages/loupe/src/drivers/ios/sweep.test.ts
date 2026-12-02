@@ -29,6 +29,20 @@ const EXPO_GO = 'host.exp.Exponent'
 const LINK = 'exp://127.0.0.1:8081/--/centred/defect'
 const APPEARANCE = `xcrun simctl ui ${TARGET.udid} appearance`
 const TIMING = { waitTimeout: 1000 }
+const SPRINGBOARD = 'com.apple.springboard'
+const APPINFO = `xcrun simctl appinfo ${TARGET.udid} ${EXPO_GO}`
+
+/** Springboard's tree with the link alert, from round 11 (job `intel`). */
+const alertTree = () =>
+  (
+    JSON.parse(recordedIosText('intel/b/open/link-alert.springboard.json')) as {
+      tree: unknown
+    }
+  ).tree
+
+/** `simctl appinfo` prints the app's Info.plist as an old-style plist. */
+const appinfo = (name: string) =>
+  `{\n    CFBundleDisplayName = "${name}";\n    CFBundleIdentifier = "${EXPO_GO}";\n}\n`
 
 /** A 2 × 2 PNG of one grey, as the runner's answer. */
 function grey(value: number) {
@@ -92,6 +106,39 @@ describe('iosSweepDriver', () => {
     const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], TIMING)
 
     expect(await driver.probeRoute()).toBe('/centred/defect')
+  })
+
+  it('answers a link alert that shows late, while the probe shows another route', async () => {
+    const { context } = fakeContext(
+      byCommand({ [APPINFO]: { stdout: appinfo('Expo Go') } }),
+    )
+    const { runner, requests } = fakeRunner({
+      display: display('portrait', 402, 874),
+      [`tree ${EXPO_GO}`]: { tree: probeApp('ltr') },
+      [`tree ${SPRINGBOARD}`]: { tree: alertTree() },
+    })
+    const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], TIMING)
+
+    expect(await driver.probeRoute('/inset/defect')).toBe('/centred/defect')
+    expect(requests.find(({ cmd }) => cmd === 'tap')).toMatchObject({
+      app: SPRINGBOARD,
+    })
+  })
+
+  it("doesn't look for the link alert when the probe shows the route", async () => {
+    const { context } = fakeContext(byCommand({}))
+    const { runner, requests } = fakeRunner({
+      display: display('portrait', 402, 874),
+      [`tree ${EXPO_GO}`]: { tree: probeApp('ltr') },
+      [`tree ${SPRINGBOARD}`]: { tree: alertTree() },
+    })
+    const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], TIMING)
+
+    expect(await driver.probeRoute('/centred/defect/')).toBe('/centred/defect')
+    expect(await driver.probeRoute()).toBe('/centred/defect')
+    expect(
+      requests.filter(({ cmd, app }) => cmd === 'tree' && app === SPRINGBOARD),
+    ).toEqual([])
   })
 
   it('takes the screen before a link, and waits until it changes', async () => {

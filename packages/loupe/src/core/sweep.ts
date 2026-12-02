@@ -85,9 +85,11 @@ export interface SweepDriver {
   /**
    * The route that the app's probe shows now. Undefined when the screen
    * shows no probe with a route. Throws `not_idle` or `app_not_in_front`
-   * while loupe can't read the screen.
+   * while loupe can't read the screen. `expected` is the route of the link
+   * that the sweep waits for: while the probe shows another route, the
+   * driver can clear what holds the link back.
    */
-  probeRoute(): Promise<string | undefined>
+  probeRoute(expected?: string): Promise<string | undefined>
   /**
    * Runs the rules, and takes the screenshot of the checked screen. `route`
    * is the route that the probe shows in the checked tree.
@@ -364,7 +366,7 @@ async function waitForRoute(
   for (;;) {
     throwIfCancelled(wait.signal)
     try {
-      const shown = await driver.probeRoute()
+      const shown = await driver.probeRoute(route)
       lastError = undefined
       if (shown !== undefined) {
         wait.seen = true
