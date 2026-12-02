@@ -21,8 +21,9 @@ import { SheetsScreen } from './sheets'
 import { SlopScreen } from './slop'
 
 /**
- * The route of a link: `exp://127.0.0.1:8081/--/inset/defect` in Expo Go and
- * `loupeprobe://inset/defect` in an installed build give `/inset/defect`. A
+ * The route of a link: `exp://127.0.0.1:8081/--/inset/defect` in Expo Go,
+ * `loupeprobe://inset/defect` in an installed build and
+ * `http://localhost:8081/inset/defect` on the web give `/inset/defect`. A
  * link with no path gives `/`.
  */
 function routeOf(url: string | null | undefined): string {
@@ -32,13 +33,16 @@ function routeOf(url: string | null | undefined): string {
 
 // In an Expo Go link the host and the port are Metro's, and the route comes
 // after `/--/`. In the link of an installed build, all after the scheme is
-// the route.
+// the route. On the web, the route is the page's path, after the host.
 function pathOf(url: string): string {
   const expo = url.indexOf('/--/')
   if (expo !== -1) return url.slice(expo + 4)
   const scheme = url.indexOf('://')
   if (scheme === -1 || /^exps?$/.test(url.slice(0, scheme))) return ''
-  return url.slice(scheme + 3)
+  const rest = url.slice(scheme + 3)
+  if (!/^https?$/.test(url.slice(0, scheme))) return rest
+  const path = rest.indexOf('/')
+  return path === -1 ? '' : rest.slice(path + 1)
 }
 
 /**

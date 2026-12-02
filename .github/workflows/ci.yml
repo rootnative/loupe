@@ -107,6 +107,28 @@ jobs:
       - name: Check the packages
         run: node scripts/check-pack.mjs
 
+      # The web build of the probe app on each web runtime: react-native-web,
+      # Expo's default, and @rootnative/web with PROBE_APP_WEB=rootnative.
+      # The source maps give the path of each module in a bundle, so they show
+      # which runtime the bundle has. Both runtimes use the same strings, so a
+      # search in the bundle can't show it.
+      - name: Export the probe app for the web
+        working-directory: apps/probe-app
+        run: |
+          rnw="$RUNNER_TEMP/probe-web-rnw"
+          rootnative="$RUNNER_TEMP/probe-web-rootnative"
+          pnpm exec expo export --platform web --source-maps --output-dir "$rnw"
+          PROBE_APP_WEB=rootnative pnpm exec expo export --platform web --source-maps --output-dir "$rootnative"
+          has() { grep -rq --include='*.map' "\"/node_modules/$2/" "$1/_expo"; }
+          if ! has "$rnw" react-native-web || has "$rnw" @rootnative/web; then
+            echo "The default web build must have react-native-web, and not @rootnative/web."
+            exit 1
+          fi
+          if ! has "$rootnative" @rootnative/web || has "$rootnative" react-native-web; then
+            echo "The PROBE_APP_WEB=rootnative build must have @rootnative/web, and not react-native-web."
+            exit 1
+          fi
+
   test:
     name: Test (windows-latest)
     # loupe runs on all three hosts: iOS work needs macOS, and Android work
