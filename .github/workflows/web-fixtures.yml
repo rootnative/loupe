@@ -1,0 +1,141 @@
+name: Web fixtures
+
+# Recorder round 13: what loupe must handle for the web build of a React
+# Native app in a mobile browser. It serves the web build of apps/probe-app
+# from its dev server, on react-native-web and on @rootnative/web, and
+# records the pages in the browser of a clean emulator and in Safari on a
+# clean simulator: the browser's first-run screens, the tree and the probe,
+# the browser's bars, landscape, viewport-fit=cover, the keyboard and a
+# second link. Run it by hand. The iOS job takes the runner from a CI run
+# that passed: its artifacts live 7 days. Each job uploads one artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      ci-run:
+        description: "The id of a CI run that passed, for the iOS runner"
+        required: true
+      api-levels:
+        description: "API levels, as a JSON list; [] records no Android"
+        required: true
+        default: "[30, 36]"
+      ios:
+        description: "Record in Safari on the iOS simulator"
+        type: boolean
+        default: true
+
+# The token reads the repository, and the artifacts of the CI run.
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  android:
+    name: Record (API ${{ matrix.api-level }})
+    # An empty matrix is an error, so [] skips the job.
+    if: ${{ inputs.api-levels != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: ${{ fromJSON(inputs.api-levels) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The script runs the built loupe CLI.
+      - name: Build
+        run: pnpm run build
+
+      # The emulator needs KVM. A Linux runner gives access to it only with
+      # this udev rule.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The same emulator as the smoke run. Its google_apis image has a
+      # browser; the recording says which one opens the page.
+      - name: Record on an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          script: node scripts/record-web.mjs android "${{ runner.temp }}/web/api-${{ matrix.api-level }}" --api ${{ matrix.api-level }}
+
+      # A partial recording still helps, so it uploads after a failure too.
+      - name: Upload the recording
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: web-api-${{ matrix.api-level }}
+          path: ${{ runner.temp }}/web/
+          retention-days: 14
+          if-no-files-found: error
+
+  ios:
+    name: Record (Safari)
+    if: ${{ inputs.ios }}
+    runs-on: macos-15
+    # The first boot of a new simulator takes about 10 minutes in CI.
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm run build
+
+      # The runner goes into the package folder after the build, which
+      # empties `dist`, as a release puts it there.
+      - name: Get the runner from the CI run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_RUN: ${{ inputs.ci-run }}
+        run: |
+          gh run download "$CI_RUN" --name ios-runner --dir "$RUNNER_TEMP/ios-runner"
+          mkdir -p packages/loupe/dist/ios-runner
+          tar -xzf "$RUNNER_TEMP/ios-runner/ios-runner.tar.gz" -C packages/loupe/dist/ios-runner
+
+      - name: Record on a simulator
+        run: node scripts/record-web.mjs ios "$RUNNER_TEMP/web/safari" --ios 18.5 --device "iPhone 16 Pro"
+
+      - name: Upload the recording
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: web-ios-safari
+          path: ${{ runner.temp }}/web/
+          retention-days: 14
+          if-no-files-found: error
