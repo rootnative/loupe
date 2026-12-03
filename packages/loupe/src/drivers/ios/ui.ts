@@ -1,7 +1,12 @@
 import { type CommandContext } from '../../core/context'
 import { type DisplayState } from '../../core/display'
 import { LoupeError } from '../../core/errors'
-import { isProbeLabel, type ProbeReading, readProbe } from '../../core/probe'
+import {
+  isProbeLabel,
+  type ProbeNode,
+  type ProbeReading,
+  readProbe,
+} from '../../core/probe'
 import { type UiNode } from '../../core/ui'
 import { type Rect } from '../../core/units'
 import { type IosTarget } from '../select'
@@ -104,7 +109,7 @@ function isEcho(child: UiNode, parent: UiNode): boolean {
 function toNode(
   raw: Record<string, unknown>,
   target: IosTarget,
-  probeLabels: string[],
+  probes: ProbeNode[],
 ): UiNode {
   const type = typeof raw.type === 'string' ? raw.type : ''
   const label = text(raw.label) ?? text(raw.title)
@@ -131,24 +136,24 @@ function toNode(
     password: flag(type === 'secureTextField'),
     disabled: flag(raw.disabled === true),
   }
-  const children = toNodes(raw.children, target, probeLabels).filter(
+  const children = toNodes(raw.children, target, probes).filter(
     (child) => !isEcho(child, node),
   )
   return children.length > 0 ? { ...node, children } : node
 }
 
-/** The nodes, with no probe node: its label goes into `probeLabels`. */
+/** The nodes, with no probe node: each probe node goes into `probes`. */
 function toNodes(
   raws: unknown,
   target: IosTarget,
-  probeLabels: string[],
+  probes: ProbeNode[],
 ): UiNode[] {
   if (!Array.isArray(raws)) return []
   const nodes: UiNode[] = []
   for (const raw of raws as Record<string, unknown>[]) {
     const label = typeof raw.label === 'string' ? raw.label : undefined
-    if (isProbeLabel(label)) probeLabels.push(label)
-    else nodes.push(toNode(raw, target, probeLabels))
+    if (isProbeLabel(label)) probes.push({ label, frame: frameOf(raw, target) })
+    else nodes.push(toNode(raw, target, probes))
   }
   return nodes
 }
@@ -167,13 +172,13 @@ export function iosTreeOf(
       `The iOS runner on ${target.name} gave no tree.`,
     )
   }
-  const probeLabels: string[] = []
+  const probes: ProbeNode[] = []
   const nodes = toNodes(
     (tree as Record<string, unknown>).children,
     target,
-    probeLabels,
+    probes,
   )
-  return { nodes, probe: readProbe(probeLabels) }
+  return { nodes, probe: readProbe(probes) }
 }
 
 /**

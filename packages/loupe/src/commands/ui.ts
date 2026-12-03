@@ -4,7 +4,7 @@ import { appField, deviceField } from '../core/device'
 import { describeDisplay, displaySchema } from '../core/display'
 import { writeOutputFile } from '../core/output-file'
 import { describeProbe, probeReportSchema } from '../core/probe'
-import { describeUiTree, uiNodeSchema } from '../core/ui'
+import { describeUiTree, rectSchema, uiNodeSchema } from '../core/ui'
 import { readAndroidUi } from '../drivers/android/ui'
 import { uiIos } from '../drivers/ios/ui'
 import { selectDevice } from '../drivers/select'
@@ -42,6 +42,11 @@ export const uiCommand = defineCommand({
       .describe(
         "The report of the app's <LoupeProbe />, when the screen shows one. The probe's own node isn't in nodes.",
       ),
+    probeFrame: rectSchema
+      .optional()
+      .describe(
+        "The frame of the probe's own node, in dp (pt on iOS). The probe sits at the top-left of the view that holds it: on a web page, at the page's top-left. Left out when the screen shows no probe.",
+      ),
     file: z
       .string()
       .optional()
@@ -58,6 +63,7 @@ export const uiCommand = defineCommand({
       app: ui.app,
       nodes: ui.nodes,
       probe: ui.probe?.report,
+      probeFrame: ui.probe?.frame,
     }
     if (out === undefined) return data
     const file = await writeOutputFile(out, Buffer.from(JSON.stringify(data)))

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { describeInsets, insetsSchema } from './insets'
-import { round2, type Unit } from './units'
+import { type Rect, round2, type Unit } from './units'
 
 /**
  * The probe (`<LoupeProbe />` in `@rootnative/loupe-probe`) puts its report
@@ -55,9 +55,20 @@ export const probeReportSchema = z.object({
 
 export type ProbeReport = z.infer<typeof probeReportSchema>
 
+/** A probe node on the screen: its label, and its frame in dp (pt on iOS). */
+export interface ProbeNode {
+  label: string
+  frame: Rect
+}
+
 export interface ProbeReading {
   /** Left out when loupe can't read the report. */
   report?: ProbeReport
+  /**
+   * The frame of the probe node that loupe reads, in dp (pt on iOS). The
+   * probe sits at the top-left of the view that holds it.
+   */
+  frame: Rect
   warnings: string[]
 }
 
@@ -100,23 +111,25 @@ function readLabel(label: string): ProbeReport | string {
 }
 
 /**
- * Reads the labels of the probe nodes on the screen, in tree order.
- * Undefined when the screen has no probe.
+ * Reads the probe nodes on the screen, in tree order. Undefined when the
+ * screen has no probe.
  */
-export function readProbe(labels: readonly string[]): ProbeReading | undefined {
-  const [first] = labels
+export function readProbe(
+  nodes: readonly ProbeNode[],
+): ProbeReading | undefined {
+  const [first] = nodes
   if (first === undefined) return undefined
 
   const warnings: string[] = []
-  if (labels.length > 1) {
+  if (nodes.length > 1) {
     warnings.push(
-      `The screen shows ${labels.length} probes, so loupe reads the first. Render <LoupeProbe /> once, near the root of the app.`,
+      `The screen shows ${nodes.length} probes, so loupe reads the first. Render <LoupeProbe /> once, near the root of the app.`,
     )
   }
-  const report = readLabel(first)
+  const report = readLabel(first.label)
   return typeof report === 'string'
-    ? { warnings: [...warnings, report] }
-    : { report, warnings }
+    ? { frame: first.frame, warnings: [...warnings, report] }
+    : { report, frame: first.frame, warnings }
 }
 
 /** One line for a person, with dp (pt on iOS) rounded to 2 places. */

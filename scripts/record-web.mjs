@@ -216,6 +216,10 @@ const describeProbe = (probe) =>
     ? `${probe.route} ${probe.direction}, insets ${sides(probe.insets)}, window ${probe.window?.width ?? '?'}×${probe.window?.height ?? '?'}`
     : 'none'
 
+/** The frame of the probe's node in loupe's `ui` (MW.3a), or why there's none. */
+const describeProbeFrame = (frame) =>
+  frame ? `${frame.x},${frame.y} ${frame.width}×${frame.height}` : 'none'
+
 // Android: the emulator's browser through adb and the built CLI.
 
 function androidPlatform() {
@@ -555,7 +559,7 @@ async function showPage(dir, name, route, marker, limit, query = '') {
   ]
   if (ui.ok) {
     lines.push(
-      `${name}: ${everyNode(ui.data.nodes).length} nodes, ${ui.data.orientation}, ${ui.data.size?.width}×${ui.data.size?.height}; ui's probe ${describeProbe(ui.data.probe)}`,
+      `${name}: ${everyNode(ui.data.nodes).length} nodes, ${ui.data.orientation}, ${ui.data.size?.width}×${ui.data.size?.height}; ui's probe ${describeProbe(ui.data.probe)}; probe frame ${describeProbeFrame(ui.data.probeFrame)}`,
     )
   }
   if (shown.tapped.length)

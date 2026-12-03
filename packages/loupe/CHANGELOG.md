@@ -4,7 +4,13 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Added
+
+- **`ui` gives the frame of the probe's own node.** The probe is a 1 × 1 view at the top-left of the view that holds it. `probeFrame` gives its place on the screen, in dp (pt on iOS). On a web page, that's the page's top-left corner, below or beside the browser's bars.
+
 ### Fixed
+
+- **loupe didn't find the probe of a web page in Chrome.** Chrome gives the probe's label as the text of its node, not as its content description, so `ui` showed the probe's label as a node and gave no probe report. Now loupe reads the probe from either one.
 
 - **A sweep on a slow iOS simulator failed each link with `timeout`.** iOS asks "Open in “<app>”?" for the first link of a scheme, and loupe looked for that alert for 3 s only. When it showed later, it stayed open and held back each link of the sweep. Now the sweep also answers the alert while it waits for the route of a link.
 - **On an iOS simulator, the first link of a sweep could give `timeout` after loupe answered "Open in “<app>”?".** iOS closed the alert, but the link didn't reach the app, so the app stayed on its route. Now, when the probe still shows another route 3 s after loupe answers the alert, the sweep sends the link once more. iOS doesn't ask again for that scheme.

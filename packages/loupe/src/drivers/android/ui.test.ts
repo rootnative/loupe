@@ -200,6 +200,7 @@ describe.each(API_LEVELS)(
           colorScheme: 'light',
           route: '/',
         },
+        frame: expect.any(Object),
         warnings: [],
       })
       const insets = ui.probe?.report?.insets
@@ -245,10 +246,83 @@ describe('readAndroidUi and the probe', () => {
     const ui = await readAndroidUi(await target())
 
     expect(ui.probe).toEqual({
+      frame: expect.any(Object),
       warnings: [expect.stringContaining('format 2')],
     })
     expect(
       everyNode(ui.nodes).some((node) => node.label?.startsWith('loupe:')),
     ).toBe(false)
   })
+})
+
+/**
+ * The probe app's web build in Chrome on API 36, from recorder round 13:
+ * `web/<runtime>/<part>/inset-defect.ui.xml`.
+ */
+function chrome(runtime: string, part: 'open' | 'landscape') {
+  const rotation = part === 'open' ? 0 : 1
+  return emulator(
+    36,
+    `none/rotation-${rotation}/settings/dumpsys-window-displays.txt`,
+    recorded(`api-36/web/${runtime}/${part}/inset-defect.ui.xml`),
+  )
+}
+
+/** The frame in dp of px bounds. */
+function dp(left: number, top: number, right: number, bottom: number) {
+  return {
+    x: left / SCALE,
+    y: top / SCALE,
+    width: (right - left) / SCALE,
+    height: (bottom - top) / SCALE,
+  }
+}
+
+// Chrome gives the label of the page's probe as the text of a TextView, not
+// as its content description.
+describe('readAndroidUi of a web page in Chrome', () => {
+  it.each(['rnw', 'rootnative'])(
+    'reads the probe from its text, on %s',
+    async (runtime) => {
+      const { target } = chrome(runtime, 'open')
+
+      const ui = await readAndroidUi(await target())
+      const all = everyNode(ui.nodes)
+
+      expect(ui.app).toBe('com.android.chrome')
+      expect(ui.probe).toEqual({
+        report: {
+          insets: { top: 0, right: 0, bottom: 0, left: 0 },
+          window: { width: 412, height: 786 },
+          scale: SCALE,
+          direction: 'ltr',
+          colorScheme: 'light',
+          route: '/inset/defect',
+        },
+        frame: dp(0, 275, 5, 280),
+        warnings: [],
+      })
+      expect(all.some((node) => node.text?.startsWith('loupe:'))).toBe(false)
+      expect(all.some((node) => node.text === 'inset · defect')).toBe(true)
+    },
+  )
+
+  it.each([
+    ['portrait', 'open', dp(0, 275, 5, 280)],
+    ['landscape', 'landscape', dp(128, 210, 133, 215)],
+  ] as const)(
+    "gives the probe's frame at the page's top-left, in %s",
+    async (_name, part, frame) => {
+      const { target } = chrome('rnw', part)
+
+      const ui = await readAndroidUi(await target())
+      const page = everyNode(ui.nodes).find(
+        (node) => node.type === 'android.webkit.WebView',
+      )
+
+      expect(ui.probe?.frame).toEqual(frame)
+      expect(page?.frame.x).toBe(frame.x)
+      expect(page?.frame.y).toBe(frame.y)
+    },
+  )
 })

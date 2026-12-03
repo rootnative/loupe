@@ -1,6 +1,11 @@
 import { type DisplayState } from '../../core/display'
 import { LoupeError } from '../../core/errors'
-import { isProbeLabel, type ProbeReading, readProbe } from '../../core/probe'
+import {
+  isProbeLabel,
+  type ProbeNode,
+  type ProbeReading,
+  readProbe,
+} from '../../core/probe'
 import { type UiNode } from '../../core/ui'
 import { type Rect, rectFromPixels } from '../../core/units'
 import { type AndroidTarget } from './devices'
@@ -44,22 +49,32 @@ function frameOf(element: XmlElement, scale: number): Rect {
 }
 
 /**
- * The `node` elements as `UiNode`s, with no probe node. The label of each
- * probe node goes into `probeLabels`, in tree order.
+ * The probe's label of a node. A native app gives it as the content
+ * description; Chrome gives the label of a web page's probe as its text.
+ */
+function probeLabelOf(element: XmlElement): string | undefined {
+  const { text, 'content-desc': label } = element.attributes
+  if (isProbeLabel(label)) return label
+  return isProbeLabel(text) ? text : undefined
+}
+
+/**
+ * The `node` elements as `UiNode`s, with no probe node. Each probe node goes
+ * into `probes`, in tree order.
  */
 function toNodes(
   elements: readonly XmlElement[],
   scale: number,
-  probeLabels: string[],
+  probes: ProbeNode[],
 ): UiNode[] {
   const nodes: UiNode[] = []
   for (const element of elements) {
     if (element.name !== 'node') continue
-    const label = element.attributes['content-desc']
-    if (isProbeLabel(label)) {
-      probeLabels.push(label)
+    const label = probeLabelOf(element)
+    if (label === undefined) {
+      nodes.push(toNode(element, scale, probes))
     } else {
-      nodes.push(toNode(element, scale, probeLabels))
+      probes.push({ label, frame: frameOf(element, scale) })
     }
   }
   return nodes
@@ -68,12 +83,12 @@ function toNodes(
 function toNode(
   element: XmlElement,
   scale: number,
-  probeLabels: string[],
+  probes: ProbeNode[],
 ): UiNode {
   const attributes = element.attributes
   const state = (name: string): true | undefined =>
     attributes[name] === 'true' ? true : undefined
-  const children = toNodes(element.children, scale, probeLabels)
+  const children = toNodes(element.children, scale, probes)
 
   return {
     type: attributes.class ?? '',
@@ -217,12 +232,12 @@ function treeOf(
   checkRotation(dump, display)
 
   const state = toDisplayState(display)
-  const probeLabels: string[] = []
-  const nodes = toNodes(dump.nodes, state.scale, probeLabels)
+  const probes: ProbeNode[] = []
+  const nodes = toNodes(dump.nodes, state.scale, probes)
   return {
     display: state,
     app: dump.nodes[0]?.attributes.package || undefined,
     nodes,
-    probe: readProbe(probeLabels),
+    probe: readProbe(probes),
   }
 }

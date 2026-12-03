@@ -4,6 +4,7 @@ import {
   describeProbe,
   isProbeLabel,
   normalRoute,
+  type ProbeNode,
   type ProbeReport,
   readProbe,
 } from './probe'
@@ -19,6 +20,13 @@ const REPORT: ProbeReport = {
   direction: 'ltr',
   colorScheme: 'light',
   route: '/',
+}
+
+const FRAME = { x: 0, y: 0, width: 0.38, height: 0.38 }
+
+/** A probe node at FRAME for each label. */
+function nodes(...labels: string[]): ProbeNode[] {
+  return labels.map((label) => ({ label, frame: FRAME }))
 }
 
 /** The label with its JSON changed by `change`. */
@@ -56,7 +64,11 @@ describe('normalRoute', () => {
 
 describe('readProbe', () => {
   it('reads the report, with no format number', () => {
-    expect(readProbe([LABEL])).toEqual({ report: REPORT, warnings: [] })
+    expect(readProbe(nodes(LABEL))).toEqual({
+      report: REPORT,
+      frame: FRAME,
+      warnings: [],
+    })
   })
 
   it('gives undefined with no label', () => {
@@ -79,7 +91,7 @@ describe('readProbe', () => {
       report.hitSlops = hitSlops
     })
 
-    expect(readProbe([label])?.report?.hitSlops).toEqual(hitSlops)
+    expect(readProbe(nodes(label))?.report?.hitSlops).toEqual(hitSlops)
   })
 
   it('reads a report with only the fields that the probe always sends', () => {
@@ -89,12 +101,13 @@ describe('readProbe', () => {
       delete report.route
     })
 
-    expect(readProbe([label])).toEqual({
+    expect(readProbe(nodes(label))).toEqual({
       report: {
         window: REPORT.window,
         scale: 2.625,
         direction: 'ltr',
       },
+      frame: FRAME,
       warnings: [],
     })
   })
@@ -104,9 +117,12 @@ describe('readProbe', () => {
       report.route = '/settings'
     })
 
-    const reading = readProbe([LABEL, second])
+    const frame = { x: 10, y: 20, width: 1, height: 1 }
+
+    const reading = readProbe([...nodes(LABEL), { label: second, frame }])
 
     expect(reading?.report?.route).toBe('/')
+    expect(reading?.frame).toEqual(FRAME)
     expect(reading?.warnings).toEqual([
       expect.stringContaining('shows 2 probes'),
     ])
@@ -137,7 +153,8 @@ describe('readProbe', () => {
       'direction:',
     ],
   ])('gives a warning and no report for %s', (_name, label, words) => {
-    expect(readProbe([label])).toEqual({
+    expect(readProbe(nodes(label))).toEqual({
+      frame: FRAME,
       warnings: [expect.stringContaining(words)],
     })
   })
@@ -188,15 +205,20 @@ describe('the probe in the recorded XCUITest tree of an iOS simulator', () => {
     return found
   }
 
-  it('is one node of 1 × 1 pt at the corner, with the whole report in its label', () => {
-    const nodes = probeNodes('portrait.tree.json')
+  /** The runner nodes as loupe's probe nodes. */
+  function probesOf(found: readonly RunnerNode[]): ProbeNode[] {
+    return found.map(({ label, frame }) => ({ label: label ?? '', frame }))
+  }
 
-    expect(nodes).toHaveLength(1)
-    expect(nodes[0]).toMatchObject({
+  it('is one node of 1 × 1 pt at the corner, with the whole report in its label', () => {
+    const found = probeNodes('portrait.tree.json')
+
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({
       type: 'other',
       frame: { x: 0, y: 0, width: 1, height: 1 },
     })
-    expect(readProbe(nodes.map((node) => node.label ?? ''))).toEqual({
+    expect(readProbe(probesOf(found))).toEqual({
       report: {
         insets: { top: 62, right: 0, bottom: 34, left: 0 },
         window: { width: 402, height: 874 },
@@ -205,16 +227,15 @@ describe('the probe in the recorded XCUITest tree of an iOS simulator', () => {
         colorScheme: 'light',
         route: '/centred/defect',
       },
+      frame: { x: 0, y: 0, width: 1, height: 1 },
       warnings: [],
     })
   })
 
   it('gives the insets and the window of the landscape screen', () => {
-    const nodes = probeNodes('landscapeLeft.tree.json')
+    const found = probeNodes('landscapeLeft.tree.json')
 
-    expect(
-      readProbe(nodes.map((node) => node.label ?? ''))?.report,
-    ).toMatchObject({
+    expect(readProbe(probesOf(found))?.report).toMatchObject({
       insets: { top: 0, right: 62, bottom: 21, left: 62 },
       window: { width: 874, height: 402 },
     })
