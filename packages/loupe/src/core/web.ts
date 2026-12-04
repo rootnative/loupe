@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { type DisplayState } from './display'
+import { LoupeError } from './errors'
 import { NO_INSETS } from './insets'
 import { type ProbeReading } from './probe'
 import { rectSchema, type UiNode } from './ui'
@@ -96,6 +97,21 @@ export function hasPageNodes(
     if (node.type === CHROME_PAGE) return true
   }
   return false
+}
+
+/**
+ * Throws `timeout` for a screen with Chrome in front and no node of the page
+ * in its tree: then the rules would take Chrome's bars for the page. The
+ * page can be drawn all the same; Chrome leaves it out of its tree at
+ * times (CI 47315379180: about 40 % of the screens of a sweep).
+ */
+export function requirePageNodes(screen: WebScreen): void {
+  const browser = browserOf(screen.app)
+  if (browser === undefined || hasPageNodes(screen.nodes, browser)) return
+  throw new LoupeError(
+    'timeout',
+    "Chrome's tree had no node of the page, though loupe read it again: Chrome leaves the page out of its tree at times, also while it shows the page. loupe didn't check the screen, as the rules would take Chrome's bars for the page. Read the screen again, or open the link again.",
+  )
 }
 
 /** The part of `rect` on the screen, or undefined when none is. */

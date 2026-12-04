@@ -8,7 +8,7 @@ import {
 import { LoupeError } from '../../core/errors'
 import { type Image } from '../../core/png'
 import { decodeCapture } from '../../core/screenshot'
-import { checkedPageOf } from '../../core/web'
+import { checkedPageOf, requirePageNodes } from '../../core/web'
 import { type AndroidTarget } from './devices'
 import { insetsOfUi } from './insets'
 import { captureAndroid } from './screenshot'
@@ -34,6 +34,7 @@ export async function checkAndroidUi(
   options: CheckOptions = {},
   shot = false,
 ): Promise<CheckedAndroid> {
+  requirePageNodes(ui)
   const insets = await insetsOfUi(target, ui)
   let png: Buffer | undefined
   let image: Image | undefined

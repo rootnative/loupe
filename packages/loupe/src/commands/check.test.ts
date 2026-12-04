@@ -256,7 +256,10 @@ describe('check', () => {
  * The probe app's web build in Chrome on API 36, in portrait (recorder
  * round 13). The `centred` rule needs the screenshot.
  */
-function chrome(runtime: string) {
+function chrome(
+  runtime: string,
+  dump = `api-36/web/${runtime}/open/inset-defect.ui.xml`,
+) {
   return fakeContext(
     byCommand({
       'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
@@ -264,9 +267,7 @@ function chrome(runtime: string) {
       [`${ADB} shell dumpsys window displays`]: recorded(
         'api-36/none/rotation-0/settings/dumpsys-window-displays.txt',
       ),
-      [`${ADB} exec-out uiautomator dump /dev/tty`]: recorded(
-        `api-36/web/${runtime}/open/inset-defect.ui.xml`,
-      ),
+      [`${ADB} exec-out uiautomator dump /dev/tty`]: recorded(dump),
       [`${ADB} exec-out screencap -p`]: recorded(
         'api-36/web/rnw/open/inset-defect.png',
       ),
@@ -295,6 +296,21 @@ describe('check of a web page in Chrome', () => {
       expect(touches?.checked).toBe(0)
     },
   )
+})
+
+describe('check of a Chrome page whose tree has no page node', () => {
+  // After a swipe, Chrome's tree had no node of the page (round 13); in a
+  // sweep that happens on about 40 % of the screens (CI 47315379180).
+  it('gives timeout, and checks nothing', async () => {
+    const { context, calls } = chrome('rnw', 'api-36/web/rnw/bars/after.ui.xml')
+
+    const result = await runCommand(registry, 'check', {}, context)
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'timeout' } })
+    expect(
+      calls.filter((call) => call.args.includes('uiautomator')),
+    ).toHaveLength(3)
+  })
 })
 
 describe('check --mirror-of', () => {

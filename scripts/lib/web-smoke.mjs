@@ -122,13 +122,16 @@ function everyNode(nodes = []) {
   return nodes.flatMap((node) => [node, ...everyNode(node.children)])
 }
 
-/** The number in the label of Chrome's tab button ("See 3 tabs"), or undefined. */
+/**
+ * The number in the label of Chrome's tab button ("See 3 tabs", "1 open
+ * tab"), or undefined. Its "New tab" button has no number.
+ */
 function tabCount(ui) {
-  const label = everyNode(ui.data?.nodes)
-    .map((node) => node.label ?? '')
-    .find((text) => /\btabs?\b/i.test(text))
-  const number = label && /\d+/.exec(label)?.[0]
-  return number === undefined ? undefined : Number(number)
+  for (const node of everyNode(ui.data?.nodes)) {
+    const number = /\b(\d+)\s+(?:open\s+)?tabs?\b/i.exec(node.label ?? '')?.[1]
+    if (number !== undefined) return Number(number)
+  }
+  return undefined
 }
 
 /**
