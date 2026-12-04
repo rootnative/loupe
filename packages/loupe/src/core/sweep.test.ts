@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { type ScreenCheck } from './check'
 import { type Orientation } from './display'
 import { LoupeError } from './errors'
@@ -12,6 +12,11 @@ import {
   type SweepDriver,
   sweepReportSchema,
 } from './sweep'
+
+// Each sweep here encodes and decodes PNGs. On a busy machine, such as a
+// slow CI runner, a test can pass the default 5 s (CI 47337660051: 8 of
+// these timed out on macOS while the run took 148 s).
+vi.setConfig({ testTimeout: 15_000 })
 
 const out = mkdtempSync(path.join(tmpdir(), 'loupe-sweep-'))
 afterAll(() => rmSync(out, { recursive: true, force: true }))
