@@ -18,7 +18,7 @@ import { selectDevice } from '../drivers/select'
 export const holdCommand = defineCommand({
   name: 'hold',
   summary:
-    'Touch one point or element and hold it (a long press), by text, label or id',
+    'Touch one point or element and hold it (a long press), by text, label, hint or id',
   input: z.object({
     x: coordinateField('x').optional(),
     y: coordinateField('y').optional(),

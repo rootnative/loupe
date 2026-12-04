@@ -17,7 +17,7 @@ import { selectDevice } from '../drivers/select'
 export const doubleTapCommand = defineCommand({
   name: 'double-tap',
   summary:
-    'Tap one point or element twice, as a double-tap, by text, label or id',
+    'Tap one point or element twice, as a double-tap, by text, label, hint or id',
   input: z.object({
     x: coordinateField('x').optional(),
     y: coordinateField('y').optional(),

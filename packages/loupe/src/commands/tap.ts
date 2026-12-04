@@ -18,7 +18,7 @@ import { selectDevice } from '../drivers/select'
 export const tapCommand = defineCommand({
   name: 'tap',
   summary:
-    'Tap one point of the screen, or the element with a text, label or id',
+    'Tap one point of the screen, or the element with a text, label, hint or id',
   input: z.object({
     x: coordinateField('x').optional(),
     y: coordinateField('y').optional(),

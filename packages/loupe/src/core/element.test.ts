@@ -36,6 +36,9 @@ describe('targetOf', () => {
     expect(targetOf({ id: 'submit' })).toEqual({
       selector: { by: 'id', value: 'submit' },
     })
+    expect(targetOf({ hint: 'Field' })).toEqual({
+      selector: { by: 'hint', value: 'Field' },
+    })
   })
 
   it.each([
@@ -43,6 +46,7 @@ describe('targetOf', () => {
     [{ x: 10 }, 'A point needs both x and y.'],
     [{ x: 10, y: 20, text: 'OK' }, 'Name one target'],
     [{ text: 'OK', label: 'OK' }, 'Name one target'],
+    [{ text: 'OK', hint: 'OK' }, 'one of text, label, hint and id'],
   ])('refuses %j', (input, message) => {
     expect(() => targetOf(input)).toThrow(message)
   })
@@ -67,6 +71,12 @@ describe('findElement', () => {
           label: 'Search settings',
           id: 'submitButton',
           frame: { x: 300, y: 20, width: 80, height: 40 },
+        }),
+        // A web page's field with only a placeholder (recorder round 13).
+        node({
+          type: 'android.widget.EditText',
+          hint: 'Field',
+          frame: { x: 16, y: 300, width: 368, height: 48 },
         }),
         node({
           text: 'Below',
@@ -103,6 +113,20 @@ describe('findElement', () => {
       findElement(tree, { by: 'id', value: 'submitButton' }, SCREEN).element
         .label,
     ).toBe('Search settings')
+  })
+
+  it('finds a field by its hint, which its text and label are not', () => {
+    expect(findElement(tree, { by: 'hint', value: 'Field' }, SCREEN)).toEqual({
+      element: {
+        type: 'android.widget.EditText',
+        hint: 'Field',
+        frame: { x: 16, y: 300, width: 368, height: 48 },
+      },
+      point: { x: 200, y: 324 },
+    })
+    expect(
+      errorOf(() => findElement(tree, { by: 'text', value: 'Field' }, SCREEN)),
+    ).toMatchObject({ code: 'element_not_found' })
   })
 
   it('aims at the centre of the part on the screen', () => {
@@ -176,12 +200,15 @@ describe('findElement', () => {
 })
 
 describe('describeElement', () => {
-  it('uses the text, then the label, then the id, then the type', () => {
+  it('uses the text, then the label, then the hint, then the id, then the type', () => {
     const frame = { x: 0, y: 0, width: 1, height: 1 }
     expect(describeElement({ type: 'a.B', text: 'OK', frame })).toBe('"OK"')
     expect(describeElement({ type: 'a.B', label: 'Close', frame })).toBe(
       'label "Close"',
     )
+    expect(
+      describeElement({ type: 'a.B', hint: 'Field', id: 'x', frame }),
+    ).toBe('hint "Field"')
     expect(describeElement({ type: 'a.B', id: 'x', frame })).toBe('#x')
     expect(describeElement({ type: 'a.B', frame })).toBe('B')
   })

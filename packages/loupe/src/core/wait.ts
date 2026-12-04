@@ -106,7 +106,9 @@ export const waitedSchema = z.object({
     .describe('The reads of the tree until the element was on the screen.'),
   element: elementSchema
     .optional()
-    .describe('The first element on the screen with the text, label or id.'),
+    .describe(
+      'The first element on the screen with the text, label, hint or id.',
+    ),
 })
 
 export type Waited = z.infer<typeof waitedSchema>

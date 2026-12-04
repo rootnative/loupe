@@ -38,6 +38,7 @@ export const pinchCommand = defineCommand({
       y,
       text,
       label,
+      hint,
       id,
       waitStill,
       waitText,
@@ -65,7 +66,7 @@ export const pinchCommand = defineCommand({
     const { target } = selected
     const { point, element } = await aimAndroid(
       target,
-      targetOf({ x, y, text, label, id }),
+      targetOf({ x, y, text, label, hint, id }),
       app,
     )
     const pinch = await pinchAndroid(target, point, shape, app)

@@ -57,6 +57,25 @@ describe('touches on an element', () => {
     })
   })
 
+  // Recorder round 13: Chrome gives a web page's field with only a
+  // placeholder as a hint, with no text and no label.
+  it('tap --hint taps a field by its placeholder', async () => {
+    const { code, out, inputs } = await runCli(['tap', '--hint', 'Field'], {
+      [`${ADB} shell dumpsys window displays`]: recorded(
+        'api-36/none/rotation-0/settings/dumpsys-window-displays.txt',
+      ),
+      [`${ADB} exec-out uiautomator dump /dev/tty`]: recorded(
+        'api-36/web/rnw/keyboard/sheets.ui.xml',
+      ),
+      [`${ADB} shell input tap 542 1929`]: {},
+      [`${ADB} shell input tap 542 1930`]: {},
+    })
+
+    expect(code).toBe(0)
+    expect(out.join('\n')).toContain('Tapped hint "Field" at')
+    expect(inputs).toHaveLength(1)
+  })
+
   it('hold --id takes the id without its package', async () => {
     expect(
       await runCli(['hold', '--id', 'search_action_bar'], {

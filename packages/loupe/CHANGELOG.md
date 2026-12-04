@@ -6,6 +6,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Added
 
+- **`--hint` names a field by its placeholder.** A field on a web page that shows only a placeholder has no text and no label, only a hint, so `tap --text` and `tap --label` couldn't find it. Now `tap`, `double-tap`, `hold`, `pinch`, `wait` and `scroll-to` take `--hint`, the whole placeholder. It works for an empty field of an app too. To type into the field, tap it with `--hint`, then run `type`.
 - **`ui` says when the screen is a web page, and where the page is.** With Chrome or Safari in front, `ui` gives `web`: the browser, and the page's frame on the screen, in dp (pt on iOS). The frame comes from the page's probe, its place and its window. With no probe, Chrome's WebView gives it; Safari's tree doesn't, so loupe warns. A zoomed page gives a warning, and loupe scales the page's sizes by the zoom.
 - **`ui` gives `warnings`.** For example, a probe that loupe can't read, or a page that loupe can't find. It leaves the field out when there's none.
 - **`ui` reads a page in Chrome again when Chrome's tree has none of its nodes.** Chrome leaves the page out of its tree for a moment, and after a scroll. loupe reads up to 3 times, then gives a warning.

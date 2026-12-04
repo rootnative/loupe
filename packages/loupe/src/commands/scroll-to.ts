@@ -19,13 +19,16 @@ const DEFAULT_MAX_SCROLLS = 20
 export const scrollToCommand = defineCommand({
   name: 'scroll-to',
   summary:
-    'Scroll until the element with a text, label or id is in view, and give its frame',
+    'Scroll until the element with a text, label, hint or id is in view, and give its frame',
   input: z.object({
     text: selectorFields.text.describe(
       'Scroll to the element with this text: the whole text, not a part.',
     ),
     label: selectorFields.label.describe(
       'Scroll to the element with this accessibility label (content-desc on Android).',
+    ),
+    hint: selectorFields.hint.describe(
+      'Scroll to the field with this hint: its placeholder, the whole hint.',
     ),
     id: selectorFields.id.describe(
       'Scroll to the element with this id: the resource-id on Android, or the part after ":id/"; the testID on iOS.',

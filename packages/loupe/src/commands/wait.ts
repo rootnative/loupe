@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
-import { describeElement, selectorFields, type Selector } from '../core/element'
+import {
+  describeElement,
+  selectorFields,
+  type Selector,
+  selectorsOf,
+} from '../core/element'
 import { LoupeError } from '../core/errors'
 import { round2 } from '../core/units'
 import {
@@ -61,6 +66,9 @@ export const waitCommand = defineCommand({
     label: selectorFields.label.describe(
       'Wait until an element with this accessibility label is on the screen.',
     ),
+    hint: selectorFields.hint.describe(
+      'Wait until a field with this hint (its placeholder, the whole hint) is on the screen.',
+    ),
     id: selectorFields.id.describe(
       'Wait until an element with this id is on the screen.',
     ),
@@ -78,17 +86,16 @@ export const waitCommand = defineCommand({
     device: deviceField,
   }),
   output: waitedSchema,
-  run: async ({ still, text, label, id, app, device, ...input }, context) => {
-    const selectors: Selector[] = [
-      ...(text === undefined ? [] : [{ by: 'text', value: text } as const]),
-      ...(label === undefined ? [] : [{ by: 'label', value: label } as const]),
-      ...(id === undefined ? [] : [{ by: 'id', value: id } as const]),
-    ]
+  run: async (
+    { still, text, label, hint, id, app, device, ...input },
+    context,
+  ) => {
+    const selectors: Selector[] = selectorsOf({ text, label, hint, id })
     const [selector] = selectors
     if ((still ? 1 : 0) + selectors.length !== 1) {
       throw new LoupeError(
         'invalid_input',
-        'Name one thing to wait for: still, or one of text, label and id.',
+        'Name one thing to wait for: still, or one of text, label, hint and id.',
       )
     }
     const options = {

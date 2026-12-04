@@ -242,13 +242,13 @@ Each finding gives the element and its numbers in dp.
 | `wait` | Wait until the screen keeps still, or until an element is on the screen. It works on an iOS simulator too, with `--app`. |
 | `rotate` | Turn the screen, and wait until it has turned. It works on an iOS simulator too, with `--app`. |
 | `theme` | Set the system theme to light or dark, and wait until the app shows it. When the app's probe keeps the other scheme, it gives `timeout` and puts the setting back. With no theme, read it, and the app's theme from its probe (`appTheme`). It works on an iOS simulator too: reading the setting needs nothing, reading the app's theme and setting need `--app`. |
-| `tap` | Tap one point, or the element with a text, label, or id. It works on an iOS simulator too, with `--app`. |
+| `tap` | Tap one point, or the element with a text, label, hint, or id. The hint is the placeholder of an empty field, as on a web page. It works on an iOS simulator too, with `--app`. |
 | `double-tap` | Tap one point or element twice. It works on an iOS simulator too, with `--app`. |
 | `hold` | Touch one point or element and hold it: a long press. It works on an iOS simulator too, with `--app`. |
 | `swipe` | Move one touch in a straight line from one point to another. It works on an iOS simulator too, with `--app`. |
 | `drag` | Touch, hold, move, hold, and lift, with a screenshot while the touch is down. It works on an iOS simulator too, with `--app`, but with no screenshot. |
 | `pinch` | Pinch or spread two fingers around a point or an element, and turn them. On an Android emulator only: a real device and an iOS simulator give `unsupported`. |
-| `scroll-to` | Scroll until the element with a text, label, or id is in view, and give its frame. It works on an iOS simulator too, with `--app`. |
+| `scroll-to` | Scroll until the element with a text, label, hint, or id is in view, and give its frame. It works on an iOS simulator too, with `--app`. |
 | `type` | Type text into the field that has the focus. It works on an iOS simulator too, with `--app`, and takes any text there. |
 | `key` | Press one key, for example `back`, `home`, or `enter`. On an iOS simulator, with `--app`: only home, enter, tab, space and delete. |
 | `dismiss` | Close the top layer over the app: the keyboard, a dialog, a menu or a sheet of the app, a system sheet, or the notification shade. On an iOS simulator, with `--app`: an alert of iOS or of the app, and the share sheet; not the keyboard, which iOS can't hide with a key. |

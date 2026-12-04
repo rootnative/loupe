@@ -25,6 +25,13 @@ export const selectorFields = {
     .describe(
       'Touch the element with this accessibility label (content-desc on Android).',
     ),
+  hint: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Touch the field with this hint: the placeholder that an empty field shows, the whole hint. For a field with no text or label, as on a web page.',
+    ),
   id: z
     .string()
     .min(1)
@@ -37,6 +44,7 @@ export const selectorFields = {
 export type Selector =
   | { by: 'text'; value: string }
   | { by: 'label'; value: string }
+  | { by: 'hint'; value: string }
   | { by: 'id'; value: string }
 
 export type TouchTarget =
@@ -48,33 +56,47 @@ interface TargetInput {
   y?: number
   text?: string
   label?: string
+  hint?: string
   id?: string
 }
 
-/** The elements that the input names, in the order text, label, id. */
-export function selectorsOf({ text, label, id }: TargetInput): Selector[] {
+/** The elements that the input names, in the order text, label, hint, id. */
+export function selectorsOf({
+  text,
+  label,
+  hint,
+  id,
+}: TargetInput): Selector[] {
   return [
     ...(text === undefined ? [] : [{ by: 'text', value: text } as const]),
     ...(label === undefined ? [] : [{ by: 'label', value: label } as const]),
+    ...(hint === undefined ? [] : [{ by: 'hint', value: hint } as const]),
     ...(id === undefined ? [] : [{ by: 'id', value: id } as const]),
   ]
 }
 
-/** The element that the input names: one of text, label and id. */
+/** The element that the input names: one of text, label, hint and id. */
 export function selectorOf(input: TargetInput): Selector {
   const [selector, ...more] = selectorsOf(input)
   if (!selector || more.length > 0) {
     throw new LoupeError(
       'invalid_input',
-      'Name one element: one of text, label and id.',
+      'Name one element: one of text, label, hint and id.',
     )
   }
   return selector
 }
 
 /** The point or the element that the input names. It must name one. */
-export function targetOf({ x, y, text, label, id }: TargetInput): TouchTarget {
-  const selectors = selectorsOf({ text, label, id })
+export function targetOf({
+  x,
+  y,
+  text,
+  label,
+  hint,
+  id,
+}: TargetInput): TouchTarget {
+  const selectors = selectorsOf({ text, label, hint, id })
   const hasPoint = x !== undefined || y !== undefined
   const [selector] = selectors
 
@@ -87,7 +109,7 @@ export function targetOf({ x, y, text, label, id }: TargetInput): TouchTarget {
   if (!hasPoint && selector && selectors.length === 1) return { selector }
   throw new LoupeError(
     'invalid_input',
-    'Name one target: a point (x and y), or one of text, label and id.',
+    'Name one target: a point (x and y), or one of text, label, hint and id.',
   )
 }
 
@@ -95,6 +117,7 @@ export const elementSchema = z.object({
   type: z.string(),
   text: z.string().optional(),
   label: z.string().optional(),
+  hint: z.string().optional(),
   id: z.string().optional(),
   frame: rectSchema.describe('In dp (pt on iOS).'),
 })
@@ -135,13 +158,13 @@ function notFound(all: readonly UiNode[], selector: Selector): LoupeError {
         ),
     ),
   ].slice(0, SUGGESTIONS)
-  const hint =
+  const nearby =
     close.length > 0
       ? ` Close ones: ${close.map((own) => JSON.stringify(own)).join(', ')}.`
       : ''
   return new LoupeError(
     'element_not_found',
-    `No element on the screen has the ${describeSelector(selector)}.${hint}`,
+    `No element on the screen has the ${describeSelector(selector)}.${nearby}`,
   )
 }
 
@@ -178,8 +201,8 @@ function onScreen(
   })
 }
 
-function toElement({ type, text, label, id, frame }: UiNode): Element {
-  return { type, text, label, id, frame }
+function toElement({ type, text, label, hint, id, frame }: UiNode): Element {
+  return { type, text, label, hint, id, frame }
 }
 
 /**
@@ -255,9 +278,16 @@ function findOnScreen(
 }
 
 /** A short name for an element in a summary line. */
-export function describeElement({ type, text, label, id }: Element): string {
+export function describeElement({
+  type,
+  text,
+  label,
+  hint,
+  id,
+}: Element): string {
   if (text) return JSON.stringify(text)
   if (label) return `label ${JSON.stringify(label)}`
+  if (hint) return `hint ${JSON.stringify(hint)}`
   if (id) return `#${id}`
   return type.slice(type.lastIndexOf('.') + 1)
 }
