@@ -9,6 +9,7 @@ import {
 import { type UiNode } from '../../core/ui'
 import { type Rect, rectFromPixels } from '../../core/units'
 import { browserOf, hasPageNodes } from '../../core/web'
+import { keepChromePage } from './chrome'
 import { type AndroidTarget } from './devices'
 import { toDisplayState } from './display'
 import { whileInFront } from './foreground'
@@ -32,6 +33,11 @@ export interface AndroidUi {
   nodes: UiNode[]
   /** Left out when the screen has no probe. */
   probe?: ProbeReading
+  /**
+   * Why Chrome's tree can have no web page, when loupe could turn no
+   * accessibility service on. Left out for each other screen.
+   */
+  pageWarning?: string
 }
 
 function frameOf(element: XmlElement, scale: number): Rect {
@@ -146,43 +152,63 @@ function readDump<T>(
   )
 }
 
+/** The reads for the page after loupe turns the service on, about 2 s each. */
+export const CHROME_PAGE_READS = 4
+
+/** Chrome's windows that can show a web page: not its first-run screens. */
+const CHROME_PAGE_WINDOW = /ChromeTabbedActivity|CustomTabActivity/
+
+async function readOnce(
+  target: AndroidTarget,
+  app?: string,
+): Promise<{ ui: AndroidUi; focus?: string }> {
+  const { value: output, display } = await whileInFront(target, app, () =>
+    dumpTree(target),
+  )
+  return { ui: treeOf(target, output, display), focus: display.focus }
+}
+
 /**
  * Reads the tree of the window in front with `uiautomator dump`, only while
  * `app` is in front (see `whileInFront`). uiautomator waits until the screen
  * keeps still, so an animation that never stops gives `not_idle`. The
  * probe's node isn't in the tree; its report is in `probe`.
+ *
+ * With a tab of Chrome in front and no node of the page in the tree, it
+ * turns an accessibility service on (`keepChromePage`), reads again until
+ * the page is there, up to `CHROME_PAGE_READS` reads, and puts the settings
+ * back. When it can't turn one on, `pageWarning` says why.
  */
 export async function readAndroidUi(
   target: AndroidTarget,
   app?: string,
 ): Promise<AndroidUi> {
-  const { value: output, display } = await whileInFront(target, app, () =>
-    dumpTree(target),
-  )
-  return treeOf(target, output, display)
-}
-
-/** The reads of a Chrome page with no page nodes, the first one included. */
-export const CHROME_PAGE_READS = 3
-
-/**
- * `readAndroidUi`, but with Chrome in front it reads again while the tree
- * has no nodes of the page, up to `CHROME_PAGE_READS` reads: Chrome leaves
- * the page out of its tree for a moment, and after a scroll (recorder
- * round 13). Each dump takes about 2 s, so it waits no more between reads.
- */
-export async function readAndroidPageUi(
-  target: AndroidTarget,
-  app?: string,
-): Promise<AndroidUi> {
-  let ui = await readAndroidUi(target, app)
-  for (let read = 1; read < CHROME_PAGE_READS; read++) {
-    const browser = browserOf(ui.app)
-    if (browser === undefined || hasPageNodes(ui.nodes, browser)) break
-    ui = await readAndroidUi(target, app)
+  const first = await readOnce(target, app)
+  let { ui } = first
+  if (
+    browserOf(ui.app) !== 'chrome' ||
+    hasPageNodes(ui.nodes, 'chrome') ||
+    !CHROME_PAGE_WINDOW.test(first.focus ?? '')
+  ) {
+    return ui
+  }
+  const kept = await keepChromePage(target)
+  if (!kept.on) return { ...ui, pageWarning: kept.why }
+  try {
+    for (let read = 0; read < CHROME_PAGE_READS; read++) {
+      ui = (await readOnce(target, app)).ui
+      if (browserOf(ui.app) !== 'chrome' || hasPageNodes(ui.nodes, 'chrome')) {
+        break
+      }
+    }
+  } finally {
+    await kept.restore()
   }
   return ui
 }
+
+/** As `readAndroidUi`: the name of the read of a screen that can be a web page. */
+export const readAndroidPageUi = readAndroidUi
 
 /**
  * Reads the tree with no foreground check. Use it only for a window that

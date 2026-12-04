@@ -75,6 +75,8 @@ export interface WebScreen {
   app?: string
   nodes: readonly UiNode[]
   probe?: ProbeReading
+  /** Why Chrome's tree can have no page, from the Android driver. */
+  pageWarning?: string
 }
 
 function* everyNode(nodes: readonly UiNode[]): Generator<UiNode> {
@@ -85,8 +87,9 @@ function* everyNode(nodes: readonly UiNode[]): Generator<UiNode> {
 }
 
 /**
- * Whether the tree holds the page. Chrome can leave the page out of the
- * tree for a moment, and after a scroll: then its tree has no WebView node.
+ * Whether the tree holds the page. With no accessibility service on,
+ * Chrome takes the page out of its tree: then the tree has no WebView
+ * node, or a WebView node with nothing in it (recorder round 14).
  */
 export function hasPageNodes(
   nodes: readonly UiNode[],
@@ -94,7 +97,9 @@ export function hasPageNodes(
 ): boolean {
   if (browser !== 'chrome') return true
   for (const node of everyNode(nodes)) {
-    if (node.type === CHROME_PAGE) return true
+    if (node.type === CHROME_PAGE && (node.children?.length ?? 0) > 0) {
+      return true
+    }
   }
   return false
 }
@@ -110,7 +115,7 @@ export function requirePageNodes(screen: WebScreen): void {
   if (browser === undefined || hasPageNodes(screen.nodes, browser)) return
   throw new LoupeError(
     'timeout',
-    "Chrome's tree had no node of the page, though loupe read it again: Chrome leaves the page out of its tree at times, also while it shows the page. loupe didn't check the screen, as the rules would take Chrome's bars for the page. Read the screen again, or open the link again.",
+    `Chrome's tree had no node of the page, so loupe didn't check the screen: the rules would take Chrome's bars for the page. ${screen.pageWarning ?? "Chrome takes a page out of its tree while no accessibility service is on; loupe turned one on, and the page still didn't come. Open the link again, then try again."}`,
   )
 }
 
@@ -204,7 +209,8 @@ export function webPageOf(
   warnings.push(
     hasPageNodes(screen.nodes, browser)
       ? "loupe can't find the page on the screen: the page shows no probe, and Chrome's WebView isn't on the screen."
-      : "Chrome's tree has no nodes of the page now. Chrome leaves the page out of its tree for a moment, and after a scroll. Read the screen again.",
+      : (screen.pageWarning ??
+          "Chrome's tree has no nodes of the page now: Chrome takes a page out of its tree while no accessibility service is on. loupe turned one on, and the page didn't come. Open the link again, then read the screen again."),
   )
   return { browser }
 }

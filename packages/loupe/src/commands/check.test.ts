@@ -7,6 +7,11 @@ import { type CommandContext } from '../core/context'
 import { encodePng } from '../core/png'
 import { runCommand } from '../core/run-command'
 import { byCommand, fakeContext, type FakeRun } from '../testing/fake-exec'
+import {
+  chromeDisplays,
+  pageServiceRuns,
+  settingsChanges,
+} from '../testing/chrome'
 import { recorded } from '../testing/fixtures'
 import { checkCommand } from './check'
 import { registry } from './index'
@@ -264,10 +269,9 @@ function chrome(
     byCommand({
       'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
       [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
-      [`${ADB} shell dumpsys window displays`]: recorded(
-        'api-36/none/rotation-0/settings/dumpsys-window-displays.txt',
-      ),
+      [`${ADB} shell dumpsys window displays`]: chromeDisplays(),
       [`${ADB} exec-out uiautomator dump /dev/tty`]: recorded(dump),
+      ...pageServiceRuns(),
       [`${ADB} exec-out screencap -p`]: recorded(
         'api-36/web/rnw/open/inset-defect.png',
       ),
@@ -309,7 +313,10 @@ describe('check of a Chrome page whose tree has no page node', () => {
     expect(result).toMatchObject({ ok: false, error: { code: 'timeout' } })
     expect(
       calls.filter((call) => call.args.includes('uiautomator')),
-    ).toHaveLength(3)
+    ).toHaveLength(5)
+    expect(settingsChanges(calls).at(-1)).toBe(
+      'put secure accessibility_enabled 0',
+    )
   })
 })
 

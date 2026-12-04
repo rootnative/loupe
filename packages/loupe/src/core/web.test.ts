@@ -63,7 +63,7 @@ function chrome(options: { probe?: ProbeReading; page?: boolean }): WebScreen {
     nodes: [
       node('android.widget.FrameLayout', WEB_VIEW, [
         page
-          ? node(CHROME_PAGE)
+          ? node(CHROME_PAGE, WEB_VIEW, [node('android.view.View')])
           : {
               type: 'android.widget.FrameLayout',
               label: 'Web View',
@@ -94,6 +94,11 @@ describe('hasPageNodes', () => {
 
   it('gives false for Chrome with no WebView', () => {
     expect(hasPageNodes(chrome({ page: false }).nodes, 'chrome')).toBe(false)
+  })
+
+  // Round 14: Chrome can keep the WebView node with nothing in it.
+  it('gives false for a WebView with nothing in it', () => {
+    expect(hasPageNodes([node(CHROME_PAGE)], 'chrome')).toBe(false)
   })
 
   it("gives true for Safari, whose tree doesn't show the page as a node", () => {
@@ -320,7 +325,7 @@ describe('checkedPageOf', () => {
     const checked = checkedPageOf(chrome({ probe: probe() }), [])
 
     expect(checked?.page.y).toBe(WEB_VIEW.y)
-    expect(checked?.nodes).toEqual([])
+    expect(checked?.nodes).toHaveLength(1)
   })
 
   it('gives undefined for an app, and with no page', () => {

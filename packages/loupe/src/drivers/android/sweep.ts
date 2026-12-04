@@ -13,13 +13,14 @@ import {
   notStill,
   takeScreenBefore,
 } from '../../core/wait'
-import { routeOfLink } from '../../core/link'
+import { isWebLink, routeOfLink } from '../../core/link'
 import { cropToPage } from '../../core/screenshot'
 import { browserOf } from '../../core/web'
 import { EXPO_GO } from '../../expo/expo-go'
 import { DEFAULT_PORT } from '../../expo/metro'
 import { directionOf, switchRtl } from '../../expo/rtl'
 import { forceStopAndroid } from './app-switch'
+import { keepChromePage, type KeptPage } from './chrome'
 import { windowPackage } from './foreground'
 import { checkAndroid } from './check'
 import { type AndroidTarget } from './devices'
@@ -88,6 +89,9 @@ export function androidSweepDriver(
   let lastUrl: string | undefined
   let lastProbe = false
   let shownTheme: SweepTheme | undefined
+  // The accessibility service that keeps a web page in Chrome's tree: on
+  // from the first web link to the end of the sweep.
+  let keptPage: KeptPage | undefined
 
   /** Opens the link in a stopped Expo Go, and waits for the app. */
   const openCold = (
@@ -150,6 +154,7 @@ export function androidSweepDriver(
     open: async (url, { cold, direction, probe = false }) => {
       lastUrl = url
       lastProbe = probe
+      if (isWebLink(url) && !keptPage) keptPage = await keepChromePage(target)
       // A cold Expo Go shows its loading screen, can lose the link, and the
       // app can show its first route before the one of the link.
       if (cold && app === EXPO_GO) {
@@ -251,6 +256,7 @@ export function androidSweepDriver(
       )
     },
     restore: async (look, changed) => [
+      ...(keptPage ? await orWarning(keptPage.restore) : []),
       ...(changed.orientation
         ? await orWarning(async () => {
             const now = (await readAndroidDisplay(target)).orientation

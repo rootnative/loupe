@@ -281,6 +281,11 @@ only the probe.
 - Outside Expo Go, `rtl` and `sweep --direction` write in the app's data on
   the device: React Native's forceRTL flag of the app. `rtl off`, or the end
   of the sweep, removes it.
+- For a web page in Chrome on an emulator, loupe can turn on an
+  accessibility service of the emulator (Select to Speak) while it reads
+  the page, because Chrome takes the page out of its tree with none on. It
+  puts the two settings back after the read, or at the end of a sweep. On a
+  real phone it changes no accessibility setting.
 
 ## License
 

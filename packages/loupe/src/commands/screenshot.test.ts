@@ -7,7 +7,8 @@ import { run } from '../cli/run'
 import { cropImage, decodePng } from '../core/png'
 import { runCommand } from '../core/run-command'
 import { byCommand, type FakeRun, fakeContext } from '../testing/fake-exec'
-import { recorded, recordedText } from '../testing/fixtures'
+import { chromeDisplays, pageServiceRuns } from '../testing/chrome'
+import { recorded } from '../testing/fixtures'
 import { pngHeader } from '../testing/png'
 import { registry } from './index'
 
@@ -281,21 +282,15 @@ describe('screenshot', () => {
 
 /**
  * Chrome in front on API 36, in portrait, with the probe app's web build
- * (recorder round 13). Round 13 kept no display dump, so the focus of the
- * recorded Settings dump changes to Chrome here.
+ * (recorder round 13).
  */
 function chrome36(dump = 'api-36/web/rnw/open/inset-defect.ui.xml') {
-  const displays = recordedText(
-    'api-36/none/rotation-0/settings/dumpsys-window-displays.txt',
-  ).replace(
-    /mCurrentFocus=Window\{(\S+) u0 [^}]+\}/,
-    'mCurrentFocus=Window{$1 u0 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity}',
-  )
   return fakeContext(
     byCommand({
       'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
       [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
-      [`${ADB} shell dumpsys window displays`]: { stdout: displays },
+      [`${ADB} shell dumpsys window displays`]: chromeDisplays(),
+      ...pageServiceRuns(),
       [`${ADB} exec-out screencap -p`]: recorded(
         'api-36/web/rnw/open/inset-defect.png',
       ),

@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { type UiNode } from '../../core/ui'
 import { byCommand, type FakeRun, fakeContext } from '../../testing/fake-exec'
+import {
+  chromeDisplays,
+  pageServiceRuns,
+  settingsChanges,
+} from '../../testing/chrome'
 import { API_LEVELS, recorded, recordedText } from '../../testing/fixtures'
 import { selectAndroidDevice } from './devices'
-import { CHROME_PAGE_READS, readAndroidPageUi, readAndroidUi } from './ui'
+import { CHROME_PAGE_READS, readAndroidUi } from './ui'
 
 const ADB = 'adb -s emulator-5554'
 const SCALE = 2.625
@@ -331,43 +336,76 @@ describe('readAndroidUi of a web page in Chrome', () => {
   )
 })
 
-describe('readAndroidPageUi', () => {
-  const PORTRAIT = 'none/rotation-0/settings/dumpsys-window-displays.txt'
-  // After a swipe, Chrome's tree had no nodes of the page (round 13).
+describe('readAndroidUi of a Chrome tab whose tree has no page', () => {
+  // After a swipe, Chrome's tree had no node of the page (round 13): with no
+  // accessibility service on, Chrome takes the page out (round 14).
   const NO_PAGE = recorded('api-36/web/rnw/bars/after.ui.xml')
   const PAGE = recorded('api-36/web/rnw/open/inset-defect.ui.xml')
+
+  function chromeTab(dump: FakeRun | readonly FakeRun[], kind = 'emulator') {
+    const { context, calls } = fakeContext(
+      byCommand({
+        'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+        [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+        [`${ADB} shell dumpsys window displays`]: chromeDisplays(),
+        [`${ADB} exec-out uiautomator dump /dev/tty`]: dump,
+        ...pageServiceRuns(),
+      }),
+    )
+    const target = async () => ({
+      ...(await selectAndroidDevice(context)),
+      kind: kind as 'emulator' | 'device',
+    })
+    return { calls, target }
+  }
 
   function dumpsOf(calls: readonly { args: string[] }[]): number {
     return calls.filter((call) => call.args.includes('uiautomator')).length
   }
 
-  it("reads again while Chrome's tree has no nodes of the page", async () => {
-    const { target, calls } = emulator(36, PORTRAIT, [NO_PAGE, PAGE])
+  it('turns the service on, reads the page, and puts the settings back', async () => {
+    const { target, calls } = chromeTab([NO_PAGE, PAGE])
 
-    const ui = await readAndroidPageUi(await target())
+    const ui = await readAndroidUi(await target())
 
     expect(ui.probe?.report?.route).toBe('/inset/defect')
     expect(dumpsOf(calls)).toBe(2)
+    expect(settingsChanges(calls)).toEqual([
+      expect.stringContaining('put secure enabled_accessibility_services'),
+      'put secure accessibility_enabled 1',
+      'delete secure enabled_accessibility_services',
+      'put secure accessibility_enabled 0',
+    ])
   })
 
-  it('stops after its last read, with no page', async () => {
-    const { target, calls } = emulator(36, PORTRAIT, [NO_PAGE])
+  it('stops after its last read with no page, with the settings back', async () => {
+    const { target, calls } = chromeTab([NO_PAGE])
 
-    const ui = await readAndroidPageUi(await target())
+    const ui = await readAndroidUi(await target())
 
-    expect(ui.app).toBe('com.android.chrome')
     expect(ui.probe).toBeUndefined()
-    expect(dumpsOf(calls)).toBe(CHROME_PAGE_READS)
+    expect(dumpsOf(calls)).toBe(1 + CHROME_PAGE_READS)
+    expect(settingsChanges(calls).at(-1)).toBe(
+      'put secure accessibility_enabled 0',
+    )
   })
 
-  it('reads once for a page in the tree, and for an app', async () => {
-    for (const { target, calls } of [
-      emulator(36, PORTRAIT, PAGE),
-      settings(36),
-    ]) {
-      await readAndroidPageUi(await target())
+  it('changes no setting on a real device, and says why', async () => {
+    const { target, calls } = chromeTab([NO_PAGE], 'device')
+
+    const ui = await readAndroidUi(await target(), 'com.android.chrome')
+
+    expect(ui.pageWarning).toContain('turn on an accessibility service')
+    expect(dumpsOf(calls)).toBe(1)
+    expect(settingsChanges(calls)).toEqual([])
+  })
+
+  it('reads once, with no setting, for a page in the tree and for an app', async () => {
+    for (const { target, calls } of [chromeTab(PAGE), settings(36)]) {
+      await readAndroidUi(await target())
 
       expect(dumpsOf(calls)).toBe(1)
+      expect(settingsChanges(calls)).toEqual([])
     }
   })
 })
