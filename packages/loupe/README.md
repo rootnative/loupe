@@ -46,12 +46,51 @@ loupe works with React Native apps. Pick the part for your app:
   example with `npx react-native run-android` or `npx react-native
   run-ios`, and start Metro with `npx react-native start`.
 
+- **The web build of the app, in a mobile browser.** Start the web dev
+  server with `npx expo start --web`, and give loupe the links of its
+  pages, such as `http://localhost:8081/settings`. The app id is the
+  browser: `com.android.chrome` on an Android emulator, and
+  `com.apple.mobilesafari` on an iOS simulator. See
+  [The web build](#the-web-build).
+
 Outside Expo Go, the app id is the app's package name on Android and its
 bundle id on iOS. To open a screen by a link, the app needs a link scheme.
 On Android, `rtl` and `sweep --direction` need a debug build.
 
 In each kind of app, render the [probe](#the-probe), so that loupe gets the
 app's own safe area and route.
+
+### The web build
+
+loupe checks the web build of a React Native app in Chrome on an Android
+emulator and in Safari on an iOS simulator. It works with react-native-web
+and with `@rootnative/web`.
+
+- **The dev server only.** The probe renders only in a development build,
+  so use the web dev server, not an export. With no probe, loupe finds the
+  page only in Chrome, and it can't wait for the route of a link.
+- **The page is the screen.** With a browser in front, `ui` gives the page
+  on the screen (`web`), `check` and `sweep` look only at the page's own
+  elements and measure against the page, and a screenshot holds the page
+  only. `--full` on `screenshot` gives the whole screen.
+- **The safe area is the page's** (`source: "page"`). A browser keeps its
+  page out of most insets. In Safari in landscape, the page reaches the
+  home indicator, so `inset` finds an element there.
+- **Chrome 85 or later.** The emulator image of API 30 has Chrome 83, which
+  shows a blank page for an Expo SDK 58 app. Use the image of API 36.
+- **On Android, loupe needs an accessibility service for a page.** Chrome
+  takes a page out of its accessibility tree while no service is on. On an
+  emulator, loupe turns on Select to Speak for the read, and puts the
+  settings back. On a real phone, turn a service on yourself.
+- **Give each control a role.** Chrome gives a `Pressable` with no
+  `accessibilityRole` as plain text. Then `touch-target` doesn't see it,
+  and `centred` can skip a title between such controls.
+- **`localhost` works on both.** On Android, `open-url` gives the port of a
+  `localhost` link to the device (`adb reverse`).
+- **Known limits.** In Safari, `overflow` doesn't find an element that the
+  page's edge cuts. In Chrome, `@rootnative/web` joins sibling texts into
+  one element, so a rule can't measure each text there. RTL
+  (`sweep --direction`, `rtl`) doesn't work for a page.
 
 ## Use it with an agent
 

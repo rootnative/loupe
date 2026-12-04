@@ -104,6 +104,14 @@ moment after it shows.
 
 Screen readers skip the view: TalkBack and VoiceOver don't read it.
 
+## The web build
+
+The probe also works in the web build of the app, on react-native-web and
+on `@rootnative/web`. Give it the route as in the app. On a page, its
+window is the page, and loupe finds the page on the screen from the
+probe's own place. It renders only on the web dev server: an export is a
+release build.
+
 ## Release builds
 
 `LoupeProbe` renders nothing unless `__DEV__` is true, so a release build

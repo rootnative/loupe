@@ -131,6 +131,49 @@ It doesn't drive an iPhone.
    user. On iOS, the flag turns only what React Native lays out, as in
    Expo Go (step 5 above).
 
+## The web build of an app
+
+loupe checks the web build of a React Native app in Chrome on an Android
+emulator and in Safari on an iOS simulator.
+
+1. The user runs the web dev server: `npx expo start --web` in the folder
+   of the app. loupe doesn't start it. An export has no probe: use the dev
+   server.
+2. Give `app` in each call: `com.android.chrome` on Android,
+   `com.apple.mobilesafari` on iOS.
+3. Open a page with `open-url` and its link, for example
+   `http://localhost:8081/settings`. On Android, loupe gives the port of a
+   `localhost` link to the device itself. Read `warnings` in the result:
+   - Chrome's first-run screens: tap the buttons that the warning names,
+     then open the link again.
+   - A Chrome older than 85: the page stays blank. Tell the user to use an
+     emulator with a newer Chrome, such as the image of API 36.
+4. Run `wait` with a `text` of the page, then `ui`. With a browser in
+   front, `ui` gives `web`: the browser, and `page`, the frame of the page
+   on the screen. The route in `probe` is the path of the link.
+5. Run `check`, or `sweep` with the links of the pages. The rules look only
+   at the page's own elements, and take the page as the screen. The safe
+   area has the source `page`. A `screenshot` holds the page only; give
+   `full` for the whole screen.
+
+What differs from an app:
+
+- A field with only a placeholder has no text and no label: name it with
+  `hint`.
+- On an Android emulator, loupe turns an accessibility service on for a
+  read of a page (Select to Speak), because Chrome takes the page out of
+  its tree with none on, and puts the settings back. When `check` gives
+  `timeout` and says that Chrome's tree had no node of the page, open the
+  link again. On a real phone, loupe turns none on: tell the user to turn
+  one on.
+- Chrome gives a touchable view with no role as plain text. Then
+  `touch-target` doesn't see it, and `centred` can skip a title between
+  such views. Tell the user to give each control an `accessibilityRole`.
+- In Safari, `overflow` doesn't find an element that the page's edge cuts.
+  Check that rule in Chrome.
+- The direction commands (`rtl`, `expo-rtl`, `sweep` with `direction`)
+  don't work for a page.
+
 ## Units
 
 - Each position and size is in dp (pt on iOS), from the top-left corner of
