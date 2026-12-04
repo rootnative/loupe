@@ -8,10 +8,11 @@ import {
 import { LoupeError } from '../../core/errors'
 import { type Image } from '../../core/png'
 import { decodeCapture } from '../../core/screenshot'
+import { checkedPageOf } from '../../core/web'
 import { type AndroidTarget } from './devices'
 import { insetsOfUi } from './insets'
 import { captureAndroid } from './screenshot'
-import { type AndroidUi, readAndroidUi } from './ui'
+import { type AndroidUi, readAndroidPageUi } from './ui'
 
 export interface CheckedAndroid {
   check: ScreenCheck
@@ -47,11 +48,15 @@ export async function checkAndroidUi(
       )
     }
   }
+  // A web page: the rules take the page as the screen, with its own nodes.
+  const pageWarnings: string[] = []
+  const page = checkedPageOf(ui, pageWarnings)
   const screen = {
     platform: 'android' as const,
     display: ui.display,
     app: ui.app,
-    nodes: ui.nodes,
+    nodes: page?.nodes ?? ui.nodes,
+    area: page?.page,
     direction: ui.probe?.report?.direction,
     hitSlops: ui.probe?.report?.hitSlops,
     hitSlopsCut: ui.probe?.report?.hitSlopsCut,
@@ -64,7 +69,9 @@ export async function checkAndroidUi(
       ...ui.display,
       app: ui.app,
       safeAreaSource: insets.source,
-      ...verdictOf(screen, results, insets.warnings),
+      ...verdictOf(screen, results, [
+        ...new Set([...insets.warnings, ...pageWarnings]),
+      ]),
       results,
     },
     ui,
@@ -80,6 +87,6 @@ export async function checkAndroid(
   options: CheckOptions = {},
   shot = false,
 ): Promise<CheckedAndroid> {
-  const ui = await readAndroidUi(target, app)
+  const ui = await readAndroidPageUi(target, app)
   return checkAndroidUi(target, app, ui, names, options, shot)
 }

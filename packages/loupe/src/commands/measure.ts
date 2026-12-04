@@ -79,9 +79,9 @@ export const measureCommand = defineCommand({
       .extend(elementMeasureSchema.shape)
       .extend({
         safeAreaSource: z
-          .enum(['probe', 'dumpsys', 'none'])
+          .enum(['probe', 'dumpsys', 'page', 'none'])
           .describe(
-            'Where the safe area comes from, as in `insets`. none: an iOS screen with no probe; then the safe area is the whole screen.',
+            'Where the safe area comes from, as in `insets`. none: an iOS screen with no probe; then the safe area is the whole screen. page: a web page, from its frame.',
           ),
       })
       .optional(),

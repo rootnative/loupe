@@ -1,8 +1,17 @@
 import { z } from 'zod'
 import { type DisplayState } from './display'
+import { NO_INSETS } from './insets'
 import { type ProbeReading } from './probe'
 import { rectSchema, type UiNode } from './ui'
-import { intersection, type Rect, round2 } from './units'
+import {
+  type Insets,
+  intersection,
+  type Rect,
+  rectBottom,
+  rectRight,
+  round2,
+  type Size,
+} from './units'
 
 /**
  * The browsers that loupe knows, by the app in front: a screen with one of
@@ -17,6 +26,16 @@ export type Browser = (typeof BROWSERS)[keyof typeof BROWSERS]
 
 /** The class of the node that holds a web page in Chrome's tree. */
 export const CHROME_PAGE = 'android.webkit.WebView'
+
+/** The XCUITest type of the nodes that hold a web page in Safari's tree. */
+export const SAFARI_PAGE = 'webView'
+
+/** A probe frame this close to the WebView's corner is at its corner, in dp. */
+const CORNER_TOLERANCE = 1
+
+function isPageNode(node: UiNode, browser: Browser): boolean {
+  return node.type === (browser === 'chrome' ? CHROME_PAGE : SAFARI_PAGE)
+}
 
 /** A zoom closer to 1 than this is rounding, not a zoom. */
 const ZOOM_TOLERANCE = 0.01
@@ -116,6 +135,25 @@ function pageOfProbe(
 }
 
 /**
+ * Chrome's WebView, when it starts at the corner of the page that the probe
+ * gives. The probe's window is in whole CSS px (786 for a WebView of 786.29
+ * dp, round 13), so the WebView's size is the exact one.
+ */
+function exactChromePage(page: Rect, screen: WebScreen): Rect | undefined {
+  if (browserOf(screen.app) !== 'chrome') return undefined
+  for (const node of everyNode(screen.nodes)) {
+    if (
+      node.type === CHROME_PAGE &&
+      Math.abs(node.frame.x - page.x) <= CORNER_TOLERANCE &&
+      Math.abs(node.frame.y - page.y) <= CORNER_TOLERANCE
+    ) {
+      return onScreen(node.frame, screen.display)
+    }
+  }
+  return undefined
+}
+
+/**
  * What loupe knows of a web target: the browser, and the page on the
  * screen. Undefined for a screen with no browser in front.
  */
@@ -128,7 +166,13 @@ export function webPageOf(
 
   const fromProbe =
     screen.probe && pageOfProbe(screen.probe, screen.display, warnings)
-  if (fromProbe) return { browser, page: fromProbe, pageSource: 'probe' }
+  if (fromProbe) {
+    return {
+      browser,
+      page: exactChromePage(fromProbe, screen) ?? fromProbe,
+      pageSource: 'probe',
+    }
+  }
 
   if (browser === 'safari') {
     warnings.push(
@@ -159,4 +203,85 @@ export function describeWebPage(web: WebPage, unit: string): string {
       ? "from the page's probe"
       : "from Chrome's WebView"
   return `Web page in ${name}: ${round2(x)}, ${round2(y)}, ${round2(width)} × ${round2(height)} ${unit} (${source})`
+}
+
+/**
+ * The nodes of the page alone: what Chrome's WebView or Safari's web views
+ * hold, with no browser bar and no web view node. Undefined when the tree
+ * has no page node.
+ */
+export function pageNodes(
+  nodes: readonly UiNode[],
+  browser: Browser,
+): UiNode[] | undefined {
+  let found = false
+  const inPage = (list: readonly UiNode[]): UiNode[] =>
+    list.flatMap((node) => {
+      const children = inPage(node.children ?? [])
+      if (isPageNode(node, browser)) return children
+      return [{ ...node, children: children.length > 0 ? children : undefined }]
+    })
+  const outside = (list: readonly UiNode[]): UiNode[] =>
+    list.flatMap((node) => {
+      if (!isPageNode(node, browser)) return outside(node.children ?? [])
+      found = true
+      return inPage(node.children ?? [])
+    })
+  const page = outside(nodes)
+  return found ? page : undefined
+}
+
+/**
+ * The safe area of a web page, as insets from the screen's edges (D8 and
+ * D8a of the plan): the page frame, then the probe's inset of each side
+ * where the page reaches the screen's edge. Where it doesn't, the browser
+ * keeps the page out of that side, so the probe's inset there isn't the
+ * page's (Safari in landscape gives 62 pt on the left and the right of a
+ * page that starts at 62 pt).
+ */
+export function pageSafeArea(
+  page: Rect,
+  size: Size,
+  probe: Insets = NO_INSETS,
+  tolerance = 0,
+): Insets {
+  const top = page.y
+  const left = page.x
+  const right = size.width - rectRight(page)
+  const bottom = size.height - rectBottom(page)
+  const at = (gap: number, inset: number) =>
+    gap <= tolerance ? Math.max(gap, 0) + inset : gap
+  return {
+    top: at(top, probe.top),
+    right: at(right, probe.right),
+    bottom: at(bottom, probe.bottom),
+    left: at(left, probe.left),
+  }
+}
+
+/** A web page as the rules see it: its frame, and its own nodes. */
+export interface CheckedPage {
+  page: Rect
+  nodes: UiNode[]
+}
+
+/**
+ * The page of a web target for the rules. Undefined for an app, and when
+ * loupe can't find the page or its nodes; then `warnings` says why, and
+ * the rules take the whole screen.
+ */
+export function checkedPageOf(
+  screen: WebScreen,
+  warnings: string[],
+): CheckedPage | undefined {
+  const web = webPageOf(screen, warnings)
+  if (!web?.page) return undefined
+  const nodes = pageNodes(screen.nodes, web.browser)
+  if (!nodes) {
+    warnings.push(
+      "loupe found the page's frame, but not the page in the tree, so the rules take the whole screen, the browser's bars too.",
+    )
+    return undefined
+  }
+  return { page: web.page, nodes }
 }

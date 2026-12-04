@@ -227,7 +227,9 @@ describe('readAndroidInsets', () => {
   })
 
   // Recorder round 13: the probe of a page in Chrome gives the page's insets.
-  it("gives the system's safe area on a web page in Chrome", async () => {
+  // The WebView is [0,275][1080,2339] px, and the page doesn't reach a
+  // screen edge, so the probe's insets don't count (D8a).
+  it('gives the safe area of a web page in Chrome: the page frame', async () => {
     const { target } = emulator(
       36,
       recorded('api-36/none/rotation-0/settings/dumpsys-window-displays.txt'),
@@ -236,8 +238,9 @@ describe('readAndroidInsets', () => {
 
     const reading = await readAndroidInsets(await target())
 
-    expect(reading).toMatchObject({ source: 'dumpsys', warnings: [] })
-    expect(reading.safeArea.top).toBeGreaterThan(0)
+    expect(reading).toMatchObject({ source: 'page', warnings: [] })
+    expectClose(reading.safeArea, dp(275, 0, 2400 - 2339, 0))
+    expect(reading.systemBars?.top).toBeGreaterThan(0)
   })
 
   it('warns when the app and the system differ at an edge', async () => {

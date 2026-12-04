@@ -10,6 +10,7 @@ import { LoupeError } from '../../core/errors'
 import { NO_INSETS } from '../../core/insets'
 import { type Image } from '../../core/png'
 import { decodeCapture } from '../../core/screenshot'
+import { checkedPageOf } from '../../core/web'
 import { type IosTarget } from '../select'
 import { insetsOfIosUi } from './insets'
 import { type RunnerClient } from './runner-client'
@@ -54,11 +55,13 @@ export async function checkIosUi(
   shot = false,
 ): Promise<CheckedIos> {
   let safeArea = NO_INSETS
+  let source: 'probe' | 'page' = 'probe'
   let warnings: string[] = []
   let noProbe: string | undefined
   try {
     const reading = insetsOfIosUi(target, ui)
     safeArea = reading.safeArea
+    source = reading.source === 'page' ? 'page' : 'probe'
     warnings = reading.warnings
   } catch (error) {
     if (!(error instanceof LoupeError && error.code === 'unsupported')) {
@@ -82,11 +85,15 @@ export async function checkIosUi(
       )
     }
   }
+  // A web page: the rules take the page as the screen, with its own nodes.
+  const pageWarnings: string[] = []
+  const page = checkedPageOf(ui, pageWarnings)
   const screen = {
     platform: 'ios' as const,
     display: ui.display,
     app: ui.app,
-    nodes: ui.nodes,
+    nodes: page?.nodes ?? ui.nodes,
+    area: page?.page,
     direction: ui.probe?.report?.direction,
     hitSlops: ui.probe?.report?.hitSlops,
     hitSlopsCut: ui.probe?.report?.hitSlopsCut,
@@ -102,8 +109,10 @@ export async function checkIosUi(
     check: {
       ...ui.display,
       app: ui.app,
-      safeAreaSource: noProbe ? 'none' : 'probe',
-      ...verdictOf(screen, results, warnings),
+      safeAreaSource: noProbe ? 'none' : source,
+      ...verdictOf(screen, results, [
+        ...new Set([...warnings, ...pageWarnings]),
+      ]),
       results,
     },
     ui,

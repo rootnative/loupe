@@ -320,7 +320,8 @@ describe('screenshot of a web page', () => {
     })
     const image = decodePng(await readFile(out))
     expect(image.width).toBe(1080)
-    expect(image.height).toBe(Math.round(786 * 2.625))
+    // The WebView, [0,275][1080,2339] px: Chrome's exact page.
+    expect(image.height).toBe(2339 - 275)
     expect(JSON.stringify(result)).not.toContain('"warnings"')
   })
 

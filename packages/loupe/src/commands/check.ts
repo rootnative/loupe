@@ -17,7 +17,7 @@ import { type DisplayState } from '../core/display'
 import { type ProbeReading } from '../core/probe'
 import { type Platform } from '../core/units'
 import { checkAndroidUi } from '../drivers/android/check'
-import { readAndroidUi } from '../drivers/android/ui'
+import { readAndroidPageUi } from '../drivers/android/ui'
 import { checkIosUi } from '../drivers/ios/check'
 import { requireIosApp } from '../drivers/ios/display'
 import { withRunner } from '../drivers/ios/runner'
@@ -178,7 +178,7 @@ export const checkCommand = defineCommand({
     const selected = await selectDevice(context, input.device)
     if (selected.platform === 'android') {
       const { target } = selected
-      const ui = await readAndroidUi(target, input.app)
+      const ui = await readAndroidPageUi(target, input.app)
       const mirrorOf =
         saved && mirrorOfFile
           ? otherDirection(mirrorOfFile, saved, ui, 'android')

@@ -12,9 +12,9 @@ export const insetsSchema = z.object({
 
 export const insetsReadingSchema = displaySchema.extend({
   source: z
-    .enum(['probe', 'dumpsys'])
+    .enum(['probe', 'dumpsys', 'page'])
     .describe(
-      'Where the safe area comes from: "probe" is the app\'s own numbers, from the <LoupeProbe /> on the screen; "dumpsys" is the system\'s, on Android only. On Android the system bars and the cutout always come from the system. On iOS loupe reads only the probe.',
+      'Where the safe area comes from: "probe" is the app\'s own numbers, from the <LoupeProbe /> on the screen; "dumpsys" is the system\'s, on Android only; "page" is a web page in a browser: the page\'s frame, and the probe\'s inset of each side where the page reaches the screen\'s edge. On Android the system bars and the cutout always come from the system. On iOS loupe reads only the probe.',
     ),
   safeArea: insetsSchema.describe(
     "Per edge, in dp: what a safe-area view gets. From the app's probe, or else the system bars and the cutout together.",

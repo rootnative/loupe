@@ -106,9 +106,9 @@ export type RuleResult = z.infer<typeof ruleResultSchema>
 export const screenCheckSchema = displaySchema.extend({
   app: z.string().optional().describe('The package of the window in the tree.'),
   safeAreaSource: z
-    .enum(['probe', 'dumpsys', 'none'])
+    .enum(['probe', 'dumpsys', 'page', 'none'])
     .describe(
-      "Where the safe area comes from, as in `insets`. none: an iOS screen with no probe, where the inset rule doesn't run.",
+      "Where the safe area comes from, as in `insets`. none: an iOS screen with no probe, where the inset rule doesn't run. page: a web page, where the rules take the page as the screen.",
     ),
   empty: z
     .boolean()
@@ -133,6 +133,11 @@ export interface ScreenTree {
   nodes: readonly UiNode[]
   /** The layout direction, from the probe. */
   direction?: 'ltr' | 'rtl'
+  /**
+   * The part of the screen that the rules take as the screen: the page of a
+   * web target, in dp. The whole screen when left out.
+   */
+  area?: Rect
 }
 
 /** One screen, as the rules see it. */
@@ -284,7 +289,7 @@ function edgesTouched(frame: Rect, area: Rect, screen: ScreenTree): Edge[] {
 }
 
 function screenRect(screen: ScreenTree): Rect {
-  return { x: 0, y: 0, ...screen.display.size }
+  return screen.area ?? { x: 0, y: 0, ...screen.display.size }
 }
 
 /**
@@ -743,9 +748,10 @@ function centringOf(
  */
 function cutByTree(frame: Rect, screen: CheckedScreen): boolean {
   const area = treeArea(screen)
+  const whole = screenRect(screen)
   const near = tolerance(screen)
-  const shortLeft = area.x > near
-  const shortRight = rectRight(area) < screen.display.size.width - near
+  const shortLeft = area.x > whole.x + near
+  const shortRight = rectRight(area) < rectRight(whole) - near
   return (
     (shortLeft && frame.x <= area.x + near) ||
     (shortRight && rectRight(frame) >= rectRight(area) - near)

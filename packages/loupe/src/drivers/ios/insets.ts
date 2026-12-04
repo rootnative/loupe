@@ -2,7 +2,7 @@ import { type CommandContext } from '../../core/context'
 import { LoupeError } from '../../core/errors'
 import { type InsetsReading } from '../../core/insets'
 import { round2 } from '../../core/units'
-import { browserOf } from '../../core/web'
+import { browserOf, pageSafeArea, webPageOf } from '../../core/web'
 import { type IosTarget } from '../select'
 import { requireIosApp } from './display'
 import { withRunner } from './runner'
@@ -19,12 +19,26 @@ const ADD_PROBE =
  * The safe area of the screen that `ui` read, from the app's probe. iOS
  * gives loupe no system numbers, so with no probe that has insets, it's
  * `unsupported`. A probe window that isn't the screen gives a warning: the
- * app can be a moment behind a rotate. Not on a web page, where the window
- * is the page.
+ * app can be a moment behind a rotate. On a web page, the safe area comes
+ * from the page's frame (`pageSafeArea`).
  */
 export function insetsOfIosUi(target: IosTarget, ui: IosUi): InsetsReading {
   const warnings = [...(ui.probe?.warnings ?? [])]
   const report = ui.probe?.report
+
+  // On a web page, the probe gives the page's insets, not the screen's.
+  if (browserOf(ui.app) !== undefined) {
+    const page = webPageOf(ui, warnings)?.page
+    if (page) {
+      const safeArea = pageSafeArea(
+        page,
+        ui.display.size,
+        report?.insets,
+        0.5 / ui.display.scale,
+      )
+      return { ...ui.display, source: 'page', safeArea, warnings }
+    }
+  }
   if (!report?.insets) {
     const why = !ui.probe
       ? `${ui.app} shows no probe`

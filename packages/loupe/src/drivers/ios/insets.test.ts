@@ -105,13 +105,77 @@ describe('readIosInsets', () => {
 })
 
 describe('insetsOfIosUi', () => {
-  // Recorder round 13: Safari in portrait, the page at y 62–740.
-  it("gives no window warning on a web page, where the window is the page's", () => {
-    const label =
-      'loupe:{"v":1,"insets":{"top":0,"right":0,"bottom":0,"left":0},"window":{"width":402,"height":678},"scale":3,"direction":"ltr","route":"/inset/defect"}'
-    const ui = { ...uiOf(treeWithProbe(label)), app: 'com.apple.mobilesafari' }
+  /** Safari with the probe of a page at `frame`, as round 13c recorded it. */
+  function safari(
+    frame: { x: number; y: number },
+    window: { width: number; height: number },
+    insets: string,
+    display: DisplayState,
+  ) {
+    const label = `loupe:{"v":1,"insets":${insets},"window":${JSON.stringify(window)},"scale":3,"direction":"ltr","route":"/inset/defect"}`
+    const tree = {
+      type: 'application',
+      frame: { x: 0, y: 0, ...display.size },
+      children: [
+        { type: 'other', label, frame: { ...frame, width: 1, height: 1 } },
+      ],
+    }
+    return {
+      display,
+      app: 'com.apple.mobilesafari',
+      ...iosTreeOf(tree, TARGET),
+    }
+  }
 
-    expect(insetsOfIosUi(TARGET, ui).warnings).toEqual([])
+  const NONE = '{"top":0,"right":0,"bottom":0,"left":0}'
+
+  it('gives the safe area of a web page from its frame, with no window warning', () => {
+    const ui = safari(
+      { x: 0, y: 62 },
+      { width: 402, height: 678 },
+      NONE,
+      PORTRAIT,
+    )
+
+    expect(insetsOfIosUi(TARGET, ui)).toMatchObject({
+      source: 'page',
+      safeArea: { top: 62, right: 0, bottom: 134, left: 0 },
+      warnings: [],
+    })
+  })
+
+  // Landscape: the page is at x 62–812, y 83–402. The probe's 62 pt sides
+  // don't count, as the page doesn't reach those edges; its bottom does.
+  it('counts the probe inset only where the page reaches the edge', () => {
+    const landscape: DisplayState = {
+      orientation: 'landscape-left',
+      size: { width: 874, height: 402 },
+      pixels: { width: 2622, height: 1206 },
+      scale: 3,
+    }
+    const ui = safari(
+      { x: 62, y: 83 },
+      { width: 750, height: 319 },
+      '{"top":0,"right":62,"bottom":21,"left":62}',
+      landscape,
+    )
+
+    expect(insetsOfIosUi(TARGET, ui).safeArea).toEqual({
+      top: 83,
+      right: 62,
+      bottom: 21,
+      left: 62,
+    })
+  })
+
+  it('warns of the window for an app', () => {
+    const ui = safari(
+      { x: 0, y: 62 },
+      { width: 402, height: 678 },
+      NONE,
+      PORTRAIT,
+    )
+
     expect(insetsOfIosUi(TARGET, { ...ui, app: EXPO_GO }).warnings).toEqual([
       expect.stringContaining('402 × 678 pt'),
     ])

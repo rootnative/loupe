@@ -5,8 +5,12 @@ import { type UiNode } from './ui'
 import {
   browserOf,
   CHROME_PAGE,
+  checkedPageOf,
   describeWebPage,
   hasPageNodes,
+  pageNodes,
+  pageSafeArea,
+  SAFARI_PAGE,
   webPageOf,
   type WebScreen,
 } from './web'
@@ -107,26 +111,39 @@ describe('webPageOf', () => {
     expect(warnings).toEqual([])
   })
 
-  it("takes the page from the probe's place and window, cut to the screen", () => {
+  it("takes the page from the probe's place, with the WebView's exact size", () => {
     const warnings: string[] = []
 
     expect(webPageOf(chrome({ probe: probe() }), warnings)).toEqual({
       browser: 'chrome',
       page: {
-        x: 0,
-        y: 275 / SCALE,
-        width: 1080 / SCALE,
-        height: expect.closeTo(786, 9),
+        ...WEB_VIEW,
+        width: expect.closeTo(WEB_VIEW.width, 9),
+        height: expect.closeTo(WEB_VIEW.height, 9),
       },
       pageSource: 'probe',
     })
     expect(warnings).toEqual([])
   })
 
+  it("takes the probe's window, cut to the screen, with no WebView at its corner", () => {
+    const moved = { ...probe(), frame: { x: 0, y: 200, width: 1, height: 1 } }
+
+    expect(webPageOf(chrome({ probe: moved }), [])?.page).toEqual({
+      x: 0,
+      y: 200,
+      width: 1080 / SCALE,
+      height: expect.closeTo(2400 / SCALE - 200, 9),
+    })
+  })
+
   it('scales a zoomed page to the screen, with a warning', () => {
     const warnings: string[] = []
 
-    const zoomed = probe(SCALE * 1.25, { width: 200, height: 300 })
+    const zoomed = {
+      ...probe(SCALE * 1.25, { width: 200, height: 300 }),
+      frame: { x: 0, y: 200, width: 1, height: 1 },
+    }
 
     const web = webPageOf(chrome({ probe: zoomed }), warnings)
 
@@ -201,5 +218,118 @@ describe('describeWebPage', () => {
     expect(describeWebPage({ browser: 'chrome' }, 'dp')).toBe(
       'Web page in Chrome: page frame unknown',
     )
+  })
+})
+
+describe('pageNodes', () => {
+  const text = (words: string, y: number): UiNode => ({
+    type: 'android.widget.TextView',
+    text: words,
+    frame: { x: 0, y, width: 100, height: 20 },
+  })
+
+  it("keeps what Chrome's WebView holds, with no toolbar and no WebView", () => {
+    const tree = [
+      node('android.widget.FrameLayout', WEB_VIEW, [
+        node('android.widget.EditText', {
+          x: 80,
+          y: 52,
+          width: 175,
+          height: 50,
+        }),
+        node(CHROME_PAGE, WEB_VIEW, [
+          node('android.view.View', WEB_VIEW, [text('Top start', 105)]),
+        ]),
+      ]),
+    ]
+
+    expect(pageNodes(tree, 'chrome')).toEqual([
+      {
+        type: 'android.view.View',
+        frame: WEB_VIEW,
+        children: [text('Top start', 105)],
+      },
+    ])
+  })
+
+  it("unwraps Safari's web views in each other", () => {
+    const screen = { x: 0, y: 0, width: 402, height: 874 }
+    const tree = [
+      node('other', screen, [
+        node(SAFARI_PAGE, screen, [
+          node(SAFARI_PAGE, screen, [text('Top start', 62)]),
+        ]),
+        node('toolbar', { x: 0, y: 796, width: 402, height: 44 }),
+      ]),
+    ]
+
+    expect(pageNodes(tree, 'safari')).toEqual([text('Top start', 62)])
+  })
+
+  it('gives undefined with no page node', () => {
+    expect(pageNodes(chrome({ page: false }).nodes, 'chrome')).toBeUndefined()
+  })
+})
+
+describe('pageSafeArea', () => {
+  const half = 0.5 / 3
+
+  it('gives the bars around the page, with no probe inset where the page stops short of the edge', () => {
+    // Safari in portrait (round 13): the page is at y 62–740.
+    expect(
+      pageSafeArea(
+        { x: 0, y: 62, width: 402, height: 678 },
+        { width: 402, height: 874 },
+        { top: 0, right: 0, bottom: 0, left: 0 },
+        half,
+      ),
+    ).toEqual({ top: 62, right: 0, bottom: 134, left: 0 })
+  })
+
+  // Safari in landscape (round 13c): the page is at x 62–812, y 83–402, and
+  // the probe gives 0/62/21/62. Only the bottom of the page reaches the
+  // screen's edge, so only its inset counts.
+  it('adds the probe inset only where the page reaches the edge', () => {
+    expect(
+      pageSafeArea(
+        { x: 62, y: 83, width: 750, height: 319 },
+        { width: 874, height: 402 },
+        { top: 0, right: 62, bottom: 21, left: 62 },
+        half,
+      ),
+    ).toEqual({ top: 83, right: 62, bottom: 21, left: 62 })
+  })
+
+  it('gives the page frame alone with no probe insets', () => {
+    expect(
+      pageSafeArea(WEB_VIEW, PORTRAIT.size, undefined, 0.5 / SCALE),
+    ).toEqual({
+      top: WEB_VIEW.y,
+      right: 0,
+      bottom: expect.closeTo(
+        PORTRAIT.size.height - WEB_VIEW.y - WEB_VIEW.height,
+        9,
+      ),
+      left: 0,
+    })
+  })
+})
+
+describe('checkedPageOf', () => {
+  it('gives the page and its own nodes', () => {
+    const checked = checkedPageOf(chrome({ probe: probe() }), [])
+
+    expect(checked?.page.y).toBe(WEB_VIEW.y)
+    expect(checked?.nodes).toEqual([])
+  })
+
+  it('gives undefined for an app, and with no page', () => {
+    const warnings: string[] = []
+
+    expect(
+      checkedPageOf({ ...chrome({}), app: 'host.exp.exponent' }, warnings),
+    ).toBeUndefined()
+    expect(checkedPageOf(chrome({ page: false }), warnings)).toBeUndefined()
+    expect(warnings).toHaveLength(1)
   })
 })

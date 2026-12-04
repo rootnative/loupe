@@ -252,6 +252,51 @@ describe('check', () => {
   })
 })
 
+/**
+ * The probe app's web build in Chrome on API 36, in portrait (recorder
+ * round 13). The `centred` rule needs the screenshot.
+ */
+function chrome(runtime: string) {
+  return fakeContext(
+    byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [`${ADB} shell dumpsys window displays`]: recorded(
+        'api-36/none/rotation-0/settings/dumpsys-window-displays.txt',
+      ),
+      [`${ADB} exec-out uiautomator dump /dev/tty`]: recorded(
+        `api-36/web/${runtime}/open/inset-defect.ui.xml`,
+      ),
+      [`${ADB} exec-out screencap -p`]: recorded(
+        'api-36/web/rnw/open/inset-defect.png',
+      ),
+    }),
+  )
+}
+
+// Round 13 gave inset (rnw: the WebView ends 0.76 dp inside the navigation
+// bar) and touch-target (Chrome's toolbar) findings. On a page, the rules
+// take the page as the screen, with its own nodes only.
+describe('check of a web page in Chrome', () => {
+  it.each(['rnw', 'rootnative'])(
+    'checks the page alone, on %s',
+    async (runtime) => {
+      const data = await checked(chrome(runtime).context, {
+        rules: 'inset,overflow,touch-target',
+      })
+
+      expect(data.safeAreaSource).toBe('page')
+      expect(
+        data.results.filter((result) => !result.passed).map((r) => r.rule),
+      ).toEqual([])
+      const touches = data.results.find(
+        (result) => result.rule === 'touch-target',
+      )
+      expect(touches?.checked).toBe(0)
+    },
+  )
+})
+
 describe('check --mirror-of', () => {
   const folder = mkdtempSync(path.join(tmpdir(), 'loupe-check-'))
   afterAll(() => rmSync(folder, { recursive: true, force: true }))
