@@ -22,13 +22,20 @@ on:
           - rnw
           - rootnative
         default: rnw
+      modes:
+        description: "a: round 14 (tabs, forced, service). b: round 14b (setting, keepalive, reload)"
+        type: choice
+        options:
+          - a
+          - b
+        default: b
 
 permissions:
   contents: read
 
 jobs:
   record:
-    name: Record (API ${{ inputs.api-level }}, ${{ inputs.runtime }})
+    name: Record (API ${{ inputs.api-level }}, ${{ inputs.runtime }}, ${{ inputs.modes }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -69,14 +76,14 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           disable-animations: true
-          script: node scripts/record-chrome-tree.mjs "${{ runner.temp }}/chrome-tree" ${{ inputs.runtime }}
+          script: node scripts/record-chrome-tree.mjs "${{ runner.temp }}/chrome-tree" ${{ inputs.runtime }} ${{ inputs.modes }}
 
       # A partial recording still helps, so it uploads after a failure too.
       - name: Upload the recording
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
-          name: chrome-tree-api-${{ inputs.api-level }}-${{ inputs.runtime }}
+          name: chrome-tree-api-${{ inputs.api-level }}-${{ inputs.runtime }}-${{ inputs.modes }}
           path: ${{ runner.temp }}/chrome-tree/
           retention-days: 14
           if-no-files-found: error
