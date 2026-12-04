@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { byCommand, type FakeRun, fakeContext } from '../../testing/fake-exec'
 import { recorded } from '../../testing/fixtures'
 import { selectAndroidDevice } from './devices'
-import { openUrlAndroid } from './open-url'
+import { localPortOf, openUrlAndroid } from './open-url'
 
 const ADB = 'adb -s emulator-5554'
 const VIEW = `${ADB} shell am start -W -a android.intent.action.VIEW -d`
+const SENDER = '--es com.android.browser.application_id loupe'
 
 function emulator(level: number, runs: Readonly<Record<string, FakeRun>>) {
   const api = `api-${level}`
@@ -24,7 +25,7 @@ describe('openUrlAndroid', () => {
     'opens a web page and gives the activity, on API %i',
     async (level) => {
       const { target } = emulator(level, {
-        [`${VIEW} 'https://example.com'`]: recorded(
+        [`${VIEW} 'https://example.com' ${SENDER}`]: recorded(
           `api-${level}/extra/am-start-https.txt`,
         ),
       })
@@ -37,6 +38,9 @@ describe('openUrlAndroid', () => {
           'com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity',
         launchState: level === 30 ? 'cold' : 'warm',
         totalTime: level === 30 ? 669 : 740,
+        warnings: [
+          expect.stringContaining('Chrome shows its first-run screens'),
+        ],
       })
     },
   )
@@ -79,7 +83,7 @@ describe('openUrlAndroid', () => {
 
   it('names the app when it does not open the link', async () => {
     const { target } = emulator(36, {
-      [`${VIEW} 'https://example.com' -p com.example.app`]: recorded(
+      [`${VIEW} 'https://example.com' ${SENDER} -p com.example.app`]: recorded(
         'api-36/extra/am-start-no-handler.txt',
       ),
     })
@@ -95,7 +99,7 @@ describe('openUrlAndroid', () => {
 
   it('gives the error line of another failure', async () => {
     const { target } = emulator(36, {
-      [`${VIEW} 'https://example.com'`]: {
+      [`${VIEW} 'https://example.com' ${SENDER}`]: {
         code: 1,
         stdout: 'Starting: Intent { }\nError: Activity class does not exist.\n',
       },
@@ -127,5 +131,42 @@ describe('openUrlAndroid', () => {
       openUrlAndroid(await selectAndroidDevice(context), 'https://example.com'),
     ).rejects.toMatchObject({ code: 'invalid_input' })
     expect(calls.some((call) => call.args.includes('am'))).toBe(false)
+  })
+})
+
+describe('openUrlAndroid of a web page on the computer', () => {
+  it('gives the port to the device first, then opens the link', async () => {
+    const url = 'http://localhost:8081/inset/defect'
+    const { target, calls } = emulator(36, {
+      [`${ADB} reverse tcp:8081 tcp:8081`]: {},
+      [`${VIEW} '${url}' ${SENDER}`]: recorded(
+        'api-36/extra/am-start-https.txt',
+      ),
+    })
+
+    const opened = await openUrlAndroid(await target(), url)
+
+    expect(opened.reversed).toBe(8081)
+    const order = calls
+      .map((call) => call.args.join(' '))
+      .filter((args) => args.includes('reverse') || args.includes('am start'))
+    expect(order).toEqual([
+      expect.stringContaining('reverse tcp:8081'),
+      expect.stringContaining('am start'),
+    ])
+  })
+})
+
+describe('localPortOf', () => {
+  it.each([
+    ['http://localhost:8081/inset/defect', 8081],
+    ['https://127.0.0.1:19000', 19000],
+    ['http://[::1]:8081/', 8081],
+    ['http://localhost/', undefined],
+    ['https://example.com:8081/', undefined],
+    ['exp://127.0.0.1:8081', undefined],
+    ['loupeprobe://inset/defect', undefined],
+  ])('gives %j: %j', (url, port) => {
+    expect(localPortOf(url)).toBe(port)
   })
 })

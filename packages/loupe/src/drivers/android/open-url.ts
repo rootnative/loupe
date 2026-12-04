@@ -3,6 +3,42 @@ import { shellQuote } from './adb'
 import { type AndroidTarget } from './devices'
 import { parseAmStart } from './parse'
 
+/**
+ * The extra that names the app that sends a web link. Chrome opens each
+ * link with the same id in the same tab, so a sweep doesn't leave a tab
+ * per link (round 13: 5, then 10 tabs).
+ */
+export const APPLICATION_ID_EXTRA = 'com.android.browser.application_id'
+export const APPLICATION_ID = 'loupe'
+
+/** The hosts of the computer, as a device reaches them through `adb reverse`. */
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/** Chrome's first-run screens come in this activity, not the page. */
+const CHROME_FIRST_RUN =
+  'com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity'
+
+/** True for a link that a browser opens: http or https. */
+export function isWebLink(url: string): boolean {
+  return /^https?:/i.test(url)
+}
+
+/**
+ * The port of a web link to the computer, for `adb reverse`: only when the
+ * link names it. Undefined for another host, or no port.
+ */
+export function localPortOf(url: string): number | undefined {
+  if (!isWebLink(url)) return undefined
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return undefined
+  }
+  if (!LOCAL_HOSTS.has(parsed.hostname) || parsed.port === '') return undefined
+  return Number(parsed.port)
+}
+
 export interface OpenedUrl {
   url: string
   /** `package/activity` */
@@ -11,12 +47,18 @@ export interface OpenedUrl {
   launchState?: string
   /** Milliseconds, as Android measured the start. */
   totalTime?: number
+  /** The port of the computer that loupe gave to the device, for a local web link. */
+  reversed?: number
+  /** For example, Chrome's first-run screens in front of the page. */
+  warnings?: string[]
 }
 
 /**
  * Opens a link with `am start -W`, which waits until the activity has
  * started. With `app`, only that app can open the link. A real device needs
- * `app`, so a link can't open one of the user's other apps.
+ * `app`, so a link can't open one of the user's other apps. A web link
+ * names loupe as the app that sends it, so Chrome reuses one tab; a web
+ * link to `localhost` with a port first gives that port to the device.
  */
 export async function openUrlAndroid(
   target: AndroidTarget,
@@ -30,6 +72,11 @@ export async function openUrlAndroid(
     )
   }
 
+  // A web link to the computer: the device reaches its port through adb.
+  const reversed = localPortOf(url)
+  if (reversed !== undefined) {
+    await target.adb.run(['reverse', `tcp:${reversed}`, `tcp:${reversed}`])
+  }
   const result = await target.adb.result([
     'shell',
     'am',
@@ -39,6 +86,7 @@ export async function openUrlAndroid(
     'android.intent.action.VIEW',
     '-d',
     shellQuote(url),
+    ...(isWebLink(url) ? ['--es', APPLICATION_ID_EXTRA, APPLICATION_ID] : []),
     ...(app ? ['-p', app] : []),
   ])
   const start = parseAmStart(
@@ -61,10 +109,18 @@ export async function openUrlAndroid(
         : `am start failed on ${target.serial} with exit code ${result.code}.`,
     )
   }
+  const warnings =
+    start.activity === CHROME_FIRST_RUN
+      ? [
+          'Chrome shows its first-run screens, not the page. Tap "Use without an account" or "Accept & continue", then "No thanks" (tap --text), then open the link again.',
+        ]
+      : undefined
   return {
     url,
     activity: start.activity,
     launchState: start.launchState?.toLowerCase(),
     totalTime: start.totalTime,
+    reversed,
+    warnings,
   }
 }

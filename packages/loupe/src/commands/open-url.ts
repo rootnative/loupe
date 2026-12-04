@@ -38,6 +38,18 @@ export const openUrlCommand = defineCommand({
       .number()
       .optional()
       .describe('Milliseconds, as Android measured the start.'),
+    reversed: z
+      .number()
+      .optional()
+      .describe(
+        'On Android, for a web link to localhost with a port: the port that loupe gave to the device with adb reverse.',
+      ),
+    warnings: z
+      .array(z.string())
+      .optional()
+      .describe(
+        "For example, Chrome's first-run screens in front of the page. Left out when there is none.",
+      ),
     alert: z
       .string()
       .optional()
@@ -69,15 +81,18 @@ export const openUrlCommand = defineCommand({
       return { ...opened, waited }
     })
   },
-  format: ({ url, activity, launchState, totalTime, waited }) =>
-    withWaited(
-      [
-        `Opened ${url}`,
-        ...(activity ? [`in ${activity}`] : []),
-        ...(launchState && totalTime !== undefined
-          ? [`(${launchState}, ${totalTime} ms)`]
-          : []),
-      ].join(' '),
-      waited,
-    ),
+  format: ({ url, activity, launchState, totalTime, warnings, waited }) =>
+    [
+      withWaited(
+        [
+          `Opened ${url}`,
+          ...(activity ? [`in ${activity}`] : []),
+          ...(launchState && totalTime !== undefined
+            ? [`(${launchState}, ${totalTime} ms)`]
+            : []),
+        ].join(' '),
+        waited,
+      ),
+      ...(warnings ?? []).map((warning) => `Warning: ${warning}`),
+    ].join('\n'),
 })

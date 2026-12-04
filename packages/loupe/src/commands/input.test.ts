@@ -49,13 +49,13 @@ describe('type, key and open-url', () => {
   it('open-url prints the activity and the start time', async () => {
     expect(
       await runCli(['open-url', 'https://example.com'], {
-        [`${ADB} shell am start -W -a android.intent.action.VIEW -d 'https://example.com'`]:
+        [`${ADB} shell am start -W -a android.intent.action.VIEW -d 'https://example.com' --es com.android.browser.application_id loupe`]:
           recorded('api-36/extra/am-start-https.txt'),
       }),
     ).toMatchObject({
       code: 0,
       out: [
-        'Opened https://example.com in com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity (warm, 740 ms)',
+        'Opened https://example.com in com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity (warm, 740 ms)\nWarning: Chrome shows its first-run screens, not the page. Tap "Use without an account" or "Accept & continue", then "No thanks" (tap --text), then open the link again.',
       ],
     })
   })

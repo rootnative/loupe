@@ -181,6 +181,18 @@ const frameText = (frame) =>
   frame ? `${frame.x},${frame.y} ${frame.width}×${frame.height}` : 'no frame'
 
 /** The nodes of loupe's `ui` that look like the browser's bars. */
+/**
+ * The browser's tab count, from the label of its tab button (Chrome: "See
+ * 3 tabs"): since MW.3g, Chrome should keep one tab for loupe's links.
+ */
+function tabsOf(ui) {
+  if (!ui?.ok) return []
+  const labels = everyNode(ui.data.nodes)
+    .map((node) => node.label ?? '')
+    .filter((label) => /\btabs?\b/i.test(label))
+  return [`tabs: ${labels.length ? labels.join(' | ') : 'no tab button found'}`]
+}
+
 function barsOf(ui) {
   if (!ui?.ok) return [`bars: no ui (${ui?.error?.code ?? 'none'})`]
   const bars = everyNode(ui.data.nodes).filter((node) =>
@@ -735,7 +747,7 @@ async function recordRuntime(runtime, first) {
     report(
       path.join(secondDir, 'summary.txt'),
       `${runtime.name}: second link`,
-      [...second.lines, ...barsOf(second.ui)],
+      [...second.lines, ...tabsOf(second.ui), ...barsOf(second.ui)],
     )
   } finally {
     await stopMetro(metro)

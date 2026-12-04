@@ -218,7 +218,7 @@ describe('the wait options of the actions', () => {
 
   it('open-url --wait-text waits for the text, then --wait-still', async () => {
     const { context } = emulator36(undefined, [NOT_IDLE, TREE], {
-      [`${ADB} shell am start -W -a android.intent.action.VIEW -d 'https://example.com'`]:
+      [`${ADB} shell am start -W -a android.intent.action.VIEW -d 'https://example.com' --es com.android.browser.application_id loupe`]:
         recorded('api-36/extra/am-start-https.txt'),
     })
 
