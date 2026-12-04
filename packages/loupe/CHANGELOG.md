@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+## [0.0.0-alpha.8] - 2026-12-04
+
+loupe checks the web build of a React Native app: in Chrome on an Android emulator, and in Safari on an iOS simulator. With a browser in front, the page is the screen for `ui`, `check`, `sweep` and `screenshot`. It works with react-native-web and with `@rootnative/web`; the README's part "The web build" says what it needs, and its known limits.
+
 ### Added
 
 - **The README and the skill say how to check the web build of an app.** A new part, "The web build", says what loupe needs (the web dev server, Chrome 85 or later, a role on each control), what differs on a page (the page is the screen, the page's safe area, screenshots of the page), and the known limits. The skill has the steps for an agent.
@@ -194,7 +198,8 @@ loupe drives an Android emulator or device, measures each screen of your app in 
 - **The device:** `devices`, `open-url`, `rotate`, `theme`, `background`, `foreground`, and `dismiss`. `dismiss` closes a system sheet, a dialog, the keyboard, or an overlay of your app.
 - **The probe:** when your app renders `<LoupeProbe />` from `@rootnative/loupe-probe`, `insets` and the rules use the app's own safe area.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.7...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.8...HEAD
+[0.0.0-alpha.8]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.8
 [0.0.0-alpha.7]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.7
 [0.0.0-alpha.6]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.6
 [0.0.0-alpha.5]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.5

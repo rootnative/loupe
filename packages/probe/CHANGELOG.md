@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+## [0.0.0-alpha.8] - 2026-12-04
+
+The probe reports the `hitSlop` of a view that shows after its route opens. It also works in the web build of an app, on the web dev server: the README has a new part, "The web build".
+
 ### Fixed
 
 - **The probe reports the `hitSlop` of a view that shows after its route opens.** The probe read the views only after its own renders: when the route, the window or the colour scheme changed. A view that mounted later on the same route, such as a sheet, a menu or a row of chips, stayed out of the report, so loupe's touch-target rule gave it a false finding. Now the probe also reads the views 200 ms after React changes the app's views, at most once in that time.
@@ -52,7 +56,8 @@ No change since 0.0.0-alpha.1.
 - **`<LoupeProbe />`**. Render it once, inside your `SafeAreaProvider`. In development it gives loupe the safe-area insets, the window size, the scale, the layout direction, the colour scheme, and the `route` that you pass. It renders nothing in a release build.
 - Peer dependencies: `react` 18 or later, `react-native` 0.73 or later, and `react-native-safe-area-context` 4 or later.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.7...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.8...HEAD
+[0.0.0-alpha.8]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.8
 [0.0.0-alpha.7]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.7
 [0.0.0-alpha.6]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.6
 [0.0.0-alpha.5]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.5
