@@ -105,6 +105,18 @@ describe('readIosInsets', () => {
 })
 
 describe('insetsOfIosUi', () => {
+  // Recorder round 13: Safari in portrait, the page at y 62–740.
+  it("gives no window warning on a web page, where the window is the page's", () => {
+    const label =
+      'loupe:{"v":1,"insets":{"top":0,"right":0,"bottom":0,"left":0},"window":{"width":402,"height":678},"scale":3,"direction":"ltr","route":"/inset/defect"}'
+    const ui = { ...uiOf(treeWithProbe(label)), app: 'com.apple.mobilesafari' }
+
+    expect(insetsOfIosUi(TARGET, ui).warnings).toEqual([])
+    expect(insetsOfIosUi(TARGET, { ...ui, app: EXPO_GO }).warnings).toEqual([
+      expect.stringContaining('402 × 678 pt'),
+    ])
+  })
+
   it('gives unsupported when the screen shows no probe', () => {
     expect(() => insetsOfIosUi(TARGET, uiOf(treeWithProbe()))).toThrow(
       expect.objectContaining({

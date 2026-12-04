@@ -6,11 +6,15 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Added
 
+- **`ui` says when the screen is a web page, and where the page is.** With Chrome or Safari in front, `ui` gives `web`: the browser, and the page's frame on the screen, in dp (pt on iOS). The frame comes from the page's probe, its place and its window. With no probe, Chrome's WebView gives it; Safari's tree doesn't, so loupe warns. A zoomed page gives a warning, and loupe scales the page's sizes by the zoom.
+- **`ui` gives `warnings`.** For example, a probe that loupe can't read, or a page that loupe can't find. It leaves the field out when there's none.
+- **`ui` reads a page in Chrome again when Chrome's tree has none of its nodes.** Chrome leaves the page out of its tree for a moment, and after a scroll. loupe reads up to 3 times, then gives a warning.
 - **`ui` gives the frame of the probe's own node.** The probe is a 1 × 1 view at the top-left of the view that holds it. `probeFrame` gives its place on the screen, in dp (pt on iOS). On a web page, that's the page's top-left corner, below or beside the browser's bars.
 
 ### Fixed
 
 - **loupe didn't find the probe of a web page in Chrome.** Chrome gives the probe's label as the text of its node, not as its content description, so `ui` showed the probe's label as a node and gave no probe report. Now loupe reads the probe from either one.
+- **On a web page, `insets` took the page for the screen.** The probe of a page gives the page's window and insets, not the screen's. On Android, `insets` now gives the system's safe area for a page in Chrome, with no warning that the app's safe area isn't the system's. On an iOS simulator, it no longer warns that the window isn't the screen.
 
 - **A sweep on a slow iOS simulator failed each link with `timeout`.** iOS asks "Open in “<app>”?" for the first link of a scheme, and loupe looked for that alert for 3 s only. When it showed later, it stayed open and held back each link of the sweep. Now the sweep also answers the alert while it waits for the route of a link.
 - **On an iOS simulator, the first link of a sweep could give `timeout` after loupe answered "Open in “<app>”?".** iOS closed the alert, but the link didn't reach the app, so the app stayed on its route. Now, when the probe still shows another route 3 s after loupe answers the alert, the sweep sends the link once more. iOS doesn't ask again for that scheme.

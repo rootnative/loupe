@@ -3,12 +3,16 @@ import { type UiNode } from '../../core/ui'
 import { byCommand, type FakeRun, fakeContext } from '../../testing/fake-exec'
 import { API_LEVELS, recorded, recordedText } from '../../testing/fixtures'
 import { selectAndroidDevice } from './devices'
-import { readAndroidUi } from './ui'
+import { CHROME_PAGE_READS, readAndroidPageUi, readAndroidUi } from './ui'
 
 const ADB = 'adb -s emulator-5554'
 const SCALE = 2.625
 
-function emulator(level: number, displayDump: string, dump: FakeRun) {
+function emulator(
+  level: number,
+  displayDump: string,
+  dump: FakeRun | readonly FakeRun[],
+) {
   const api = `api-${level}`
   const { context, calls } = fakeContext(
     byCommand({
@@ -325,4 +329,45 @@ describe('readAndroidUi of a web page in Chrome', () => {
       expect(page?.frame.y).toBe(frame.y)
     },
   )
+})
+
+describe('readAndroidPageUi', () => {
+  const PORTRAIT = 'none/rotation-0/settings/dumpsys-window-displays.txt'
+  // After a swipe, Chrome's tree had no nodes of the page (round 13).
+  const NO_PAGE = recorded('api-36/web/rnw/bars/after.ui.xml')
+  const PAGE = recorded('api-36/web/rnw/open/inset-defect.ui.xml')
+
+  function dumpsOf(calls: readonly { args: string[] }[]): number {
+    return calls.filter((call) => call.args.includes('uiautomator')).length
+  }
+
+  it("reads again while Chrome's tree has no nodes of the page", async () => {
+    const { target, calls } = emulator(36, PORTRAIT, [NO_PAGE, PAGE])
+
+    const ui = await readAndroidPageUi(await target())
+
+    expect(ui.probe?.report?.route).toBe('/inset/defect')
+    expect(dumpsOf(calls)).toBe(2)
+  })
+
+  it('stops after its last read, with no page', async () => {
+    const { target, calls } = emulator(36, PORTRAIT, [NO_PAGE])
+
+    const ui = await readAndroidPageUi(await target())
+
+    expect(ui.app).toBe('com.android.chrome')
+    expect(ui.probe).toBeUndefined()
+    expect(dumpsOf(calls)).toBe(CHROME_PAGE_READS)
+  })
+
+  it('reads once for a page in the tree, and for an app', async () => {
+    for (const { target, calls } of [
+      emulator(36, PORTRAIT, PAGE),
+      settings(36),
+    ]) {
+      await readAndroidPageUi(await target())
+
+      expect(dumpsOf(calls)).toBe(1)
+    }
+  })
 })

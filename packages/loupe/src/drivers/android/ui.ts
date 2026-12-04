@@ -8,6 +8,7 @@ import {
 } from '../../core/probe'
 import { type UiNode } from '../../core/ui'
 import { type Rect, rectFromPixels } from '../../core/units'
+import { browserOf, hasPageNodes } from '../../core/web'
 import { type AndroidTarget } from './devices'
 import { toDisplayState } from './display'
 import { whileInFront } from './foreground'
@@ -159,6 +160,28 @@ export async function readAndroidUi(
     dumpTree(target),
   )
   return treeOf(target, output, display)
+}
+
+/** The reads of a Chrome page with no page nodes, the first one included. */
+export const CHROME_PAGE_READS = 3
+
+/**
+ * `readAndroidUi`, but with Chrome in front it reads again while the tree
+ * has no nodes of the page, up to `CHROME_PAGE_READS` reads: Chrome leaves
+ * the page out of its tree for a moment, and after a scroll (recorder
+ * round 13). Each dump takes about 2 s, so it waits no more between reads.
+ */
+export async function readAndroidPageUi(
+  target: AndroidTarget,
+  app?: string,
+): Promise<AndroidUi> {
+  let ui = await readAndroidUi(target, app)
+  for (let read = 1; read < CHROME_PAGE_READS; read++) {
+    const browser = browserOf(ui.app)
+    if (browser === undefined || hasPageNodes(ui.nodes, browser)) break
+    ui = await readAndroidUi(target, app)
+  }
+  return ui
 }
 
 /**

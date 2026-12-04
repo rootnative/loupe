@@ -226,6 +226,20 @@ describe('readAndroidInsets', () => {
     })
   })
 
+  // Recorder round 13: the probe of a page in Chrome gives the page's insets.
+  it("gives the system's safe area on a web page in Chrome", async () => {
+    const { target } = emulator(
+      36,
+      recorded('api-36/none/rotation-0/settings/dumpsys-window-displays.txt'),
+      recorded('api-36/web/rnw/open/inset-defect.ui.xml'),
+    )
+
+    const reading = await readAndroidInsets(await target())
+
+    expect(reading).toMatchObject({ source: 'dumpsys', warnings: [] })
+    expect(reading.safeArea.top).toBeGreaterThan(0)
+  })
+
   it('warns when the app and the system differ at an edge', async () => {
     const dump = changedLabel(36, 'hole/rotation-1', (label) =>
       label.replace(/"left":[\d.]+/, '"left":0'),

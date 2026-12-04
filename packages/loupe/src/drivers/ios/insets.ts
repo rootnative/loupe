@@ -2,6 +2,7 @@ import { type CommandContext } from '../../core/context'
 import { LoupeError } from '../../core/errors'
 import { type InsetsReading } from '../../core/insets'
 import { round2 } from '../../core/units'
+import { browserOf } from '../../core/web'
 import { type IosTarget } from '../select'
 import { requireIosApp } from './display'
 import { withRunner } from './runner'
@@ -18,7 +19,8 @@ const ADD_PROBE =
  * The safe area of the screen that `ui` read, from the app's probe. iOS
  * gives loupe no system numbers, so with no probe that has insets, it's
  * `unsupported`. A probe window that isn't the screen gives a warning: the
- * app can be a moment behind a rotate.
+ * app can be a moment behind a rotate. Not on a web page, where the window
+ * is the page.
  */
 export function insetsOfIosUi(target: IosTarget, ui: IosUi): InsetsReading {
   const warnings = [...(ui.probe?.warnings ?? [])]
@@ -37,9 +39,12 @@ export function insetsOfIosUi(target: IosTarget, ui: IosUi): InsetsReading {
 
   const { size } = ui.display
   const { window } = report
+  // On a web page, the probe's window is the page, which the browser's
+  // bars make smaller than the screen.
   if (
-    Math.abs(window.width - size.width) > TOLERANCE ||
-    Math.abs(window.height - size.height) > TOLERANCE
+    browserOf(ui.app) === undefined &&
+    (Math.abs(window.width - size.width) > TOLERANCE ||
+      Math.abs(window.height - size.height) > TOLERANCE)
   ) {
     warnings.push(
       `The app's probe gives a window of ${round2(window.width)} × ${round2(window.height)} pt, but the screen is ${round2(size.width)} × ${round2(size.height)} pt. The app can be a moment behind a rotate: read again.`,

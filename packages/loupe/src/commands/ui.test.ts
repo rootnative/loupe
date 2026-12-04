@@ -25,7 +25,43 @@ function emulator36() {
   )
 }
 
+/** Chrome on API 36 with the probe app's web build (recorder round 13). */
+function chrome36() {
+  return fakeContext(
+    byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [`${ADB} shell dumpsys window displays`]: recorded(
+        'api-36/none/rotation-0/settings/dumpsys-window-displays.txt',
+      ),
+      [`${ADB} exec-out uiautomator dump /dev/tty`]: recorded(
+        'api-36/web/rnw/open/inset-defect.ui.xml',
+      ),
+    }),
+  )
+}
+
 describe('ui', () => {
+  it('gives the web page of a browser in front', async () => {
+    const { context } = chrome36()
+
+    const result = await runCommand(registry, 'ui', {}, context)
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        app: 'com.android.chrome',
+        probe: { route: '/inset/defect' },
+        web: {
+          browser: 'chrome',
+          page: { x: 0, y: 275 / 2.625 },
+          pageSource: 'probe',
+        },
+      },
+    })
+    expect(JSON.stringify(result)).not.toContain('"warnings"')
+  })
+
   it('gives a result that its output schema accepts', async () => {
     const { context } = emulator36()
 

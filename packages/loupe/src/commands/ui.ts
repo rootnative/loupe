@@ -5,7 +5,8 @@ import { describeDisplay, displaySchema } from '../core/display'
 import { writeOutputFile } from '../core/output-file'
 import { describeProbe, probeReportSchema } from '../core/probe'
 import { describeUiTree, rectSchema, uiNodeSchema } from '../core/ui'
-import { readAndroidUi } from '../drivers/android/ui'
+import { describeWebPage, webPageOf, webSchema } from '../core/web'
+import { readAndroidPageUi } from '../drivers/android/ui'
 import { uiIos } from '../drivers/ios/ui'
 import { selectDevice } from '../drivers/select'
 
@@ -47,6 +48,17 @@ export const uiCommand = defineCommand({
       .describe(
         "The frame of the probe's own node, in dp (pt on iOS). The probe sits at the top-left of the view that holds it: on a web page, at the page's top-left. Left out when the screen shows no probe.",
       ),
+    web: webSchema
+      .optional()
+      .describe(
+        'Left out for an app. With a browser in front, the screen is a web page: the browser, and the page on the screen.',
+      ),
+    warnings: z
+      .array(z.string())
+      .optional()
+      .describe(
+        "What can make the result wrong, such as a probe that loupe can't read, or a page that loupe can't find. Left out when there is none.",
+      ),
     file: z
       .string()
       .optional()
@@ -56,14 +68,18 @@ export const uiCommand = defineCommand({
     const selected = await selectDevice(context, device)
     const ui =
       selected.platform === 'android'
-        ? await readAndroidUi(selected.target, app)
+        ? await readAndroidPageUi(selected.target, app)
         : await uiIos(context, selected.target, app)
+    const warnings = [...(ui.probe?.warnings ?? [])]
+    const web = webPageOf(ui, warnings)
     const data = {
       ...ui.display,
       app: ui.app,
       nodes: ui.nodes,
       probe: ui.probe?.report,
       probeFrame: ui.probe?.frame,
+      web,
+      warnings: warnings.length > 0 ? warnings : undefined,
     }
     if (out === undefined) return data
     const file = await writeOutputFile(out, Buffer.from(JSON.stringify(data)))
@@ -73,6 +89,8 @@ export const uiCommand = defineCommand({
     [
       ui.app ? `${describeDisplay(ui)}, ${ui.app}` : describeDisplay(ui),
       ...(ui.probe ? [describeProbe(ui.probe, ui.unit)] : []),
+      ...(ui.web ? [describeWebPage(ui.web, ui.unit ?? 'dp')] : []),
+      ...(ui.warnings ?? []).map((warning) => `Warning: ${warning}`),
       ...describeUiTree(ui.nodes),
       ...(ui.file ? [`Saved ${ui.file}`] : []),
     ].join('\n'),

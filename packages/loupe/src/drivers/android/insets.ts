@@ -14,6 +14,7 @@ import {
   round2,
   type Size,
 } from '../../core/units'
+import { browserOf } from '../../core/web'
 import { type AndroidTarget } from './devices'
 import { dumpWindowDisplays, toDisplayState, windowDisplayOf } from './display'
 import { type InsetSource, parseWindowInsets } from './parse'
@@ -120,6 +121,8 @@ const SYSTEM_NUMBERS = "These are the system's insets."
 
 interface FoundProbe {
   display: DisplayState
+  /** The package of the window in the tree. */
+  app?: string
   probe?: ProbeReading
 }
 
@@ -140,7 +143,7 @@ async function findProbe(
   }
   try {
     const ui = await readAndroidUi(target, app)
-    return { display: ui.display, probe: ui.probe }
+    return { display: ui.display, app: ui.app, probe: ui.probe }
   } catch (error) {
     if (error instanceof LoupeError && error.code === 'not_idle') {
       warnings.push(
@@ -194,7 +197,11 @@ export function insetsOfUi(
   target: AndroidTarget,
   ui: AndroidUi,
 ): Promise<InsetsReading> {
-  return combineInsets(target, { display: ui.display, probe: ui.probe }, [])
+  return combineInsets(
+    target,
+    { display: ui.display, app: ui.app, probe: ui.probe },
+    [],
+  )
 }
 
 async function combineInsets(
@@ -210,6 +217,10 @@ async function combineInsets(
     )
   }
 
+  // On a web page, the probe gives the page's insets, not the screen's.
+  if (browserOf(found?.app) !== undefined) {
+    return { ...system, source: 'dumpsys', warnings }
+  }
   warnings.push(...(found?.probe?.warnings ?? []))
   const report = found?.probe?.report
   if (report && !report.insets) {
