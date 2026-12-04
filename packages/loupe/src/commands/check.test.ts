@@ -318,6 +318,36 @@ describe('check of a bar that ends at the edge of a web page', () => {
   })
 })
 
+// Round 14, on @rootnative/web: the fixed twin of the overflow pattern is a
+// carousel, whose third card ends at the page's edge. Chrome gives the
+// carousel as a scrollable android.view.View, with no axis.
+describe('check of a carousel on a web page', () => {
+  it('takes no card of a row that scrolls for cut', async () => {
+    const { context } = chrome(
+      'rootnative',
+      'api-36/web/rootnative/overflow/fixed.ui.xml',
+    )
+
+    const data = await checked(context, { rules: 'overflow' })
+
+    expect(data.results[0]).toMatchObject({ passed: true, findings: [] })
+  })
+
+  // The defect's row of six texts comes from this runtime as one element,
+  // "FirstSecondThirdFourthFifthSixth", so no rule can see its cut text:
+  // the finding that this page gave before was the carousel's.
+  it("can't see the defect where the runtime joins the row's texts", async () => {
+    const { context } = chrome(
+      'rootnative',
+      'api-36/web/rootnative/overflow/defect.ui.xml',
+    )
+
+    const data = await checked(context, { rules: 'overflow' })
+
+    expect(data.results[0]).toMatchObject({ passed: true, findings: [] })
+  })
+})
+
 describe('check of a Chrome page whose tree has no page node', () => {
   // After a swipe, Chrome's tree had no node of the page (round 13); in a
   // sweep that happens on about 40 % of the screens (CI 47315379180).

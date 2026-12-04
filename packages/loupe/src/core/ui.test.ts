@@ -65,6 +65,39 @@ describe('scrollAxisOf', () => {
     expect(scrollAxisOf(node('android.widget.ScrollView'), 'android')).toBe('y')
   })
 
+  // Chrome gives a scroll view of a web page as android.view.View, along
+  // either axis (round 14: the carousel of the probe app's overflow page).
+  it('reads the axis of a web scroll view from its row of content', () => {
+    const item = (x: number, y: number, width = 140): UiNode => ({
+      type: 'android.widget.TextView',
+      text: 'Card',
+      frame: { x, y, width, height: 80 },
+    })
+    const view = (children: UiNode[]): UiNode => ({
+      type: 'android.view.View',
+      scrollable: true,
+      frame: { x: 0, y: 232, width: 411, height: 80 },
+      children: [
+        {
+          type: 'android.view.View',
+          frame: { x: 0, y: 232, width: 411, height: 80 },
+          children,
+        },
+      ],
+    })
+    const row = view([
+      item(0, 232),
+      item(152, 232),
+      item(304, 232, 107),
+      item(0, 0, 0),
+    ])
+    const column = view([item(0, 232), item(0, 320), item(0, 408)])
+
+    expect(scrollAxisOf(row, 'android')).toBe('x')
+    expect(scrollAxisOf(column, 'android')).toBe('y')
+    expect(scrollAxisOf(view([item(0, 232)]), 'android')).toBe('y')
+  })
+
   describe('in an iOS tree, from the frames of the content', () => {
     const at = (
       x: number,

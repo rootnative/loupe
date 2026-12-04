@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { type Platform, round2 } from './units'
+import { type Platform, type Rect, round2 } from './units'
 
 export const rectSchema = z.object({
   x: z.number(),
@@ -115,6 +115,7 @@ export function isScrollIndicator(node: UiNode, platform: Platform): boolean {
  */
 export function scrollAxisOf(node: UiNode, platform: Platform): Axis {
   if (platform === 'android') {
+    if (node.type === WEB_VIEW_NODE) return isOneRow(node) ? 'x' : 'y'
     return /HorizontalScrollView|ViewPager/.test(node.type) ? 'x' : 'y'
   }
   const reach = contentReach(node)
@@ -123,6 +124,41 @@ export function scrollAxisOf(node: UiNode, platform: Platform): Axis {
 
 /** Half a point: closer than that is rounding. */
 const SIDE_TOLERANCE = 0.5
+
+/**
+ * The class that Chrome gives to an element of a web page that isn't a
+ * text or a control: a scroll view of a page has it too, along either axis.
+ */
+const WEB_VIEW_NODE = 'android.view.View'
+
+/**
+ * True when the content of a scroll view on the screen is one row: two or
+ * more elements beside each other, each on the line of the first. Chrome
+ * names no axis for a scroll view of a web page, cuts each frame at the
+ * view, and gives no size to the content past it, so the row is what shows
+ * that the view scrolls along x (the carousel of the probe app's overflow
+ * pattern, recorder round 14). Content inside a scroll view in it doesn't
+ * count.
+ */
+function isOneRow(view: UiNode): boolean {
+  const leaves: Rect[] = []
+  const visit = ({ frame, scrollable, children }: UiNode): void => {
+    if (scrollable) return
+    if (!children?.length) {
+      if (frame.width > 0 && frame.height > 0) leaves.push(frame)
+      return
+    }
+    children.forEach(visit)
+  }
+  view.children?.forEach(visit)
+  const [first] = leaves
+  if (!first || leaves.length < 2) return false
+  const onLine = leaves.every(
+    (frame) =>
+      frame.y < first.y + first.height && frame.y + frame.height > first.y,
+  )
+  return onLine && leaves.some((frame) => frame.x !== first.x)
+}
 
 /** How far the content of a view goes past it along each axis, in pt. */
 function contentReach(view: UiNode): Record<Axis, number> {
