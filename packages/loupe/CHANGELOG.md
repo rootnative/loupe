@@ -6,6 +6,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Added
 
+- **A screenshot of a web page holds the page only.** A browser shows the address and, in landscape Safari, the titles of the other tabs. With Chrome or Safari in front, `screenshot` crops the file to the page, and gives `web` and the `crop`. `--full` saves the whole screen, and `--crop` takes the place of the page. When loupe can't find the page, the file holds the whole screen, with a warning.
 - **`--hint` names a field by its placeholder.** A field on a web page that shows only a placeholder has no text and no label, only a hint, so `tap --text` and `tap --label` couldn't find it. Now `tap`, `double-tap`, `hold`, `pinch`, `wait` and `scroll-to` take `--hint`, the whole placeholder. It works for an empty field of an app too. To type into the field, tap it with `--hint`, then run `type`.
 - **`ui` says when the screen is a web page, and where the page is.** With Chrome or Safari in front, `ui` gives `web`: the browser, and the page's frame on the screen, in dp (pt on iOS). The frame comes from the page's probe, its place and its window. With no probe, Chrome's WebView gives it; Safari's tree doesn't, so loupe warns. A zoomed page gives a warning, and loupe scales the page's sizes by the zoom.
 - **`ui` gives `warnings`.** For example, a probe that loupe can't read, or a page that loupe can't find. It leaves the field out when there's none.

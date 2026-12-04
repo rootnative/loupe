@@ -235,8 +235,8 @@ Each finding gives the element and its numbers in dp.
 | `warm` | Ask Metro for the app's bundle, so that the first start is fast, and give the SHA-256 of the bundle: the same hash after an edit means that Metro didn't see the edit. It takes the bundle of the device's platform, or of `--platform`. With an Expo manifest (`npx expo start`), it takes the launch bundle that the manifest names; with none (`npx react-native start`), `index.bundle`, or `--entry`. |
 | `check` | Check the screen for layout defects with the rules above. It works on an iOS simulator too, with `--app`; there the `inset` rule needs the probe. |
 | `sweep` | Open each link in each orientation and theme, check each screen, and write a report, the screenshots, and a contact sheet of each variant. It works on an iOS simulator too, with `--app`. |
-| `screenshot` | Save the screen as a PNG file, upright in each orientation. It works on an iOS simulator too, with `--app`. |
-| `ui` | Read the accessibility tree of the screen, with frames in dp (pt on iOS). It works on an iOS simulator too, with `--app`. |
+| `screenshot` | Save the screen as a PNG file, upright in each orientation. With Chrome or Safari in front, the file holds the web page only, with no browser bars, so it shows no other tab and no address; `--full` saves the whole screen. It works on an iOS simulator too, with `--app`. |
+| `ui` | Read the accessibility tree of the screen, with frames in dp (pt on iOS). With Chrome or Safari in front, it also gives the web page on the screen. It works on an iOS simulator too, with `--app`. |
 | `insets` | Read the safe-area insets and the cutout of the current orientation. On an iOS simulator, with `--app`, it reads the safe area from the probe only. |
 | `measure` | Measure the colour runs along a row or a column, or where an element sits on the screen and in the safe area. It works on an iOS simulator too, with `--app`; there the safe area needs the probe. |
 | `wait` | Wait until the screen keeps still, or until an element is on the screen. It works on an iOS simulator too, with `--app`. |

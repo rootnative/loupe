@@ -7,7 +7,7 @@ import { run } from '../cli/run'
 import { cropImage, decodePng } from '../core/png'
 import { runCommand } from '../core/run-command'
 import { byCommand, type FakeRun, fakeContext } from '../testing/fake-exec'
-import { recorded } from '../testing/fixtures'
+import { recorded, recordedText } from '../testing/fixtures'
 import { pngHeader } from '../testing/png'
 import { registry } from './index'
 
@@ -276,5 +276,114 @@ describe('screenshot', () => {
       { ok: false, error: { code: 'invalid_input' } },
     )
     expect(calls).toEqual([])
+  })
+})
+
+/**
+ * Chrome in front on API 36, in portrait, with the probe app's web build
+ * (recorder round 13). Round 13 kept no display dump, so the focus of the
+ * recorded Settings dump changes to Chrome here.
+ */
+function chrome36(dump = 'api-36/web/rnw/open/inset-defect.ui.xml') {
+  const displays = recordedText(
+    'api-36/none/rotation-0/settings/dumpsys-window-displays.txt',
+  ).replace(
+    /mCurrentFocus=Window\{(\S+) u0 [^}]+\}/,
+    'mCurrentFocus=Window{$1 u0 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity}',
+  )
+  return fakeContext(
+    byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [`${ADB} shell dumpsys window displays`]: { stdout: displays },
+      [`${ADB} exec-out screencap -p`]: recorded(
+        'api-36/web/rnw/open/inset-defect.png',
+      ),
+      [`${ADB} exec-out uiautomator dump /dev/tty`]: recorded(dump),
+    }),
+  )
+}
+
+describe('screenshot of a web page', () => {
+  it("holds only the page, below the browser's bars", async () => {
+    const { context } = chrome36()
+    const out = path.join(dir, 'page.png')
+
+    const result = await runCommand(registry, 'screenshot', { out }, context)
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        crop: { x: 0, y: 275 / 2.625, width: 1080 / 2.625 },
+        web: { browser: 'chrome', pageSource: 'probe' },
+      },
+    })
+    const image = decodePng(await readFile(out))
+    expect(image.width).toBe(1080)
+    expect(image.height).toBe(Math.round(786 * 2.625))
+    expect(JSON.stringify(result)).not.toContain('"warnings"')
+  })
+
+  it('holds the whole screen with full', async () => {
+    const { context, calls } = chrome36()
+    const out = path.join(dir, 'full.png')
+
+    expect(
+      await runCommand(registry, 'screenshot', { out, full: true }, context),
+    ).toMatchObject({
+      ok: true,
+      data: { image: { width: 1080, height: 2400 } },
+    })
+    expect(calls.some((call) => call.args.includes('uiautomator'))).toBe(false)
+  })
+
+  it('takes a crop in place of the page', async () => {
+    const { context } = chrome36()
+    const out = path.join(dir, 'crop.png')
+
+    expect(
+      await runCommand(
+        registry,
+        'screenshot',
+        { out, crop: '0,0,100,50' },
+        context,
+      ),
+    ).toMatchObject({
+      ok: true,
+      data: { crop: { x: 0, y: 0 }, image: { width: 263, height: 131 } },
+    })
+  })
+
+  it('refuses crop with full', async () => {
+    const { context, calls } = chrome36()
+
+    expect(
+      await runCommand(
+        registry,
+        'screenshot',
+        { out: path.join(dir, 'x.png'), crop: '0,0,10,10', full: true },
+        context,
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'invalid_input' } })
+    expect(calls).toEqual([])
+  })
+
+  it('holds the whole screen, with a warning, when it finds no page', async () => {
+    const { context } = chrome36('api-36/web/rnw/bars/after.ui.xml')
+    const out = path.join(dir, 'none.png')
+
+    expect(
+      await runCommand(registry, 'screenshot', { out }, context),
+    ).toMatchObject({
+      ok: true,
+      data: {
+        image: { width: 1080, height: 2400 },
+        web: { browser: 'chrome' },
+        warnings: [
+          expect.stringContaining("Chrome's tree has no nodes of the page"),
+          expect.stringContaining('the whole screen'),
+        ],
+      },
+    })
   })
 })

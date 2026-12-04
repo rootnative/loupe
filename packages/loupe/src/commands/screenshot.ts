@@ -1,14 +1,49 @@
 import { z } from 'zod'
 import { defineCommand } from '../core/command'
+import { type CommandContext } from '../core/context'
 import { appField, deviceField } from '../core/device'
 import { describeDisplay, displaySchema } from '../core/display'
+import { LoupeError } from '../core/errors'
 import { writeOutputFile } from '../core/output-file'
-import { changeShot, CROP_PATTERN, parseCrop } from '../core/screenshot'
+import {
+  type Capture,
+  changeShot,
+  CROP_PATTERN,
+  parseCrop,
+} from '../core/screenshot'
 import { rectSchema } from '../core/ui'
-import { fromPixels, round2 } from '../core/units'
+import { fromPixels, type Rect, round2 } from '../core/units'
+import {
+  browserOf,
+  describeWebPage,
+  webPageOf,
+  type WebPage,
+  webSchema,
+} from '../core/web'
+import { windowPackage } from '../drivers/android/foreground'
 import { captureAndroid } from '../drivers/android/screenshot'
+import { readAndroidPageUi } from '../drivers/android/ui'
 import { screenshotIos } from '../drivers/ios/screenshot'
-import { selectDevice } from '../drivers/select'
+import { uiIos } from '../drivers/ios/ui'
+import { type SelectedDevice, selectDevice } from '../drivers/select'
+
+/**
+ * The page of a web target on the screen, from a read of its tree. Its
+ * warnings go into `warnings`.
+ */
+async function readWebPage(
+  context: CommandContext,
+  selected: SelectedDevice,
+  app: string | undefined,
+  warnings: string[],
+): Promise<WebPage | undefined> {
+  const ui =
+    selected.platform === 'android'
+      ? await readAndroidPageUi(selected.target, app)
+      : await uiIos(context, selected.target, app)
+  warnings.push(...(ui.probe?.warnings ?? []))
+  return webPageOf(ui, warnings)
+}
 
 export const screenshotCommand = defineCommand({
   name: 'screenshot',
@@ -29,7 +64,13 @@ export const screenshotCommand = defineCommand({
       )
       .optional()
       .describe(
-        'Save only this part of the screen: x,y,width,height in dp, from the top-left corner of the current orientation. The part outside the screen is left out.',
+        'Save only this part of the screen: x,y,width,height in dp, from the top-left corner of the current orientation. The part outside the screen is left out. It takes the place of the crop to a web page.',
+      ),
+    full: z
+      .boolean()
+      .optional()
+      .describe(
+        "Save the whole screen of a web page, with the browser's bars and the system bars. By default, a screenshot of a web page holds the page only, so it shows no other tab and no address.",
       ),
     scale: z
       .number()
@@ -53,22 +94,58 @@ export const screenshotCommand = defineCommand({
     crop: rectSchema
       .optional()
       .describe(
-        'The part of the screen in the file, in dp, snapped to whole pixels. Left out with no crop.',
+        'The part of the screen in the file, in dp, snapped to whole pixels: the crop, or the web page. Left out for the whole screen.',
+      ),
+    web: webSchema
+      .optional()
+      .describe(
+        'Left out for an app, and with crop or full. With a browser in front: the browser and the page, which the file holds.',
+      ),
+    warnings: z
+      .array(z.string())
+      .optional()
+      .describe(
+        "For example, a web page that loupe can't find: then the file holds the whole screen. Left out when there is none.",
       ),
   }),
-  run: async ({ out, crop, scale, app, device }, context) => {
+  run: async ({ out, crop, full, scale, app, device }, context) => {
+    if (crop !== undefined && full) {
+      throw new LoupeError(
+        'invalid_input',
+        'Give crop or full, not both: full saves the whole screen.',
+      )
+    }
     const selected = await selectDevice(context, device)
-    const capture =
-      selected.platform === 'android'
-        ? await captureAndroid(selected.target, app)
-        : await screenshotIos(context, selected.target, app)
+    // On Android, the focus names the app in front when app isn't given.
+    let focus: string | undefined
+    let capture: Capture
+    if (selected.platform === 'android') {
+      const taken = await captureAndroid(selected.target, app)
+      focus = taken.focus
+      capture = taken
+    } else {
+      capture = await screenshotIos(context, selected.target, app)
+    }
     const { pixels, display } = capture
+
+    // A web page: crop to the page, so the file shows no other tab.
+    const inFront = app ?? windowPackage(focus)
+    const warnings: string[] = []
+    let web: WebPage | undefined
+    let area: Rect | undefined =
+      crop === undefined ? undefined : parseCrop(crop)
+    if (area === undefined && !full && browserOf(inFront) !== undefined) {
+      web = await readWebPage(context, selected, app, warnings)
+      area = web?.page
+      if (web && !area) {
+        warnings.push(
+          "The file holds the whole screen, with the browser's bars and the system bars.",
+        )
+      }
+    }
     const changed =
-      crop !== undefined || (scale !== undefined && scale < 1)
-        ? changeShot(capture.png, display.scale, {
-            crop: crop === undefined ? undefined : parseCrop(crop),
-            scale,
-          })
+      area !== undefined || (scale !== undefined && scale < 1)
+        ? changeShot(capture.png, display.scale, { crop: area, scale })
         : { png: capture.png, image: pixels, crop: undefined }
 
     const file = await writeOutputFile(out, changed.png)
@@ -84,11 +161,14 @@ export const screenshotCommand = defineCommand({
       scale: display.scale,
       image: changed.image,
       crop: changed.crop,
+      web,
+      warnings: warnings.length > 0 ? warnings : undefined,
     }
   },
   images: (shot) => [shot.file],
   format: (shot) => {
     const lines = [`Saved ${shot.file}`, describeDisplay(shot)]
+    if (shot.web) lines.push(describeWebPage(shot.web, shot.unit ?? 'dp'))
     if (shot.crop) {
       const { x, y, width, height } = shot.crop
       lines.push(
@@ -101,6 +181,7 @@ export const screenshotCommand = defineCommand({
     ) {
       lines.push(`Image: ${shot.image.width} × ${shot.image.height} px`)
     }
+    lines.push(...(shot.warnings ?? []).map((warning) => `Warning: ${warning}`))
     return lines.join('\n')
   },
 })

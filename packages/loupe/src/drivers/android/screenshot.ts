@@ -14,6 +14,11 @@ export interface CaptureOptions {
   interval?: number
 }
 
+export interface AndroidCapture extends Capture {
+  /** The title of the window that had the focus: `<package>/<activity>`. */
+  focus?: string
+}
+
 function isLandscape({ width, height }: Size): boolean {
   return width > height
 }
@@ -32,7 +37,7 @@ export async function captureAndroid(
   target: AndroidTarget,
   app?: string,
   { timeout = 5000, interval = 250 }: CaptureOptions = {},
-): Promise<Capture> {
+): Promise<AndroidCapture> {
   const deadline = Date.now() + timeout
   for (;;) {
     const { value: png, display } = await whileInFront(target, app, () =>
@@ -46,7 +51,12 @@ export async function captureAndroid(
       )
     }
     if (isLandscape(pixels) === isLandscape(display.current)) {
-      return { png, pixels, display: toDisplayState(display) }
+      return {
+        png,
+        pixels,
+        display: toDisplayState(display),
+        focus: display.focus,
+      }
     }
     if (Date.now() >= deadline) {
       throw new LoupeError(

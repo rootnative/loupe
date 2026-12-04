@@ -10,9 +10,17 @@ import { notRespondingPackage, type WindowDisplay } from './parse'
  * `NotificationShade` or `PopupWindow:1a2b3c`.
  */
 export function isAppWindow(title: string | undefined, app: string): boolean {
-  if (!title) return false
+  return windowPackage(title) === app
+}
+
+/**
+ * The package of a window title: `<package>/<activity>`, or the package
+ * alone. Undefined for no title.
+ */
+export function windowPackage(title: string | undefined): string | undefined {
+  if (!title) return undefined
   const slash = title.indexOf('/')
-  return (slash === -1 ? title : title.slice(0, slash)) === app
+  return slash === -1 ? title : title.slice(0, slash)
 }
 
 export interface InFront<T> {
