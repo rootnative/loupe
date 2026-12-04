@@ -207,8 +207,10 @@ jobs:
     needs: changes
     runs-on: macos-15
     # The smoke run opens the probe app in Expo Go and runs the gate:
-    # each restart of Expo Go on iOS takes up to 40 s (round 11).
-    timeout-minutes: 60
+    # each restart of Expo Go on iOS takes up to 40 s (round 11). Its web
+    # part (MW.3i.2) sweeps the probe app's web build in Safari, on both web
+    # runtimes: about 12 min more.
+    timeout-minutes: 75
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
@@ -290,10 +292,12 @@ jobs:
     # script: only the fixture tests cover it. At the end, the script opens
     # the probe app in Expo Go (downloaded from Expo, with Metro on
     # localhost), and checks the safe area of the probe against the system's.
+    # On API 36 it ends with the web part (MW.3i.2): the probe app's web
+    # build in Chrome, on both web runtimes, about 12 min more.
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

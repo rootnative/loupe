@@ -1,0 +1,329 @@
+// The web part of the smoke runs (MW.3i.2): the probe app's web build on
+// the Expo dev server, on react-native-web and on @rootnative/web, swept in
+// the device's browser (Chrome on the Android emulator, API 36 only, D9;
+// Safari on the iOS simulator) through the built CLI.
+//
+// It fails only on what is known: each page opens, each screen shows the
+// route of its link, the rules take the page as the screen (safe area
+// "page"), no finding is on the browser's bars, each screenshot holds the
+// page only, Chrome keeps its tabs, and in Safari's landscape the inset
+// defect fails `inset` (round 13c, D8a). What each pattern gives on each
+// browser is a note: the notes of the first runs become the expected
+// defects of the MW.n gate.
+
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdirSync, openSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+// The Expo Go Metro of the smoke runs on 8081: the web server takes another.
+const PORT = 8082
+const PAGE = `http://localhost:${PORT}`
+const APP_DIR = path.resolve('apps/probe-app')
+
+export const BROWSER_APPS = {
+  chrome: 'com.android.chrome',
+  safari: 'com.apple.mobilesafari',
+}
+
+const RUNTIMES = [
+  { name: 'rnw', env: {} },
+  { name: 'rootnative', env: { PROBE_APP_WEB: 'rootnative' } },
+]
+
+// The probe app's patterns, as in its patterns.tsx.
+const PATTERNS = [
+  'inset',
+  'sheet',
+  'sides',
+  'overflow',
+  'target',
+  'centred',
+  'mirrored',
+]
+const VARIANTS = ['defect', 'fixed']
+const ORIENTATIONS = 'portrait,landscape-left'
+
+// The buttons of the browsers' first-run screens and prompts, as recorder
+// round 13 found them, in the order to try.
+const FIRST_RUN_TEXTS = [
+  'Accept & continue',
+  'Use without an account',
+  'No thanks',
+  'No, thanks',
+  'Not now',
+  'Not Now',
+  'Continue',
+]
+
+// The browser's own nodes, by id or label: no finding may be on one.
+const BROWSER_NODE =
+  /^com\.android\.chrome:id\/|^(BottomBrowserToolbar|TabOverviewButton|TabBarItemTitle|Address|SearchFieldItemView)/
+
+function startMetro(runtime, logFile) {
+  mkdirSync(path.dirname(logFile), { recursive: true })
+  const log = openSync(logFile, 'w')
+  const cli = createRequire(path.join(APP_DIR, 'package.json')).resolve(
+    'expo/bin/cli',
+  )
+  return spawn(process.execPath, [cli, 'start', '--port', String(PORT)], {
+    cwd: APP_DIR,
+    env: { ...process.env, ...runtime.env, CI: '1' },
+    stdio: ['ignore', log, log],
+  })
+}
+
+async function stopMetro(metro) {
+  if (metro.exitCode !== null || metro.signalCode !== null) return
+  metro.kill()
+  await Promise.race([once(metro, 'exit'), sleep(10_000)])
+  if (metro.exitCode === null && metro.signalCode === null)
+    metro.kill('SIGKILL')
+}
+
+/** Waits for the dev server, then bundles the page once, so the first open is warm. */
+async function warm(limit = 300_000) {
+  const end = Date.now() + limit
+  while (Date.now() < end) {
+    try {
+      const status = await fetch(`http://127.0.0.1:${PORT}/status`)
+      if ((await status.text()).includes('running')) break
+    } catch {
+      // not up yet
+    }
+    await sleep(1000)
+  }
+  const html = await (
+    await fetch(`http://127.0.0.1:${PORT}/inset/defect`)
+  ).text()
+  const src = /src="([^"]*\.bundle[^"]*)"/
+    .exec(html)?.[1]
+    ?.replaceAll('&amp;', '&')
+  if (!src) throw new Error('the dev server gave no page with a bundle')
+  const bundle = await fetch(`http://127.0.0.1:${PORT}${src}`)
+  await bundle.arrayBuffer()
+  if (!bundle.ok) throw new Error(`the bundle gave HTTP ${bundle.status}`)
+}
+
+/** The size in the IHDR chunk, or undefined for a file that isn't a PNG. */
+function pngSize(file) {
+  try {
+    const bytes = readFileSync(file)
+    if (bytes.toString('latin1', 1, 4) !== 'PNG') return undefined
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
+  } catch {
+    return undefined
+  }
+}
+
+function everyNode(nodes = []) {
+  return nodes.flatMap((node) => [node, ...everyNode(node.children)])
+}
+
+/** The number in the label of Chrome's tab button ("See 3 tabs"), or undefined. */
+function tabCount(ui) {
+  const label = everyNode(ui.data?.nodes)
+    .map((node) => node.label ?? '')
+    .find((text) => /\btabs?\b/i.test(text))
+  const number = label && /\d+/.exec(label)?.[0]
+  return number === undefined ? undefined : Number(number)
+}
+
+/**
+ * Opens the first page, and taps through the browser's first-run screens
+ * until the page shows its caption. Gives true when it shows.
+ */
+function reachPage({ loupe, app, deviceArgs, note }) {
+  const link = `${PAGE}/inset/defect`
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
+    const opened = loupe('open-url', link, '--app', app, ...deviceArgs)
+    for (const warning of opened.data?.warnings ?? [])
+      note(`open-url: ${warning}`)
+    const shown = loupe(
+      'wait',
+      '--text',
+      'inset · defect',
+      '--timeout',
+      '30000',
+      '--app',
+      app,
+      ...deviceArgs,
+    )
+    if (shown.ok) return true
+    const ui = loupe('ui', '--app', app, ...deviceArgs)
+    const texts = new Set(
+      everyNode(ui.data?.nodes).flatMap((node) => [node.text, node.label]),
+    )
+    const button = FIRST_RUN_TEXTS.find((text) => texts.has(text))
+    if (!button) continue
+    note(`first run: tapped "${button}"`)
+    loupe('tap', '--text', button, '--app', app, ...deviceArgs)
+  }
+  return false
+}
+
+function failedRules(screenCheck) {
+  return (screenCheck?.results ?? [])
+    .filter((result) => !result.passed)
+    .map((result) => result.rule)
+}
+
+/** Checks the sweep of one runtime, and notes what each pattern gave. */
+function checkSweep({ report, browser, runtime, check, note }) {
+  const screens = report?.screens ?? []
+  const label = `web ${browser} ${runtime}`
+  const expected = PATTERNS.length * VARIANTS.length * 2
+  check(
+    screens.length === expected,
+    `${label}: sweep of ${expected / 2} pages in 2 orientations (${screens.length} screens)`,
+  )
+  const orientations = Object.fromEntries(
+    (report?.variants ?? []).map(({ name, orientation }) => [
+      name,
+      orientation,
+    ]),
+  )
+  const wrongRoute = []
+  const notPage = []
+  const onBars = []
+  const whole = []
+  for (const screen of screens) {
+    const route = new URL(screen.url).pathname
+    const orientation = orientations[screen.variant]
+    const name = `${route} ${orientation}`
+    if (screen.error) {
+      wrongRoute.push(`${name}: ${screen.error.code}`)
+      note(
+        `${label} ${name}: error ${screen.error.code}: ${screen.error.message}`,
+      )
+      continue
+    }
+    if (screen.route !== route) wrongRoute.push(`${name}: ${screen.route}`)
+    if (screen.check?.safeAreaSource !== 'page') {
+      notPage.push(`${name}: ${screen.check?.safeAreaSource}`)
+    }
+    for (const result of screen.check?.results ?? []) {
+      for (const finding of result.findings ?? []) {
+        const { id = '', label: own = '' } = finding.element ?? {}
+        if (BROWSER_NODE.test(id) || BROWSER_NODE.test(own)) {
+          onBars.push(`${name}: ${result.rule} on ${id || own}`)
+        }
+      }
+    }
+    const size = screen.screenshot && pngSize(screen.screenshot)
+    const pixels = screen.check?.pixels
+    if (
+      !size ||
+      !pixels ||
+      (size.width >= pixels.width && size.height >= pixels.height)
+    ) {
+      whole.push(name)
+    }
+    const failed = failedRules(screen.check)
+    note(
+      `${label} ${name}: ${failed.length ? `failed ${failed.join(', ')}` : 'passed'}`,
+    )
+  }
+  check(
+    wrongRoute.length === 0,
+    `${label}: each screen shows the route of its link${wrongRoute.length ? ` (${wrongRoute.join('; ')})` : ''}`,
+  )
+  check(
+    notPage.length === 0,
+    `${label}: the rules take each page as the screen${notPage.length ? ` (${notPage.join('; ')})` : ''}`,
+  )
+  check(
+    onBars.length === 0,
+    `${label}: no finding on the browser's bars${onBars.length ? ` (${onBars.join('; ')})` : ''}`,
+  )
+  check(
+    whole.length === 0,
+    `${label}: each screenshot holds the page only${whole.length ? ` (${whole.join('; ')})` : ''}`,
+  )
+  if (browser === 'safari') {
+    // Round 13c: in landscape the page reaches the bottom edge, and the
+    // texts at its bottom sit in the 21 pt of the home indicator (D8a).
+    const defect = screens.find(
+      (screen) =>
+        new URL(screen.url).pathname === '/inset/defect' &&
+        orientations[screen.variant] === 'landscape-left',
+    )
+    check(
+      failedRules(defect?.check).includes('inset'),
+      `${label}: the inset defect fails inset in landscape (${failedRules(defect?.check).join(', ') || defect?.error?.code || 'passed'})`,
+    )
+  }
+}
+
+/**
+ * The web part. `loupe(...args)` runs the built CLI and gives its envelope;
+ * `check(passed, what)` counts a check; `note(line)` prints a line that
+ * isn't a check; `deviceArgs` names the device for each call.
+ */
+export async function webSmoke({
+  out,
+  browser,
+  loupe,
+  check,
+  note = console.log,
+  deviceArgs = [],
+}) {
+  const app = BROWSER_APPS[browser]
+  for (const runtime of RUNTIMES) {
+    const dir = path.join(out, runtime.name)
+    const metro = startMetro(runtime, path.join(dir, 'metro.log'))
+    try {
+      await warm()
+      const reached = reachPage({ loupe, app, deviceArgs, note })
+      check(reached, `web ${browser} ${runtime.name}: the first page shows`)
+      if (!reached) continue
+
+      const before = tabCount(loupe('ui', '--app', app, ...deviceArgs))
+      const links = PATTERNS.flatMap((pattern) =>
+        VARIANTS.map((variant) => `${PAGE}/${pattern}/${variant}`),
+      )
+      const folder = path.join(dir, 'sweep')
+      const swept = loupe(
+        'sweep',
+        ...links.flatMap((link) => ['--url', link]),
+        '--orientation',
+        ORIENTATIONS,
+        '--out',
+        folder,
+        '--app',
+        app,
+        ...deviceArgs,
+      )
+      let report
+      try {
+        report = JSON.parse(
+          readFileSync(path.join(folder, 'report.json'), 'utf8'),
+        )
+      } catch {
+        report = undefined
+      }
+      check(
+        report !== undefined,
+        `web ${browser} ${runtime.name}: the sweep wrote its report (exit ${swept.exit}${swept.error ? `, ${swept.error.code}` : ''})`,
+      )
+      checkSweep({ report, browser, runtime: runtime.name, check, note })
+
+      if (browser === 'chrome') {
+        const after = tabCount(loupe('ui', '--app', app, ...deviceArgs))
+        check(
+          before !== undefined && after === before,
+          `web chrome ${runtime.name}: Chrome keeps its tabs through the sweep (${before} tabs, then ${after})`,
+        )
+      }
+    } catch (error) {
+      check(
+        false,
+        `web ${browser} ${runtime.name}: ${error instanceof Error ? error.message : error}`,
+      )
+    } finally {
+      await stopMetro(metro)
+    }
+  }
+}

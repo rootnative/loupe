@@ -11,7 +11,9 @@
 // probe app must fail its rule and each fixed twin must pass, in LTR with
 // `sweep`, then in RTL (`expo-rtl on`, and `expo-rtl off` after it) with
 // `check --mirror-of` against the LTR screens. Before the gate, an MCP client runs
-// the built `loupe mcp` on the probe app, in both protocol versions.
+// the built `loupe mcp` on the probe app, in both protocol versions. On API
+// 36 it ends with the web part (scripts/lib/web-smoke.mjs): the probe app's
+// web build in Chrome, on both web runtimes.
 //
 // A busy emulator can show an "isn't responding" dialog over the app under
 // test. The run closes it as an agent does, with `loupe dismiss`, keeps a
@@ -40,6 +42,7 @@ import {
   warmMetro,
 } from './lib/expo-go.mjs'
 import { connectMcp, firstJson } from './lib/mcp.mjs'
+import { webSmoke } from './lib/web-smoke.mjs'
 import { settle } from './lib/settle.mjs'
 
 const [out, level] = process.argv.slice(2)
@@ -1563,6 +1566,17 @@ try {
   keepScreen('probe-app-error.png')
 } finally {
   await stopMetro(metro)
+}
+
+// The web part (MW.3i.2): the probe app's web build in Chrome. Only on API
+// 36: API 30's Chrome 83 is below loupe's Chrome floor (D9).
+if (apiLevel >= 36) {
+  await webSmoke({
+    out: path.join(out, 'web'),
+    browser: 'chrome',
+    loupe,
+    check,
+  })
 }
 
 console.log(

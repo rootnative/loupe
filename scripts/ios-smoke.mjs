@@ -83,6 +83,7 @@ import {
   iosSimulator,
   toolText,
 } from './lib/ios.mjs'
+import { webSmoke } from './lib/web-smoke.mjs'
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -1954,6 +1955,17 @@ try {
     JSON.stringify(expo.error),
   )
   await checkProbeApp()
+
+  // The web part (MW.3i.2): the probe app's web build in Safari, on both
+  // web runtimes, before the runner stops. A failed check there goes on, as
+  // in the gate; the run fails at its end.
+  await webSmoke({
+    out: path.join(out, 'web'),
+    browser: 'safari',
+    loupe,
+    check: (passed, what) => checkGate(what, passed),
+    deviceArgs: ['--device', udid],
+  })
 
   const quit = await ask(record.port, {
     id: 1,
