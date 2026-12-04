@@ -1,0 +1,82 @@
+name: Chrome tree fixtures
+
+# Recorder round 14: when does Chrome's accessibility tree hold the web
+# page? It serves the web build of apps/probe-app from its dev server,
+# opens each pattern page in Chrome on an emulator, and dumps the tree again
+# and again: with one tab and with a new tab for each link, with Chrome's
+# accessibility forced on, and with an accessibility service on. Run it by
+# hand: the Android parser fixtures and loupe's Chrome rules come from its
+# artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      api-level:
+        description: "The API level of the emulator"
+        required: true
+        default: "36"
+      runtime:
+        description: "The web runtime of the probe app"
+        type: choice
+        options:
+          - rnw
+          - rootnative
+        default: rnw
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: Record (API ${{ inputs.api-level }}, ${{ inputs.runtime }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The script runs the built loupe CLI for the first page.
+      - name: Build
+        run: pnpm run build
+
+      # The emulator needs KVM. A Linux runner gives access to it only with
+      # this udev rule.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The same emulator as the smoke run.
+      - name: Record on an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ inputs.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          script: node scripts/record-chrome-tree.mjs "${{ runner.temp }}/chrome-tree" ${{ inputs.runtime }}
+
+      # A partial recording still helps, so it uploads after a failure too.
+      - name: Upload the recording
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: chrome-tree-api-${{ inputs.api-level }}-${{ inputs.runtime }}
+          path: ${{ runner.temp }}/chrome-tree/
+          retention-days: 14
+          if-no-files-found: error

@@ -20,7 +20,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 // The Expo Go Metro of the smoke runs on 8081: the web server takes another.
 const PORT = 8082
-const PAGE = `http://localhost:${PORT}`
+export const PAGE = `http://localhost:${PORT}`
 const APP_DIR = path.resolve('apps/probe-app')
 
 export const BROWSER_APPS = {
@@ -34,7 +34,7 @@ const RUNTIMES = [
 ]
 
 // The probe app's patterns, as in its patterns.tsx.
-const PATTERNS = [
+export const PATTERNS = [
   'inset',
   'sheet',
   'sides',
@@ -43,7 +43,7 @@ const PATTERNS = [
   'centred',
   'mirrored',
 ]
-const VARIANTS = ['defect', 'fixed']
+export const VARIANTS = ['defect', 'fixed']
 const ORIENTATIONS = 'portrait,landscape-left'
 
 // The buttons of the browsers' first-run screens and prompts, as recorder
@@ -62,7 +62,7 @@ const FIRST_RUN_TEXTS = [
 const BROWSER_NODE =
   /^com\.android\.chrome:id\/|^(BottomBrowserToolbar|TabOverviewButton|TabBarItemTitle|Address|SearchFieldItemView)/
 
-function startMetro(runtime, logFile) {
+export function startMetro(runtime, logFile) {
   mkdirSync(path.dirname(logFile), { recursive: true })
   const log = openSync(logFile, 'w')
   const cli = createRequire(path.join(APP_DIR, 'package.json')).resolve(
@@ -75,7 +75,7 @@ function startMetro(runtime, logFile) {
   })
 }
 
-async function stopMetro(metro) {
+export async function stopMetro(metro) {
   if (metro.exitCode !== null || metro.signalCode !== null) return
   metro.kill()
   await Promise.race([once(metro, 'exit'), sleep(10_000)])
@@ -84,7 +84,7 @@ async function stopMetro(metro) {
 }
 
 /** Waits for the dev server, then bundles the page once, so the first open is warm. */
-async function warm(limit = 300_000) {
+export async function warm(limit = 300_000) {
   const end = Date.now() + limit
   while (Date.now() < end) {
     try {
@@ -138,7 +138,7 @@ function tabCount(ui) {
  * Opens the first page, and taps through the browser's first-run screens
  * until the page shows its caption. Gives true when it shows.
  */
-function reachPage({ loupe, app, deviceArgs, note }) {
+export function reachPage({ loupe, app, deviceArgs, note }) {
   const link = `${PAGE}/inset/defect`
   for (let attempt = 1; attempt <= 6; attempt += 1) {
     const opened = loupe('open-url', link, '--app', app, ...deviceArgs)
