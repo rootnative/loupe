@@ -302,6 +302,22 @@ describe('check of a web page in Chrome', () => {
   )
 })
 
+// Round 13: Chrome gives the three 48 px buttons of the bar as 129, 129 and
+// 125 px: the last one ends at the screen edge, and isn't cut.
+describe('check of a bar that ends at the edge of a web page', () => {
+  it("doesn't take Chrome's rounding of a frame for a cut", async () => {
+    const { context } = chrome(
+      'rnw',
+      'api-36/web/rnw/second/centred-defect.ui.xml',
+    )
+
+    const data = await checked(context, { rules: 'overflow' })
+
+    expect(data.results[0]).toMatchObject({ passed: true, findings: [] })
+    expect(data.results[0]?.checked).toBeGreaterThan(4)
+  })
+})
+
 describe('check of a Chrome page whose tree has no page node', () => {
   // After a swipe, Chrome's tree had no node of the page (round 13); in a
   // sweep that happens on about 40 % of the screens (CI 47315379180).

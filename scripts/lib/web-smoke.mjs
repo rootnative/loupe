@@ -228,6 +228,11 @@ function checkSweep({ report, browser, runtime, check, note }) {
     note(
       `${label} ${name}: ${failed.length ? `failed ${failed.join(', ')}` : 'passed'}`,
     )
+    for (const result of screen.check?.results ?? []) {
+      for (const finding of result.findings ?? []) {
+        note(`  ${result.rule}: ${finding.message}`)
+      }
+    }
   }
   check(
     wrongRoute.length === 0,

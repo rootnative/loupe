@@ -566,6 +566,17 @@ function sizeAlong(frame: Rect, edge: Edge): number {
 }
 
 /**
+ * How much shorter than its siblings an element must be, in dp, to count
+ * as cut. Chrome gives the frame of a web element with its far edge up to
+ * 1 CSS px out (recorder round 13: three buttons of 48 px come as 129, 129
+ * and, at the screen edge, 125 px at scale 2.625), so on a web page a
+ * sibling can be 1.5 dp longer than an element that isn't cut.
+ */
+function cutSlack(screen: ScreenTree): number {
+  return screen.area ? 2 : 1
+}
+
+/**
  * `overflow`: an element is cut at an edge of the screen. uiautomator clips
  * each element to the screen, so loupe can tell only from the siblings: an
  * element that touches a screen edge and is shorter along that axis than
@@ -601,7 +612,7 @@ export function checkOverflow(screen: CheckedScreen): RuleResult {
         const full = Math.max(...sizes)
         const same = sizes.filter((size) => full - size <= 1).length
         const visible = sizeAlong(shown, edge)
-        if (same >= 2 && visible < full - 1) {
+        if (same >= 2 && visible < full - cutSlack(screen)) {
           return [
             {
               element: toElement(node),
