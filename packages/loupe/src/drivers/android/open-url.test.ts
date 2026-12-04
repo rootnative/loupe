@@ -7,6 +7,18 @@ import { localPortOf, openUrlAndroid } from './open-url'
 const ADB = 'adb -s emulator-5554'
 const VIEW = `${ADB} shell am start -W -a android.intent.action.VIEW -d`
 const SENDER = '--es com.android.browser.application_id loupe'
+const CHROME = `${ADB} shell dumpsys package com.android.chrome`
+
+/**
+ * The version line of `dumpsys package` for the Chrome of each image, as
+ * recorder round 13 read it. No round kept the whole dump.
+ */
+function chromeVersion(level: number): FakeRun {
+  const version = level === 30 ? '83.0.4103.106' : '133.0.6943.137'
+  return {
+    stdout: `Packages:\n  Package [com.android.chrome]\n    versionName=${version}\n`,
+  }
+}
 
 function emulator(level: number, runs: Readonly<Record<string, FakeRun>>) {
   const api = `api-${level}`
@@ -28,6 +40,7 @@ describe('openUrlAndroid', () => {
         [`${VIEW} 'https://example.com' ${SENDER}`]: recorded(
           `api-${level}/extra/am-start-https.txt`,
         ),
+        [CHROME]: chromeVersion(level),
       })
 
       expect(
@@ -39,6 +52,9 @@ describe('openUrlAndroid', () => {
         launchState: level === 30 ? 'cold' : 'warm',
         totalTime: level === 30 ? 669 : 740,
         warnings: [
+          ...(level === 30
+            ? [expect.stringContaining('needs Chrome 85 or later')]
+            : []),
           expect.stringContaining('Chrome shows its first-run screens'),
         ],
       })
@@ -142,6 +158,7 @@ describe('openUrlAndroid of a web page on the computer', () => {
       [`${VIEW} '${url}' ${SENDER}`]: recorded(
         'api-36/extra/am-start-https.txt',
       ),
+      [CHROME]: chromeVersion(36),
     })
 
     const opened = await openUrlAndroid(await target(), url)

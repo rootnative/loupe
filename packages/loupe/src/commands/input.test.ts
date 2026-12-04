@@ -51,6 +51,9 @@ describe('type, key and open-url', () => {
       await runCli(['open-url', 'https://example.com'], {
         [`${ADB} shell am start -W -a android.intent.action.VIEW -d 'https://example.com' --es com.android.browser.application_id loupe`]:
           recorded('api-36/extra/am-start-https.txt'),
+        [`${ADB} shell dumpsys package com.android.chrome`]: {
+          stdout: '    versionName=133.0.6943.137\n',
+        },
       }),
     ).toMatchObject({
       code: 0,

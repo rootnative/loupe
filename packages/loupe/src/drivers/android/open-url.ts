@@ -1,5 +1,6 @@
 import { LoupeError } from '../../core/errors'
 import { shellQuote } from './adb'
+import { CHROME, chromeFloorWarning, readChromeVersion } from './chrome'
 import { type AndroidTarget } from './devices'
 import { parseAmStart } from './parse'
 
@@ -15,8 +16,7 @@ export const APPLICATION_ID = 'loupe'
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 /** Chrome's first-run screens come in this activity, not the page. */
-const CHROME_FIRST_RUN =
-  'com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity'
+const CHROME_FIRST_RUN = `${CHROME}/org.chromium.chrome.browser.firstrun.FirstRunActivity`
 
 /** True for a link that a browser opens: http or https. */
 export function isWebLink(url: string): boolean {
@@ -109,12 +109,17 @@ export async function openUrlAndroid(
         : `am start failed on ${target.serial} with exit code ${result.code}.`,
     )
   }
-  const warnings =
-    start.activity === CHROME_FIRST_RUN
-      ? [
-          'Chrome shows its first-run screens, not the page. Tap "Use without an account" or "Accept & continue", then "No thanks" (tap --text), then open the link again.',
-        ]
-      : undefined
+  const found: string[] = []
+  if (isWebLink(url) && start.activity?.startsWith(`${CHROME}/`)) {
+    const floor = chromeFloorWarning(await readChromeVersion(target))
+    if (floor) found.push(floor)
+  }
+  if (start.activity === CHROME_FIRST_RUN) {
+    found.push(
+      'Chrome shows its first-run screens, not the page. Tap "Use without an account" or "Accept & continue", then "No thanks" (tap --text), then open the link again.',
+    )
+  }
+  const warnings = found.length > 0 ? found : undefined
   return {
     url,
     activity: start.activity,

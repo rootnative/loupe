@@ -15,9 +15,9 @@ on:
         description: "The id of a CI run that passed, for the iOS runner"
         required: true
       api-levels:
-        description: "API levels, as a JSON list; [] records no Android"
+        description: "API levels, as a JSON list; [] records no Android. API 30's Chrome 83 is below loupe's Chrome floor (85)"
         required: true
-        default: "[30, 36]"
+        default: "[36]"
       ios:
         description: "Record in Safari on the iOS simulator"
         type: boolean
