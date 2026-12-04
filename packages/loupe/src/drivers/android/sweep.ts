@@ -14,10 +14,13 @@ import {
   takeScreenBefore,
 } from '../../core/wait'
 import { routeOfLink } from '../../core/link'
+import { cropToPage } from '../../core/screenshot'
+import { browserOf } from '../../core/web'
 import { EXPO_GO } from '../../expo/expo-go'
 import { DEFAULT_PORT } from '../../expo/metro'
 import { directionOf, switchRtl } from '../../expo/rtl'
 import { forceStopAndroid } from './app-switch'
+import { windowPackage } from './foreground'
 import { checkAndroid } from './check'
 import { type AndroidTarget } from './devices'
 import { readAndroidDisplay, rotateAndroid } from './display'
@@ -29,7 +32,7 @@ import { captureAndroid } from './screenshot'
 import { type ThemeSetting } from '../../core/theme'
 import { flingToTopAndroid, scrollOnceAndroid } from './scroll'
 import { readThemeAndroid, restoreThemeAndroid, setThemeAndroid } from './theme'
-import { readAndroidUi } from './ui'
+import { readAndroidPageUi, readAndroidUi } from './ui'
 import { stillSourceAndroid, waitStillAndroid } from './wait'
 
 export interface SweepTiming {
@@ -223,9 +226,24 @@ export function androidSweepDriver(
       )
       if (!png)
         throw new LoupeError('internal', 'The check took no screenshot.')
-      return { check, png, route: ui.probe?.report?.route }
+      return {
+        check,
+        png: cropToPage(png, ui),
+        route: ui.probe?.report?.route,
+      }
     },
-    capture: async () => (await captureAndroid(target, app)).png,
+    capture: async () => {
+      const shot = await captureAndroid(target, app)
+      if (browserOf(app ?? windowPackage(shot.focus)) === undefined) {
+        return shot.png
+      }
+      try {
+        return cropToPage(shot.png, await readAndroidPageUi(target, app))
+      } catch (error) {
+        if (!(error instanceof LoupeError)) throw error
+        return shot.png
+      }
+    },
     scroll: async () => {
       const scrolled = await scrollOnceAndroid(target, app)
       return (

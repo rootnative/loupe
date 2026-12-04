@@ -18,6 +18,8 @@ import {
 } from '../../core/wait'
 import { routeOfLink } from '../../core/link'
 import { normalRoute } from '../../core/probe'
+import { cropToPage } from '../../core/screenshot'
+import { browserOf } from '../../core/web'
 import { EXPO_GO_IOS } from '../../expo/expo-go'
 import { readExpoApp } from '../../expo/metro'
 import { directionOf, switchRtl } from '../../expo/rtl'
@@ -305,9 +307,22 @@ export function iosSweepDriver(
       if (!png) {
         throw new LoupeError('internal', 'The check took no screenshot.')
       }
-      return { check, png, route: ui.probe?.report?.route }
+      return {
+        check,
+        png: cropToPage(png, ui),
+        route: ui.probe?.report?.route,
+      }
     },
-    capture: async () => (await captureIos(runner, target, app)).png,
+    capture: async () => {
+      const { png } = await captureIos(runner, target, app)
+      if (browserOf(app) === undefined) return png
+      try {
+        return cropToPage(png, await readIosUi(runner, target, app))
+      } catch (error) {
+        if (!(error instanceof LoupeError)) throw error
+        return png
+      }
+    },
     scroll: async () => {
       const scrolled = await scrollOnceIos(runner, target, app)
       return (

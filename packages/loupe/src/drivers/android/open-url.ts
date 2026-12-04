@@ -1,4 +1,5 @@
 import { LoupeError } from '../../core/errors'
+import { isWebLink } from '../../core/link'
 import { shellQuote } from './adb'
 import { CHROME, chromeFloorWarning, readChromeVersion } from './chrome'
 import { type AndroidTarget } from './devices'
@@ -17,11 +18,6 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 /** Chrome's first-run screens come in this activity, not the page. */
 const CHROME_FIRST_RUN = `${CHROME}/org.chromium.chrome.browser.firstrun.FirstRunActivity`
-
-/** True for a link that a browser opens: http or https. */
-export function isWebLink(url: string): boolean {
-  return /^https?:/i.test(url)
-}
 
 /**
  * The port of a web link to the computer, for `adb reverse`: only when the

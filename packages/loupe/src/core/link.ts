@@ -23,6 +23,25 @@ export function routeOfLink(link: string): string | undefined {
   return normalRoute(rest)
 }
 
+/** True for a link that a browser opens: http or https. */
+export function isWebLink(url: string): boolean {
+  return /^https?:/i.test(url)
+}
+
+/**
+ * The route of a web page as its probe reports it: the path of the link,
+ * `/settings` for `http://localhost:8081/settings?tab=1`. Undefined for
+ * another link, or one that isn't a URL.
+ */
+export function routeOfWebLink(url: string): string | undefined {
+  if (!isWebLink(url)) return undefined
+  try {
+    return normalRoute(new URL(url).pathname)
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * The link that opens `route` in an app with this scheme: `myapp://settings`
  * for `/settings`, and `myapp://` for `/`.

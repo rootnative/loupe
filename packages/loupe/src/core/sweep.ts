@@ -6,6 +6,7 @@ import { type CommandContext } from './context'
 import { contactSheet, type SheetCell } from './contact-sheet'
 import { ORIENTATIONS, type Orientation } from './display'
 import { ERROR_CODES, LoupeError, throwIfCancelled } from './errors'
+import { isWebLink } from './link'
 import { writeOutputFile } from './output-file'
 import { decodePng, encodePng, type Image, scaleDown } from './png'
 import { normalRoute } from './probe'
@@ -692,7 +693,9 @@ export async function sweep(
               (reloadEvery !== undefined &&
                 opens > 0 &&
                 opens % reloadEvery === 0) ||
+              // A browser opens each link, the root too: no restart.
               (route !== undefined &&
+                !isWebLink(url) &&
                 (await showsAnotherRouteThanRoot(driver, route, routeWait)))
             opens += 1
             const cold = reload || coldNext

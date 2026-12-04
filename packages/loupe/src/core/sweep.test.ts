@@ -1271,3 +1271,27 @@ describe('sweep, a link to the root', () => {
     }
   })
 })
+
+describe('sweep of web links', () => {
+  const PAGE = 'http://localhost:8081/a'
+  const HOME = 'http://localhost:8081/'
+  const pageRoute = (link: string) =>
+    link.startsWith('http') ? new URL(link).pathname : undefined
+
+  // A browser opens each link, the root too: stopping it would close the
+  // page for nothing.
+  it("doesn't stop the browser for a link to the root", async () => {
+    const { driver, calls } = fakeDriver({
+      probe: { [PAGE]: ['/a'], [HOME]: ['/'] },
+    })
+
+    const report = await sweep(driver, {
+      urls: [PAGE, HOME],
+      out: path.join(out, 'web-root'),
+      routeOf: pageRoute,
+    })
+
+    expect(calls).not.toContain('reload')
+    expect(report.screens.map((screen) => screen.route)).toEqual(['/a', '/'])
+  })
+})

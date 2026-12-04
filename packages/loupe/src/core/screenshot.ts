@@ -9,6 +9,7 @@ import {
 } from './png'
 import { type DisplayState } from './display'
 import { type Rect, rectFromPixels, round2, type Size } from './units'
+import { webPageOf, type WebScreen } from './web'
 
 /** The screen as a driver gives it: an upright PNG, and its display. */
 export interface Capture {
@@ -100,4 +101,15 @@ export function changeShot(
     image: { width: image.width, height: image.height },
     crop: used,
   }
+}
+
+/**
+ * A screenshot of a web target cut to its page, so the file shows no
+ * browser bar, no address and no other tab (D7). The screenshot of an app,
+ * or of a page that loupe can't find, stays whole.
+ */
+export function cropToPage(png: Buffer, screen: WebScreen): Buffer {
+  const page = webPageOf(screen, [])?.page
+  if (!page) return png
+  return changeShot(png, screen.display.scale, { crop: page }).png
 }

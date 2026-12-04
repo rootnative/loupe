@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { appLink, pickScheme, routeOfLink } from './link'
+import {
+  appLink,
+  isWebLink,
+  pickScheme,
+  routeOfLink,
+  routeOfWebLink,
+} from './link'
 
 describe('routeOfLink', () => {
   it.each([
@@ -61,5 +67,18 @@ describe('pickScheme', () => {
     expect(picked.scheme).toBe('first')
     expect(picked.warning).toContain('first, second')
     expect(picked.warning).toContain('Give link')
+  })
+})
+
+describe('isWebLink and routeOfWebLink', () => {
+  it.each([
+    ['http://localhost:8081/inset/defect', '/inset/defect'],
+    ['https://example.com/settings/?tab=1#top', '/settings'],
+    ['HTTP://localhost:8081', '/'],
+    ['exp://127.0.0.1:8081/--/a', undefined],
+    ['myapp://settings', undefined],
+  ])('gives the route of %j: %j', (url, route) => {
+    expect(isWebLink(url)).toBe(route !== undefined)
+    expect(routeOfWebLink(url)).toBe(route)
   })
 })

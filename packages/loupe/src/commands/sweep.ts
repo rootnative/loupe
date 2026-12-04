@@ -24,7 +24,8 @@ import { requireAppOnDevice } from '../drivers/android/foreground'
 import { readRtlPrefs } from '../drivers/android/rtl'
 import { androidSweepDriver } from '../drivers/android/sweep'
 import { requireAppJson } from '../expo/app-config'
-import { routeOfLink } from '../core/link'
+import { isWebLink, routeOfLink, routeOfWebLink } from '../core/link'
+import { browserOf } from '../core/web'
 import { EXPO_GO, EXPO_GO_IOS, expoGoOf } from '../expo/expo-go'
 import { DEFAULT_PORT, portField } from '../expo/metro'
 import { expoProject } from '../expo/rtl'
@@ -281,7 +282,13 @@ export const sweepCommand = defineCommand({
       scroll: input.scroll,
       reloadEvery: input.reloadEvery,
       directions,
-      routeOf: routeOfLink,
+      // A web link to a browser (or with no app, on Android): the page's
+      // probe reports the path of the link.
+      routeOf: (url: string) =>
+        isWebLink(url) &&
+        (input.app === undefined || browserOf(input.app) !== undefined)
+          ? routeOfWebLink(url)
+          : routeOfLink(url),
       routeTimeout: waitTimeout,
     }
     const selected = await selectDevice(context, input.device)

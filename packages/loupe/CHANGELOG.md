@@ -6,6 +6,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Added
 
+- **`sweep` checks the pages of a web build.** Give the web links of the pages, with a browser as `--app` (on Android you can leave it out). loupe waits until the page's probe shows the path of each link, as for an app's own links, checks the page as the screen, and saves screenshots of the page only. A link to the root doesn't stop the browser, as it does an app: a browser opens it.
 - **`open-url` opens a web page of the computer on an Android device.** For a web link to `localhost`, `127.0.0.1` or `[::1]` with a port, loupe first gives that port to the device with `adb reverse`, and says it in `reversed`. Before, the page didn't load on the device unless you ran `adb reverse` yourself.
 - **Chrome opens loupe's web links in one tab.** Each `open-url` of a web link opened a new tab in Chrome, so a sweep left a tab for each link. Now loupe names itself as the app that sends the link, and Chrome reuses its tab.
 - **`open-url` warns when Chrome is too old for the web build of an Expo app.** The web build of an Expo SDK 58 app needs Chrome 85 or later: Expo's web runtime uses `??=`, which an older Chrome can't parse, so the page stays blank. The emulator image of API 30 has Chrome 83. When Chrome opens a web link, loupe reads its version and warns below 85.
