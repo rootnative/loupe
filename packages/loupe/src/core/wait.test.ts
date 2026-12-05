@@ -6,6 +6,7 @@ import {
   noElement,
   notStill,
   sameRegion,
+  screenStillFor,
   takeScreenBefore,
   untilElapsed,
   waitForChange,
@@ -76,6 +77,25 @@ describe('waitForStill', () => {
     })
   })
 
+  it('with stillFor, goes on past a pause between the steps of an animation', async () => {
+    // Two equal screenshots, then a step of the animation, then still.
+    const names = ['a', 'a', 'b', 'b', 'b', 'b', 'b', 'b', 'b', 'b']
+    const images = { a: gray([1, 1]), b: gray([2, 2]) }
+
+    expect(
+      await waitForStill(source(names, images), { ...NOW, interval: 10 }),
+    ).toMatchObject({ still: true, frames: 2 })
+
+    const result = await waitForStill(source(names, images), {
+      ...NOW,
+      interval: 10,
+      stillFor: 25,
+    })
+    expect(result.still).toBe(true)
+    expect(result.frames).toBeGreaterThanOrEqual(5)
+    expect(result.ms).toBeGreaterThanOrEqual(25)
+  })
+
   it('takes two screenshots at least, and stops at the timeout', async () => {
     const frames = source(['a', 'b', 'c'], {
       a: gray([1, 1]),
@@ -107,6 +127,13 @@ describe('waitForStill', () => {
       waitForStill(frames, { ...NOW, signal: controller.signal }),
     ).rejects.toMatchObject({ code: 'cancelled' })
     expect(taken).toBe(2)
+  })
+})
+
+describe('screenStillFor', () => {
+  it('gives 1 s, or half of a shorter timeout', () => {
+    expect(screenStillFor(10_000)).toBe(1000)
+    expect(screenStillFor(500)).toBe(250)
   })
 })
 

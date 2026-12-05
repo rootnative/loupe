@@ -12,6 +12,7 @@ import {
 import { type Theme } from '../../core/theme'
 import {
   DEFAULT_WAIT_INTERVAL,
+  screenStillFor,
   isNotYet,
   notStill,
   takeScreenBefore,
@@ -246,6 +247,7 @@ export function iosSweepDriver(
       const still = await waitStillIos(runner, target, app, {
         timeout: waitTimeout,
         interval: DEFAULT_WAIT_INTERVAL,
+        stillFor: screenStillFor(waitTimeout),
       })
       if (!still.still) {
         throw new LoupeError(

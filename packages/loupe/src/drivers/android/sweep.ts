@@ -10,6 +10,7 @@ import {
 } from '../../core/sweep'
 import {
   DEFAULT_WAIT_INTERVAL,
+  screenStillFor,
   notStill,
   takeScreenBefore,
 } from '../../core/wait'
@@ -205,6 +206,7 @@ export function androidSweepDriver(
       const still = await waitStillAndroid(target, app, {
         timeout: waitTimeout,
         interval: DEFAULT_WAIT_INTERVAL,
+        stillFor: screenStillFor(waitTimeout),
       })
       if (!still.still) {
         throw new LoupeError(

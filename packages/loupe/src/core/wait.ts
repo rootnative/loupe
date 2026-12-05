@@ -14,6 +14,21 @@ import { round2 } from './units'
 export const DEFAULT_WAIT_TIMEOUT = 10_000
 export const DEFAULT_WAIT_INTERVAL = 250
 
+/**
+ * How long a screen that a link opened must stay the same before loupe
+ * checks it, in ms: an entry animation can stop for a moment between its
+ * steps, and a check then sees half of the screen.
+ */
+export const SCREEN_STILL_MS = 1000
+
+/**
+ * `SCREEN_STILL_MS`, or half of `timeout` when that is shorter: a short
+ * wait must still be able to end with a still screen.
+ */
+export function screenStillFor(timeout: number): number {
+  return Math.min(SCREEN_STILL_MS, timeout / 2)
+}
+
 export const timeoutField = z
   .number()
   .int()
@@ -116,6 +131,11 @@ export type Waited = z.infer<typeof waitedSchema>
 export interface WaitOptions {
   timeout: number
   interval: number
+  /**
+   * For `waitForStill`: how long the screen must stay the same, in ms. With
+   * none, two screenshots in a row that are the same are enough.
+   */
+  stillFor?: number
   /** Stops the wait with `cancelled`, before its next read. */
   signal?: AbortSignal
 }
@@ -161,32 +181,40 @@ export interface StillResult {
 }
 
 /**
- * Takes screenshots until two in a row are the same inside the region, for
+ * Takes screenshots until the screen stays the same inside the region for
+ * `stillFor` ms, or with no `stillFor` until two in a row are the same, for
  * up to `timeout` ms. It takes two at least. Equal PNG bytes need no
- * decode.
+ * decode. A screen can stop for a moment between the steps of its entry
+ * animation, so a screen that must be whole asks for a longer `stillFor`.
  */
 export async function waitForStill(
   source: StillSource,
-  { timeout, interval, signal }: WaitOptions,
+  { timeout, interval, stillFor = 0, signal }: WaitOptions,
 ): Promise<StillResult> {
   const start = Date.now()
   const pixels = (frame: Frame) => (frame.image ??= source.decode(frame.png))
 
   let previous: Frame = { png: await source.take() }
+  let previousAt = Date.now()
+  let sameSince: number | undefined
   let frames = 1
   for (;;) {
     await sleep(interval)
     throwIfCancelled(signal)
     const current: Frame = { png: await source.take() }
+    const now = Date.now()
     frames += 1
-    let still = current.png.equals(previous.png)
-    if (!still) {
+    let same = current.png.equals(previous.png)
+    if (!same) {
       const image = pixels(current)
-      still = sameRegion(pixels(previous), image, await source.regionOf(image))
+      same = sameRegion(pixels(previous), image, await source.regionOf(image))
     }
-    const ms = Date.now() - start
+    sameSince = same ? (sameSince ?? previousAt) : undefined
+    const still = sameSince !== undefined && now - sameSince >= stillFor
+    const ms = now - start
     if (still || ms >= timeout) return { still, frames, ms }
     previous = current
+    previousAt = now
   }
 }
 

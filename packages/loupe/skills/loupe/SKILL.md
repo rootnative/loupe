@@ -227,6 +227,11 @@ variant name then ends with its direction:
 - A link to the root doesn't move an Expo Router app that shows another
   route. When the probe shows another route, loupe stops the app and opens
   the root link cold, and the screen has `reloaded`. That needs `app`.
+- Before it checks a screen, the sweep waits until the screen stays the
+  same for 1 s (half of `waitTimeout` when that is shorter), so an entry
+  animation that stops between its steps ends first. A screen that waits
+  for data and shows a still skeleton passes that wait: look at the
+  contact sheet, and check such a screen again with `wait` for its text.
 - A screen that never keeps still, such as one with a loading indicator,
   gets its check with a warning when the probe showed the route of its
   link. With no probe route, it gets `timeout` and no check.
