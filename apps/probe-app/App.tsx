@@ -19,6 +19,7 @@ import { RtlScreen } from './rtl'
 import { ScrollScreen, scrollVariantOf } from './scroll'
 import { SheetsScreen } from './sheets'
 import { SlopScreen } from './slop'
+import { StepsScreen } from './steps'
 
 /**
  * The route of a link: `exp://127.0.0.1:8081/--/inset/defect` in Expo Go,
@@ -94,6 +95,7 @@ export default function App() {
   if (route === '/sheets') screen = <SheetsScreen />
   if (route === '/overlay') screen = <OverlayScreen />
   if (route === '/slop') screen = <SlopScreen />
+  if (route === '/steps') screen = <StepsScreen />
   if (route === '/probe-channels') screen = <ProbeChannelsScreen />
   if (route === '/rtl') screen = <RtlScreen />
   return (
