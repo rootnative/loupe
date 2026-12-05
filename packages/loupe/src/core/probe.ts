@@ -111,25 +111,32 @@ function readLabel(label: string): ProbeReport | string {
 }
 
 /**
- * Reads the probe nodes on the screen, in tree order. Undefined when the
- * screen has no probe.
+ * Reads the probe nodes on the screen, given in tree order. With more than
+ * one, the last: the top screen. An app renders a second probe in the
+ * screen of a native modal, because on iOS the modal hides the views under
+ * it from the tree; on Android both show. A warning comes only when the
+ * probes show different routes. Undefined when the screen has no probe.
  */
 export function readProbe(
   nodes: readonly ProbeNode[],
 ): ProbeReading | undefined {
-  const [first] = nodes
-  if (first === undefined) return undefined
+  const top = nodes.at(-1)
+  if (top === undefined) return undefined
 
   const warnings: string[] = []
-  if (nodes.length > 1) {
+  const reports = nodes.map(({ label }) => readLabel(label))
+  const routes = new Set(
+    reports.map((each) => (typeof each === 'string' ? undefined : each.route)),
+  )
+  if (routes.size > 1) {
     warnings.push(
-      `The screen shows ${nodes.length} probes, so loupe reads the first. Render <LoupeProbe /> once, near the root of the app.`,
+      `The screen shows ${nodes.length} probes with different routes, so loupe reads the last, the top one. Render <LoupeProbe /> once near the root, and once more only in the screen of a native modal.`,
     )
   }
-  const report = readLabel(first.label)
+  const report = reports.at(-1)
   return typeof report === 'string'
-    ? { frame: first.frame, warnings: [...warnings, report] }
-    : { report, frame: first.frame, warnings }
+    ? { frame: top.frame, warnings: [...warnings, report] }
+    : { report, frame: top.frame, warnings }
 }
 
 /** One line for a person, with dp (pt on iOS) rounded to 2 places. */

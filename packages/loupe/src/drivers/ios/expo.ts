@@ -36,6 +36,14 @@ const STILL_WINDOW_MS = 20_000
 const READ_INTERVAL = 500
 
 /**
+ * What the last read saw when the app shows its screen but no probe is in
+ * the tree. On iOS a native modal hides the views under it from the tree,
+ * and the probe with them.
+ */
+const NO_PROBE_IN_TREE =
+  "the app's screen, but no probe in the tree. On iOS a native modal (a route presented as modal, transparentModal or formSheet) hides the views under it from the tree, the probe too: render <LoupeProbe /> in the modal's screen as well"
+
+/**
  * The version of Expo Go on the simulator, from the Info.plist of its app
  * folder: `simctl appinfo` lists only some keys of it, and not the version
  * (CI run 46284702756). With no Expo Go: `no_handler`, with the way to
@@ -256,7 +264,9 @@ export async function showInExpoGoIos(
         // In M3.12, expo-rtl took a screen a moment before the app with its
         // probe as the app, and couldn't see the direction.
         appShows = true
-        last = 'the app with no probe yet'
+        last = hasAppContent(ui.nodes, 'ios', appName)
+          ? NO_PROBE_IN_TREE
+          : 'the app with no probe yet'
       } else if (
         !ui.probe?.report &&
         !hasAppContent(ui.nodes, 'ios', appName)

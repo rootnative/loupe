@@ -66,6 +66,12 @@ theme, not only the system's:
 Keep the probe on the screen: not in a scroll view, and not in a screen that
 is hidden. loupe reads it only while it is on the screen.
 
+On iOS, a native modal hides the views under it from the tree that loupe
+reads, the probe too: a screen that React Navigation or Expo Router presents
+as `modal`, `transparentModal` or `formSheet`. Render one more probe in the
+screen of such a modal, with the same props. When the tree holds two
+probes, loupe reads the last one, the top screen.
+
 ## What it reports
 
 The probe renders one view of 1 × 1 point at the top-left corner of its

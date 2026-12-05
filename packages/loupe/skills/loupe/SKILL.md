@@ -312,6 +312,11 @@ as its links name it: `myapp://settings` gives `/settings`. The probe
 renders nothing in a release build. Without it, loupe takes the safe area
 from Android. iOS gives loupe no safe area: with no probe, `insets` gives
 `unsupported`, and `check` skips the `inset` rule with a warning.
+On iOS, a native modal (a route presented as `modal`, `transparentModal`
+or `formSheet`) hides the views under it from the tree, the probe too: the
+app then shows its screen with no probe, and `expo-open` waits for one.
+Ask the user to render one more probe in the modal's screen. loupe reads
+the last probe of the tree, the top screen.
 
 ## Errors
 

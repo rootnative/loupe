@@ -112,7 +112,7 @@ describe('readProbe', () => {
     })
   })
 
-  it('reads the first of two probes, with a warning', () => {
+  it('reads the last of two probes, the top screen, with a warning when the routes differ', () => {
     const second = changed((report) => {
       report.route = '/settings'
     })
@@ -121,11 +121,20 @@ describe('readProbe', () => {
 
     const reading = readProbe([...nodes(LABEL), { label: second, frame }])
 
-    expect(reading?.report?.route).toBe('/')
-    expect(reading?.frame).toEqual(FRAME)
+    expect(reading?.report?.route).toBe('/settings')
+    expect(reading?.frame).toEqual(frame)
     expect(reading?.warnings).toEqual([
-      expect.stringContaining('shows 2 probes'),
+      expect.stringContaining('shows 2 probes with different routes'),
     ])
+  })
+
+  it('gives no warning for a second probe with the same route: the one in a native modal', () => {
+    const frame = { x: 10, y: 20, width: 1, height: 1 }
+
+    const reading = readProbe([...nodes(LABEL), { label: LABEL, frame }])
+
+    expect(reading?.frame).toEqual(frame)
+    expect(reading?.warnings).toEqual([])
   })
 
   it.each([
