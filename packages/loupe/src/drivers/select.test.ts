@@ -300,6 +300,40 @@ describe('selectDevice, with a device named', () => {
       code: 'tool_missing',
     })
   })
+
+  describe('when the list of simulators fails', () => {
+    const failureOf = (selected: Promise<unknown>): Promise<LoupeError> =>
+      selected.then(
+        () => {
+          throw new Error('loupe selected a device')
+        },
+        (failure: unknown) => failure as LoupeError,
+      )
+
+    it('gives the iOS error for a UDID, not the Android one', async () => {
+      for (const android of [NO_ADB, adbDevices()]) {
+        const { context } = mac({ ...NO_XCODE, ...android })
+        const error = await failureOf(selectDevice(context, PRO))
+
+        expect(error.message).toMatch(
+          new RegExp(
+            `^"${PRO}" is the UDID of a simulator, but loupe can't read the list of simulators: `,
+          ),
+        )
+        expect(error.message).not.toMatch(/adb|Android/)
+      }
+    })
+
+    it('adds the iOS failure to the Android error for another name', async () => {
+      const { context } = mac({ ...NO_XCODE, ...NO_ADB })
+      const error = await failureOf(selectDevice(context, 'iPhone 16 Pro'))
+
+      expect(error.code).toBe('tool_missing')
+      expect(error.message).toMatch(
+        /adb.* loupe also can't read the list of simulators: /s,
+      )
+    })
+  })
 })
 
 describe('selectDevice on a system that is not macOS', () => {

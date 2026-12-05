@@ -88,11 +88,43 @@ function byName(
   )
 }
 
+/** The form of a simulator's UDID. An Android serial or AVD name never has it. */
+const UDID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
+
+/**
+ * The error of a call for `wanted` when the simulator list failed: the iOS
+ * error for a UDID, else the Android error with the iOS failure added. So
+ * a call for a simulator doesn't send the user to the Android SDK.
+ */
+function withIosFailure(
+  error: LoupeError,
+  iosError: LoupeError,
+  wanted: string,
+): LoupeError {
+  if (UDID.test(wanted)) {
+    return new LoupeError(
+      iosError.code,
+      `"${wanted}" is the UDID of a simulator, but loupe can't read the list of simulators: ${iosError.message}`,
+      { cause: iosError },
+    )
+  }
+  return new LoupeError(
+    error.code,
+    `${error.message} loupe also can't read the list of simulators: ${iosError.message}`,
+    { cause: error },
+  )
+}
+
 async function selectNamed(
   context: CommandContext,
   wanted: string,
 ): Promise<SelectedDevice> {
-  const simulators = await orWhenFails(readSimulators(context), [])
+  let iosError: LoupeError | undefined
+  const simulators = await readSimulators(context).catch((error: unknown) => {
+    if (!(error instanceof LoupeError)) throw error
+    iosError = error
+    return []
+  })
   const byUdid = simulators.find(
     (simulator) => simulator.udid.toLowerCase() === wanted.toLowerCase(),
   )
@@ -112,11 +144,14 @@ async function selectNamed(
     if (!open) throw error
     const named = simulators.filter((simulator) => simulator.name === wanted)
     if (named.length > 0) return ios(context, byName(named, wanted))
-    if (error.code === 'tool_missing') throw error
-    throw new LoupeError(
-      'no_device',
-      `No device has the serial, the AVD name, the UDID or the simulator name "${wanted}". Run "loupe devices" to see the list.`,
-    )
+    const missing =
+      error.code === 'tool_missing'
+        ? error
+        : new LoupeError(
+            'no_device',
+            `No device has the serial, the AVD name, the UDID or the simulator name "${wanted}". Run "loupe devices" to see the list.`,
+          )
+    throw iosError ? withIosFailure(missing, iosError, wanted) : missing
   }
 }
 

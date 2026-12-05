@@ -6,6 +6,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **A call for a simulator says when loupe can't read the list of simulators.** When `xcrun simctl` failed, loupe took the list as empty, so a call with a simulator's UDID went on to the Android tools and gave their error, for example that adb is missing. Now a UDID gives the iOS error, and another name gives the Android error with the iOS failure added.
+
 - **`touch-target` says when it has no `hitSlop` for a screen with a finding.** When the probe doesn't show on a screen, for example under a native modal on iOS, or can't read the app's views, loupe has no `hitSlop` for it. A 32 dp chip of a library that sets a `hitSlop` of 8 dp then got a finding with no hint that it could be false. Now the rule adds a warning to such a screen: a `hitSlop` can make an element of a finding whole, so look in the code before you change its size.
 
 - **`touch-target` doesn't give a finding when it can't tell which view is the element.** The probe names a view with a `hitSlop` by its `testID`, its label or the text in it. When several views shared a name, loupe took the smallest `hitSlop` of them all, so of three "Send" buttons with different slops, the one with the largest got a false finding. Now a match by `testID` wins over a label, and a label over text. When the views that match still give different `hitSlop`s, and only the largest makes the element whole, loupe gives a warning with both sizes, not a finding. Give each view its own `testID` to check it.
