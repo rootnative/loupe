@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+## [0.0.0-alpha.9] - 2026-12-05
+
+loupe gives fewer wrong answers on real apps. `touch-target` and `centred` lose false findings that a round on real screens found, and waits no longer end before a screen is whole: after a link, a reload, a tap, or in a pause of an entry animation. On iOS, `dismiss` closes an app's own menu, `scroll-to` drags the right view, `type` fails when its text didn't arrive, and `inset` finds an element left under the home indicator at the end of a page. A busy device, a stopped runner and a stale MCP server now give a retry or a clear message, not a wrong answer.
+
 ### Fixed
 
 - **On iOS, `inset` finds an element left under a bar at the end of a scroll view.** Inside a scroll view, `inset` leaves out the edges along its axis, because content scrolls under the bars. But at the end of its content, an element under the home indicator can't scroll out of it, and `inset` passed it. Now loupe reads the position of the scroll view's vertical scroll bar from the iOS tree ("0%" at the top, "100%" at the end), gives the scroll view `scrolledToEnd` in `ui`, and `inset` counts the bottom edge of the elements in it. The Android tree gives no scroll position, so Android doesn't change.
@@ -244,7 +248,8 @@ loupe drives an Android emulator or device, measures each screen of your app in 
 - **The device:** `devices`, `open-url`, `rotate`, `theme`, `background`, `foreground`, and `dismiss`. `dismiss` closes a system sheet, a dialog, the keyboard, or an overlay of your app.
 - **The probe:** when your app renders `<LoupeProbe />` from `@rootnative/loupe-probe`, `insets` and the rules use the app's own safe area.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.8...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.9...HEAD
+[0.0.0-alpha.9]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.9
 [0.0.0-alpha.8]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.8
 [0.0.0-alpha.7]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.7
 [0.0.0-alpha.6]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.6

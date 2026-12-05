@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+## [0.0.0-alpha.9] - 2026-12-05
+
+The probe keeps its 1 × 1 size on a web page whose stylesheet styles views by depth. On iOS, a native modal hides the probe of the app's root, so you can render one more probe in the modal's screen: loupe reads the last probe of the tree, and the README says how.
+
 ### Fixed
 
 - **The probe stays a 1 × 1 view on a web page when a stylesheet rule of the app reaches it.** A rule by depth under `#root`, such as `#root>div>div>div { position: relative; min-height: 100vh }`, beats the runtime's classes, because an id selector is stronger than a class. The probe then grew to a blank box one screen tall at the end of the page, and loupe saw a page one screen taller than the app. Now, on the web, the probe sets its own position and size as inline declarations with `!important`, which no stylesheet rule beats. Native apps don't change.
@@ -60,7 +64,8 @@ No change since 0.0.0-alpha.1.
 - **`<LoupeProbe />`**. Render it once, inside your `SafeAreaProvider`. In development it gives loupe the safe-area insets, the window size, the scale, the layout direction, the colour scheme, and the `route` that you pass. It renders nothing in a release build.
 - Peer dependencies: `react` 18 or later, `react-native` 0.73 or later, and `react-native-safe-area-context` 4 or later.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.8...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.9...HEAD
+[0.0.0-alpha.9]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.9
 [0.0.0-alpha.8]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.8
 [0.0.0-alpha.7]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.7
 [0.0.0-alpha.6]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.6
