@@ -91,15 +91,52 @@ export function isExpoGoOverlay(
 }
 
 /**
- * True for a scroll indicator that XCUITest adds to the iOS tree, for
- * example "Vertical scroll bar, 1 page": it isn't part of the layout. The
- * label is in the language of the simulator; this reads English.
+ * The shape of XCUITest's scroll bar in its scroll view, in pt (iOS 18.5
+ * and 18.6, each bar of the recorded trees): 30 across, 3 from the edge.
  */
-export function isScrollIndicator(node: UiNode, platform: Platform): boolean {
+const BAR_SIZE = 30
+const BAR_GAP = 3
+const BAR_SLACK = 1
+
+/**
+ * True when `frame` has the shape and place of a scroll bar in `view`. A
+ * vertical bar sits at the right edge, or at the left in a right-to-left
+ * layout (not in a recorded tree yet); a horizontal one at the bottom.
+ */
+function hasBarShape(frame: Rect, view: Rect): boolean {
+  const near = (value: number, wanted: number) =>
+    Math.abs(value - wanted) <= BAR_SLACK
+  const left = frame.x - view.x
+  const right = view.x + view.width - (frame.x + frame.width)
+  const bottom = view.y + view.height - (frame.y + frame.height)
+  const vertical =
+    near(frame.width, BAR_SIZE) && (near(right, BAR_GAP) || near(left, BAR_GAP))
+  const horizontal =
+    frame.height <= BAR_SIZE + BAR_SLACK &&
+    frame.width > frame.height &&
+    near(bottom, BAR_GAP)
+  return vertical || horizontal
+}
+
+/**
+ * True for a scroll indicator that XCUITest adds to the iOS tree, for
+ * example "Vertical scroll bar, 1 page": it isn't part of the layout. Its
+ * label is in the language of the simulator, so loupe reads the English
+ * name, else the shape and place in its scroll view (`parent`).
+ */
+export function isScrollIndicator(
+  node: UiNode,
+  platform: Platform,
+  parent?: UiNode,
+): boolean {
+  if (platform !== 'ios' || node.type !== 'other') return false
+  if (/^(Vertical|Horizontal) scroll bar, \d+ pages?$/.test(node.label ?? '')) {
+    return true
+  }
   return (
-    platform === 'ios' &&
-    node.type === 'other' &&
-    /^(Vertical|Horizontal) scroll bar, \d+ pages?$/.test(node.label ?? '')
+    parent?.type === 'scrollView' &&
+    Boolean(node.label) &&
+    hasBarShape(node.frame, parent.frame)
   )
 }
 

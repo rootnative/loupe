@@ -20,10 +20,10 @@ cutouts, and edges, in dp (pt on iOS). Your agent can then say "pass" or
   in `$ANDROID_HOME/platform-tools`, and an emulator or a device with
   Android 11 (API level 30) or later.
 - For iOS: a Mac with Xcode 16.4 or later, and a simulator with iOS 18.5 or
-  later. loupe doesn't drive an iPhone yet. loupe reads two kinds of iOS
-  system names in English: the scroll bars, and the buttons that close an
-  alert. On a simulator in another language, a rule can report a scroll
-  bar, and `dismiss` closes no alert.
+  later. loupe doesn't drive an iPhone yet. loupe reads the buttons that
+  close an alert in English: on a simulator in another language, `dismiss`
+  closes no alert. It finds the scroll bars by their English name, or else
+  by their shape and place in the scroll view.
 
 ### Your app
 

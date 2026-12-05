@@ -50,9 +50,10 @@ It doesn't drive an iPhone.
    `Pressable`) isn't `clickable`. On iOS, `dismiss` closes an alert only
    with a button that cancels it (Cancel, Close, Not Now, Don’t Allow),
    closes the app's own menu or sheet with a tap on its scrim where no item
-   is, and stops at the keyboard. loupe reads these labels and the names of the
-   scroll bars in English. On a simulator in another language, `dismiss`
-   closes no alert, and a rule can report a scroll bar: tell the user.
+   is, and stops at the keyboard. loupe reads these labels in English: on
+   a simulator in another language, `dismiss` closes no alert, so tell the
+   user. It finds the scroll bars by their English name, or else by their
+   shape and place, so a rule doesn't report one in another language.
 3. Give `app` in each call that reads or touches the screen. For Expo Go,
    it's `host.exp.exponent` on Android and `host.exp.Exponent` on iOS. For
    another app, it's the app's package name on Android and its bundle id

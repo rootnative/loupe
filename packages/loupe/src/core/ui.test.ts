@@ -52,6 +52,55 @@ describe('isScrollIndicator', () => {
     ).toBe(false)
     expect(isScrollIndicator(bar('Back'), 'ios')).toBe(false)
   })
+
+  describe('in another language, by its shape and place', () => {
+    // A scroll view, and bars with the shape of the recorded ones: 30 pt
+    // across, 3 pt from the edge.
+    const view = {
+      type: 'scrollView',
+      frame: { x: 0, y: 100, width: 402, height: 600 },
+    }
+    const at = (label: string, x: number, y: number, w: number, h: number) => ({
+      type: 'other',
+      label,
+      frame: { x, y, width: w, height: h },
+    })
+    const vertical = at(
+      'Barre de défilement verticale, 1 page',
+      369,
+      100,
+      30,
+      600,
+    )
+    const horizontal = at('شريط التمرير الأفقي، صفحتان', 0, 667, 270, 30)
+
+    it('is a bar at the right, the left or the bottom edge of its scroll view', () => {
+      expect(isScrollIndicator(vertical, 'ios', view)).toBe(true)
+      expect(
+        isScrollIndicator(
+          { ...vertical, frame: { ...vertical.frame, x: 3 } },
+          'ios',
+          view,
+        ),
+      ).toBe(true)
+      expect(isScrollIndicator(horizontal, 'ios', view)).toBe(true)
+    })
+
+    it('is no bar outside a scroll view, away from its edge, or with no label', () => {
+      expect(isScrollIndicator(vertical, 'ios')).toBe(false)
+      expect(
+        isScrollIndicator(
+          { ...vertical, frame: { ...vertical.frame, x: 186 } },
+          'ios',
+          view,
+        ),
+      ).toBe(false)
+      expect(
+        isScrollIndicator({ ...vertical, label: undefined }, 'ios', view),
+      ).toBe(false)
+      expect(isScrollIndicator(vertical, 'android', view)).toBe(false)
+    })
+  })
 })
 
 describe('scrollAxisOf', () => {

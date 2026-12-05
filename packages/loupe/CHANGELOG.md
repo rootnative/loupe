@@ -6,6 +6,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **On iOS, the rules leave out the scroll bars in any language.** loupe found XCUITest's scroll bars by their English names, such as "Vertical scroll bar, 1 page", so on a simulator in another language a rule could report a scroll bar. Now it also finds a bar by its shape and place: a labelled element directly in a scroll view, 30 pt across and 3 pt from its right, left or bottom edge, as each bar of the recorded iOS 18.5 and 18.6 trees is. `dismiss` still reads the buttons that close an alert in English.
+
 - **A `simctl` call over its time limit says which step it was.** The message was "xcrun didn't finish in 30 s", with no word of the step or what to do; a first call after a simulator boots meets it most. Now it names the `simctl` subcommand, for example `xcrun simctl get_app_container`, and says that a simulator that just booted, or a busy Mac, can be this slow, and that a second try often works. The other arguments stay out of the message.
 
 - **`expo-reload` goes on while Expo Go starts again, and says when it left the app closed.** On iOS, the first read after the stop could give XCUITest's "Timed out snapshotting" while Expo Go started, and `expo-reload` ended with `tool_failed`, Expo Go stopped and nothing to open it. Now that error is `not_idle` and a read that can pass on a second try, so the open goes on until its timeout. When the open after the stop of `expo-reload` or `expo-rtl` still fails, on iOS or Android, the error says that Expo Go can be closed and that `expo-open` starts it again.

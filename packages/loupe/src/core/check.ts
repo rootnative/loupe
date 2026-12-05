@@ -202,18 +202,19 @@ function place(screen: ScreenTree): Placed[] {
     scrollAxes: ReadonlySet<Axis>,
     scrollViews: readonly ScrollView[],
     clip: Rect | null,
+    parent?: UiNode,
   ): void => {
     for (const node of nodes) {
       if (
         isExpoGoOverlay(node, screen.app, screen.platform) ||
-        isScrollIndicator(node, screen.platform)
+        isScrollIndicator(node, screen.platform, parent)
       ) {
         continue
       }
       const shown = clip && intersection(node.frame, clip)
       placed.push({ node, siblings: nodes, scrollAxes, scrollViews, shown })
       if (!node.scrollable) {
-        walk(node.children ?? [], scrollAxes, scrollViews, clip)
+        walk(node.children ?? [], scrollAxes, scrollViews, clip, node)
         continue
       }
       const axis = scrollAxisOf(node, screen.platform)
@@ -222,6 +223,7 @@ function place(screen: ScreenTree): Placed[] {
         new Set([...scrollAxes, axis]),
         shown ? [...scrollViews, { axis, shown }] : scrollViews,
         shown,
+        node,
       )
     }
   }
