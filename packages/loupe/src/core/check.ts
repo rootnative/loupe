@@ -168,12 +168,19 @@ interface Placed {
   siblings: readonly UiNode[]
   /** The axes of the scroll views around it. */
   scrollAxes: ReadonlySet<Axis>
+  /** The scroll views around it: the axis, and the part that shows. */
+  scrollViews: readonly ScrollView[]
   /**
    * The part of its frame that shows: on the screen, and inside each scroll
    * view around it. Null when no part shows. XCUITest gives the whole frame
    * of a row that its scroll view hides.
    */
   shown: Rect | null
+}
+
+interface ScrollView {
+  axis: Axis
+  shown: Rect
 }
 
 /**
@@ -186,6 +193,7 @@ function place(screen: ScreenTree): Placed[] {
   const walk = (
     nodes: readonly UiNode[],
     scrollAxes: ReadonlySet<Axis>,
+    scrollViews: readonly ScrollView[],
     clip: Rect | null,
   ): void => {
     for (const node of nodes) {
@@ -196,14 +204,21 @@ function place(screen: ScreenTree): Placed[] {
         continue
       }
       const shown = clip && intersection(node.frame, clip)
-      placed.push({ node, siblings: nodes, scrollAxes, shown })
-      const inner = node.scrollable
-        ? new Set([...scrollAxes, scrollAxisOf(node, screen.platform)])
-        : scrollAxes
-      walk(node.children ?? [], inner, node.scrollable ? shown : clip)
+      placed.push({ node, siblings: nodes, scrollAxes, scrollViews, shown })
+      if (!node.scrollable) {
+        walk(node.children ?? [], scrollAxes, scrollViews, clip)
+        continue
+      }
+      const axis = scrollAxisOf(node, screen.platform)
+      walk(
+        node.children ?? [],
+        new Set([...scrollAxes, axis]),
+        shown ? [...scrollViews, { axis, shown }] : scrollViews,
+        shown,
+      )
     }
   }
-  walk(screen.nodes, new Set(), screenRect(screen))
+  walk(screen.nodes, new Set(), [], screenRect(screen))
   return placed
 }
 
@@ -457,9 +472,28 @@ function hitSlopOf(
 }
 
 /**
+ * The axes on which a scroll view around the element can have cut its
+ * frame: uiautomator clips a node to the part of its scroll view that
+ * shows. XCUITest gives the whole frame, so on iOS none.
+ */
+function scrollClippedAxes(
+  frame: Rect,
+  scrollViews: readonly ScrollView[],
+  screen: ScreenTree,
+): Axis[] {
+  if (screen.platform !== 'android') return []
+  return scrollViews
+    .filter(({ axis, shown }) =>
+      edgesTouched(frame, shown, screen).some((edge) => AXIS_OF[edge] === axis),
+    )
+    .map(({ axis }) => axis)
+}
+
+/**
  * `touch-target`: an element that takes a touch is smaller than 48 dp on
  * an axis (44 pt on iOS). On an axis where it touches the edge of the screen or of the
- * tree, uiautomator may have clipped it, so that axis doesn't count. A
+ * tree, uiautomator may have clipped it, so that axis doesn't count. The
+ * same on the axis of a scroll view whose edge it touches. A
  * hitSlop that the probe gives counts in the size. With none, from 40 dp up
  * (`HIT_SLOP_BAND`) it's a warning: a hitSlop can make it whole.
  */
@@ -476,12 +510,13 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const unit = unitOf(screen.platform)
   let unmatched = false
 
-  for (const { node } of checked) {
-    const clipped = new Set(
-      areas
+  for (const { node, scrollViews } of checked) {
+    const clipped = new Set([
+      ...areas
         .flatMap((area) => edgesTouched(node.frame, area, screen))
         .map((edge) => AXIS_OF[edge]),
-    )
+      ...scrollClippedAxes(node.frame, scrollViews, screen),
+    ])
     const { width, height } = node.frame
     const slop = hitSlopOf(node, screen.hitSlops)
     const touch = {

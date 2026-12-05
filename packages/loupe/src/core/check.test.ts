@@ -342,6 +342,58 @@ describe('checkTouchTarget', () => {
 
     expect(checkTouchTarget(screen([short])).passed).toBe(true)
   })
+
+  describe('inside a scroll view', () => {
+    // A page that scrolls down to 340 dp, above a bar. uiautomator cuts the
+    // button at its end to the part that shows. A carousel scrolls across.
+    const page = (children: UiNode[]) =>
+      node([0, 40, 900, 300], {
+        type: 'android.widget.ScrollView',
+        scrollable: true,
+        children,
+      })
+    const cut = node([100, 320, 80, 20], { label: 'Send', clickable: true })
+    const carousel = node([0, 150, 900, 30], {
+      type: 'android.widget.HorizontalScrollView',
+      scrollable: true,
+      children: [
+        node([0, 150, 30, 30], { label: 'First card', clickable: true }),
+      ],
+    })
+
+    it("doesn't trust the axis of a scroll view whose edge the element touches", () => {
+      expect(checkTouchTarget(screen([root([page([cut])])]))).toMatchObject({
+        passed: true,
+        checked: 1,
+      })
+    })
+
+    it('still checks the other axis, and an element clear of the edge', () => {
+      const small = node([300, 100, 24, 24], {
+        label: 'Close',
+        clickable: true,
+      })
+      const result = checkTouchTarget(
+        screen([root([page([cut, small, carousel])])]),
+      )
+
+      expect(result.findings.map(({ element }) => element.label)).toEqual([
+        'Close',
+        'First card',
+      ])
+    })
+
+    it('trusts each axis on iOS, whose tree gives the whole frame', () => {
+      const result = checkTouchTarget({
+        ...screen([root([page([cut])])]),
+        platform: 'ios',
+      })
+
+      expect(result.findings.map(({ element }) => element.label)).toEqual([
+        'Send',
+      ])
+    })
+  })
 })
 
 describe('checkTouchTarget with the hitSlop that the probe gives', () => {
