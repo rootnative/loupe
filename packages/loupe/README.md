@@ -132,6 +132,10 @@ In another MCP client:
 ```
 
 When adb isn't on your `PATH`, set `ANDROID_HOME` in the server's `env`.
+loupe uses the adb server on port 5037, or on the port in
+`ANDROID_ADB_SERVER_PORT`: set it in the server's `env` too, or in your
+shell for the CLI. When an adb call times out, the message says how to move
+to a second adb server.
 With more than one device, set `ANDROID_SERIAL`, or let the agent give
 `device` in each call.
 

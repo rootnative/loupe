@@ -1,4 +1,5 @@
 import { type CommandContext } from '../../core/context'
+import { LoupeError } from '../../core/errors'
 import { ADB, createSdkTool, type SdkTool } from './sdk-tool'
 
 export interface Adb extends SdkTool {
@@ -6,10 +7,43 @@ export interface Adb extends SdkTool {
   forDevice(serial: string): SdkTool
 }
 
+/** The port of adb's server when `ANDROID_ADB_SERVER_PORT` names none. */
+const ADB_SERVER_PORT = '5037'
+
+/**
+ * A call to adb's server itself, such as `adb devices`, that times out: the
+ * server can hang, and then each adb call waits. The error gives the way
+ * out. A call for one device keeps its own message: a busy device is slow
+ * too.
+ */
+function withHungServer(context: CommandContext, tool: SdkTool): SdkTool {
+  const port = context.env.ANDROID_ADB_SERVER_PORT || ADB_SERVER_PORT
+  const other = Number(port) + 1
+  const explain = async <T>(call: Promise<T>): Promise<T> => {
+    try {
+      return await call
+    } catch (error) {
+      if (!(error instanceof LoupeError) || error.code !== 'timeout') {
+        throw error
+      }
+      throw new LoupeError(
+        'timeout',
+        `${error.message} The adb server on port ${port} can hang, and then each adb call waits. "lsof -ti tcp:${port}" gives the PID of the server. When it doesn't stop, start a second server on another port ("ANDROID_ADB_SERVER_PORT=${other} adb start-server"), check that "adb devices" on that port lists the device, and give loupe that port in ANDROID_ADB_SERVER_PORT: in the shell for the CLI, or in the env of the MCP server, then reconnect the server.`,
+        { cause: error },
+      )
+    }
+  }
+  return {
+    run: (args, options) => explain(tool.run(args, options)),
+    text: (args, options) => explain(tool.text(args, options)),
+    result: (args, options) => explain(tool.result(args, options)),
+  }
+}
+
 export function createAdb(context: CommandContext): Adb {
   const adb = createSdkTool(context, ADB)
   return {
-    ...adb,
+    ...withHungServer(context, adb),
     forDevice: (serial) => ({
       run: (args, options) => adb.run(['-s', serial, ...args], options),
       text: (args, options) => adb.text(['-s', serial, ...args], options),

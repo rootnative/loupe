@@ -6,6 +6,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **A call to adb's server that times out says that the server can hang, and how to move on.** When the adb server stops answering, each adb call waits, and `kill -9` may not stop it. loupe only said that adb didn't finish. Now a call to the server itself, such as `adb devices`, names the port, the command that gives the server's PID, and the way to a second server: `ANDROID_ADB_SERVER_PORT`, which loupe passes to adb, in your shell for the CLI or in the env of the MCP server. A call for one device keeps its message, because a busy device is slow too. The README says how to use another port.
+
 - **The MCP server says when it runs older code than the disk holds.** The server loads loupe's code once, when it starts. After a global install of a new version, or an edit of the source that it runs from, each call still ran the old code, and nothing said so: `version` over MCP gave the old version while the CLI gave the new one. Now the server looks at its code on disk at most once a minute. When the version or a code file changed after its start, each tool result gets a text block that says so and tells you to reconnect the server. The data of the result doesn't change.
 
 - **A call for a simulator says when loupe can't read the list of simulators.** When `xcrun simctl` failed, loupe took the list as empty, so a call with a simulator's UDID went on to the Android tools and gave their error, for example that adb is missing. Now a UDID gives the iOS error, and another name gives the Android error with the iOS failure added.

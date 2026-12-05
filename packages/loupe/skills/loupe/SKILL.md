@@ -318,7 +318,7 @@ to do. The codes:
 | `element_not_found` | Run `ui`, find the element, and give its exact text, label, hint (the placeholder of an empty field), or id. |
 | `element_ambiguous` | More than one element matches. Give its `id`. |
 | `orientation_locked` | The app sets its own orientation. Check the orientations it allows. |
-| `timeout` | The screen didn't get there in time. The message says whether the action ran. |
+| `timeout` | The screen didn't get there in time. The message says whether the action ran. When adb itself timed out, the message says how to move to a second adb server: tell the user, because the MCP server needs their reconnect. |
 | `no_handler` | No app on the device opens that link, or the app isn't on the device. With no Expo Go, ask the user to install it: press "a" in `npx expo start`. For another app, ask the user to install a debug build of it. |
 | `no_server` | Nothing answers on the port, or it isn't Metro. Ask the user to run `npx expo start` (`npx react-native start` for a React Native CLI app), or give `port`. |
 | `invalid_input` | Fix the input. The message names the field. |
