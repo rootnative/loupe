@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { LoupeError } from '../../core/errors'
 import { type UiNode } from '../../core/ui'
-import { byCommand, type FakeRun, fakeContext } from '../../testing/fake-exec'
+import {
+  byCommand,
+  type FakeCall,
+  type FakeRun,
+  fakeContext,
+} from '../../testing/fake-exec'
 import {
   chromeDisplays,
   pageServiceRuns,
@@ -8,10 +14,17 @@ import {
 } from '../../testing/chrome'
 import { API_LEVELS, recorded, recordedText } from '../../testing/fixtures'
 import { selectAndroidDevice } from './devices'
-import { CHROME_PAGE_READS, readAndroidUi } from './ui'
+import { CHROME_PAGE_READS, readAndroidUi, TRANSIENT_RETRIES } from './ui'
 
 const ADB = 'adb -s emulator-5554'
 const SCALE = 2.625
+
+// uiautomator gives this while a window changes, often on a busy device.
+const NO_ROOT = 'ERROR: null root node returned by UiTestAutomationBridge.\n'
+
+function dumpsOf(calls: readonly FakeCall[]): number {
+  return calls.filter((call) => call.args.includes('uiautomator')).length
+}
 
 function emulator(
   level: number,
@@ -125,13 +138,11 @@ describe('readAndroidUi', () => {
     })
   })
 
-  it('gives the first line of other output with no tree', async () => {
-    const { target } = emulator(
+  it('gives the first line of other output with no tree, after it reads again', async () => {
+    const { calls, target } = emulator(
       36,
       'none/rotation-1/settings/dumpsys-window-displays.txt',
-      {
-        stdout: '\nERROR: null root node returned by UiTestAutomationBridge.\n',
-      },
+      { stdout: `\n${NO_ROOT}` },
     )
 
     await expect(readAndroidUi(await target())).rejects.toMatchObject({
@@ -139,6 +150,48 @@ describe('readAndroidUi', () => {
       message:
         'uiautomator on emulator-5554 gave no tree: ERROR: null root node returned by UiTestAutomationBridge.',
     })
+    expect(dumpsOf(calls)).toBe(1 + TRANSIENT_RETRIES)
+  })
+
+  it('reads again past a tree that a busy device failed to give', async () => {
+    const { calls, target } = emulator(
+      36,
+      'none/rotation-1/settings/dumpsys-window-displays.txt',
+      [
+        { stdout: NO_ROOT },
+        recorded('api-36/none/rotation-1/settings.ui-tty.txt'),
+      ],
+    )
+
+    const ui = await readAndroidUi(await target())
+
+    expect(ui.nodes.length).toBeGreaterThan(0)
+    expect(dumpsOf(calls)).toBe(2)
+  })
+
+  it("doesn't read again after an adb call over its time limit", async () => {
+    const table = byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [`${ADB} shell dumpsys window displays`]: recorded(
+        'api-36/none/rotation-1/settings/dumpsys-window-displays.txt',
+      ),
+    })
+    const { context, calls } = fakeContext((call) => {
+      if (call.args.includes('uiautomator')) {
+        throw new LoupeError(
+          'timeout',
+          "adb didn't finish in 30 s, so loupe stopped it.",
+          { transient: true },
+        )
+      }
+      return table(call)
+    })
+
+    await expect(
+      readAndroidUi(await selectAndroidDevice(context)),
+    ).rejects.toMatchObject({ code: 'timeout' })
+    expect(dumpsOf(calls)).toBe(1)
   })
 
   it('fails on a tree that is cut short', async () => {

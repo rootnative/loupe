@@ -1,5 +1,6 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { type DisplayState } from '../../core/display'
-import { LoupeError } from '../../core/errors'
+import { LoupeError, throwIfCancelled } from '../../core/errors'
 import {
   isProbeLabel,
   type ProbeNode,
@@ -8,6 +9,7 @@ import {
 } from '../../core/probe'
 import { type UiNode } from '../../core/ui'
 import { type Rect, rectFromPixels } from '../../core/units'
+import { isTransient } from '../../core/wait'
 import { browserOf, hasPageNodes } from '../../core/web'
 import { keepChromePage } from './chrome'
 import { type AndroidTarget } from './devices'
@@ -160,21 +162,48 @@ export const CHROME_PAGE_READS = 4
 /** Chrome's windows that can show a web page: not its first-run screens. */
 const CHROME_PAGE_WINDOW = /ChromeTabbedActivity|CustomTabActivity/
 
+/** The reads after one that a busy device failed to give. */
+export const TRANSIENT_RETRIES = 2
+
+/** The time between those reads, in ms. */
+const TRANSIENT_RETRY_MS = 500
+
+/**
+ * A busy device fails some reads for a moment: uiautomator gives "null root
+ * node" while a window changes (one read in three to six after a cold boot),
+ * and `dumpsys` can come back unreadable. So a command that reads the screen
+ * once reads again, and one such read doesn't end it. An adb call over its
+ * time limit isn't read again here: each try costs that limit, and the waits
+ * read past it.
+ */
+function isQuickRetry(error: unknown): boolean {
+  return isTransient(error) && error.code !== 'timeout'
+}
+
 async function readOnce(
   target: AndroidTarget,
   app?: string,
 ): Promise<{ ui: AndroidUi; focus?: string }> {
-  const { value: output, display } = await whileInFront(target, app, () =>
-    dumpTree(target),
-  )
-  return { ui: treeOf(target, output, display), focus: display.focus }
+  for (let retry = 0; ; retry++) {
+    try {
+      const { value: output, display } = await whileInFront(target, app, () =>
+        dumpTree(target),
+      )
+      return { ui: treeOf(target, output, display), focus: display.focus }
+    } catch (error) {
+      if (retry >= TRANSIENT_RETRIES || !isQuickRetry(error)) throw error
+      throwIfCancelled(target.signal)
+      await sleep(TRANSIENT_RETRY_MS)
+    }
+  }
 }
 
 /**
  * Reads the tree of the window in front with `uiautomator dump`, only while
  * `app` is in front (see `whileInFront`). uiautomator waits until the screen
  * keeps still, so an animation that never stops gives `not_idle`. The
- * probe's node isn't in the tree; its report is in `probe`.
+ * probe's node isn't in the tree; its report is in `probe`. A read that a
+ * busy device fails to give is read again (`TRANSIENT_RETRIES`).
  *
  * With a tab of Chrome in front and no node of the page in the tree, it
  * turns an accessibility service on (`keepChromePage`), reads again until

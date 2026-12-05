@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { run } from '../cli/run'
 import { decodePng, encodePng } from '../core/png'
 import { runCommand } from '../core/run-command'
+import { TRANSIENT_RETRIES } from '../drivers/android/ui'
 import { byCommand, type FakeRun, fakeContext } from '../testing/fake-exec'
 import { recorded } from '../testing/fixtures'
 import { registry } from './index'
@@ -117,11 +118,16 @@ describe('wait --still', () => {
 
 describe('wait --text', () => {
   it('reads past a tree that a busy emulator fails to give', async () => {
-    // uiautomator gives this while a window changes.
+    // uiautomator gives this while a window changes. The first read tries
+    // again itself, and fails each time.
     const noRoot = {
       stdout: 'ERROR: null root node returned by UiTestAutomationBridge.\n',
     }
-    const { context } = emulator36(undefined, [noRoot, TREE])
+    const failedRead = Array.from(
+      { length: 1 + TRANSIENT_RETRIES },
+      () => noRoot,
+    )
+    const { context } = emulator36(undefined, [...failedRead, TREE])
 
     expect(
       await runCommand(
