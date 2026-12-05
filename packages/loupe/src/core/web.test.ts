@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { checkOverflow } from './check'
 import { type DisplayState } from './display'
 import { type ProbeReading } from './probe'
 import { type UiNode } from './ui'
+import { rectBottom } from './units'
 import {
   browserOf,
   CHROME_PAGE,
@@ -408,5 +410,121 @@ describe('checkedPageOf', () => {
     ).toBeUndefined()
     expect(checkedPageOf(chrome({ page: false }), warnings)).toBeUndefined()
     expect(warnings).toHaveLength(1)
+  })
+})
+
+// The probe app's /document-scroll in Chrome on API 36, after a scroll (CI
+// run 47553623379): rows of 48.76 dp, and Chrome cuts the last one at the
+// WebView's bottom edge. Chrome marks the WebView scrollable only on a page
+// whose document scrolls.
+describe('checkedPageOf of a page whose document scrolls', () => {
+  function rows(top: number, count: number): UiNode[] {
+    const end = rectBottom(WEB_VIEW)
+    return Array.from({ length: count }, (_, index) => {
+      const y = top + 48.76 * index
+      return {
+        type: 'android.widget.Button',
+        text: `Item ${index + 1}`,
+        clickable: true as const,
+        frame: { x: 16, y, width: 380.95, height: Math.min(48.76, end - y) },
+      }
+    }).filter((row) => row.frame.height > 0)
+  }
+
+  function scrolled(scrollable: boolean): WebScreen {
+    const page: UiNode = {
+      ...node(CHROME_PAGE, WEB_VIEW, [
+        node('android.view.View', WEB_VIEW, rows(136.76, 20)),
+      ]),
+      scrollable: scrollable ? true : undefined,
+    }
+    return {
+      display: PORTRAIT,
+      app: 'com.android.chrome',
+      nodes: [node('android.widget.FrameLayout', WEB_VIEW, [page])],
+      probe: probe(),
+    }
+  }
+
+  function overflowOf(screen: WebScreen) {
+    const checked = checkedPageOf(screen, [])
+    if (!checked) throw new Error('no page')
+    return checkOverflow({
+      platform: 'android',
+      display: screen.display,
+      app: screen.app,
+      nodes: checked.nodes,
+      area: checked.page,
+      insets: { safeArea: pageSafeArea(checked.page, PORTRAIT.size) },
+    })
+  }
+
+  it("keeps Chrome's page in one scroll view at the page's frame", () => {
+    const checked = checkedPageOf(scrolled(true), [])
+
+    expect(checked?.nodes).toEqual([
+      {
+        type: CHROME_PAGE,
+        frame: checked?.page,
+        scrollable: true,
+        children: [expect.objectContaining({ type: 'android.view.View' })],
+      },
+    ])
+    expect(checkedPageOf(scrolled(false), [])?.nodes).toEqual([
+      expect.objectContaining({ type: 'android.view.View' }),
+    ])
+  })
+
+  it("doesn't take the row that the page's edge cuts for a cut", () => {
+    expect(overflowOf(scrolled(false)).findings).toHaveLength(1)
+    expect(overflowOf(scrolled(true))).toMatchObject({
+      passed: true,
+      findings: [],
+    })
+  })
+
+  // Safari gives whole frames, past the page's edges.
+  function safari(rowsAt: number[]): WebScreen {
+    const page = { x: 0, y: 62, width: 402, height: 678 }
+    const screen = { x: 0, y: 0, width: 402, height: 874 }
+    return {
+      display: {
+        ...PORTRAIT,
+        size: { width: 402, height: 874 },
+        scale: 3,
+        unit: 'pt',
+      },
+      app: 'com.apple.mobilesafari',
+      nodes: [
+        node(
+          SAFARI_PAGE,
+          screen,
+          rowsAt.map((y) => ({
+            type: 'button',
+            label: `Row at ${y}`,
+            frame: { x: 16, y, width: 370, height: 48 },
+          })),
+        ),
+      ],
+      probe: {
+        ...probe(3, { width: 402, height: 678 }),
+        frame: { ...page, width: 1, height: 1 },
+      },
+    }
+  }
+
+  it('keeps a Safari page in one scroll view when a node is past its top or bottom', () => {
+    const below = checkedPageOf(safari([100, 720, 768]), [])
+    const above = checkedPageOf(safari([10, 100]), [])
+    const fits = checkedPageOf(safari([100, 600]), [])
+
+    expect(below?.nodes).toEqual([
+      expect.objectContaining({ type: SAFARI_PAGE, scrollable: true }),
+    ])
+    expect(below?.nodes[0]).not.toHaveProperty('scrolledToEnd', true)
+    expect(above?.nodes).toEqual([
+      expect.objectContaining({ scrollable: true, scrolledToEnd: true }),
+    ])
+    expect(fits?.nodes).toHaveLength(2)
   })
 })

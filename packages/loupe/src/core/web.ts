@@ -317,6 +317,53 @@ export function pageSafeArea(
   }
 }
 
+/** A node this far past the page's edge, in dp (pt on iOS), is past it. */
+const PAST_PAGE = 0.5
+
+/**
+ * The page's nodes in one scroll view at the page's frame, when the
+ * document scrolls. Then the rules skip the page's top and bottom edges,
+ * as they skip the edges of a scroll view in an app: the row that the
+ * page's edge cuts scrolls into view. Chrome marks its WebView as
+ * scrollable only then. Safari marks each web view as scrollable, but
+ * gives whole frames, so a node past the page's top or bottom says that
+ * the document scrolls; with none below, the page shows its end.
+ */
+function inPageScroll(
+  nodes: UiNode[],
+  page: Rect,
+  screen: WebScreen,
+  browser: Browser,
+): UiNode[] {
+  let scrolls: boolean
+  let atEnd = false
+  if (browser === 'chrome') {
+    scrolls = [...everyNode(screen.nodes)].some(
+      (node) => node.type === CHROME_PAGE && node.scrollable === true,
+    )
+  } else {
+    const frames = [...everyNode(nodes)]
+      .map((node) => node.frame)
+      .filter((frame) => frame.width > 0 && frame.height > 0)
+    const below = frames.some(
+      (frame) => rectBottom(frame) > rectBottom(page) + PAST_PAGE,
+    )
+    const above = frames.some((frame) => frame.y < page.y - PAST_PAGE)
+    scrolls = below || above
+    atEnd = !below
+  }
+  if (!scrolls) return nodes
+  return [
+    {
+      type: browser === 'chrome' ? CHROME_PAGE : SAFARI_PAGE,
+      frame: page,
+      scrollable: true,
+      scrolledToEnd: atEnd ? true : undefined,
+      children: nodes,
+    },
+  ]
+}
+
 /** A web page as the rules see it: its frame, and its own nodes. */
 export interface CheckedPage {
   page: Rect
@@ -341,5 +388,8 @@ export function checkedPageOf(
     )
     return undefined
   }
-  return { page: web.page, nodes }
+  return {
+    page: web.page,
+    nodes: inPageScroll(nodes, web.page, screen, web.browser),
+  }
 }
