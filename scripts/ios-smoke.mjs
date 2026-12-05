@@ -1508,24 +1508,33 @@ try {
     typed = typeHello()
   }
   const afterType = addressText()
-  check(
-    'type puts its text into the field with the focus',
+  const typedHello =
     typed.ok &&
-      typed.data.characters === 5 &&
-      afterType === `${beforeType}hello`,
+    typed.data.characters === 5 &&
+    afterType === `${beforeType}hello`
+  // Safari can lose the keys of both tries (run 47558397195), and loupe
+  // says so. That stopped the run, and the rest of it didn't run: a gate
+  // check notes it, and the run fails at its end.
+  checkGate(
+    'type puts its text into the field with the focus',
+    typedHello,
     typed.ok
       ? `the field held ${JSON.stringify(beforeType)}, then ${JSON.stringify(afterType)}${lost ? ', after one tap and type again' : ''}`
       : JSON.stringify(typed.error),
   )
-  const deleted = loupe('key', 'delete', '--device', udid, '--app', SAFARI)
-  const afterDelete = addressText()
-  check(
-    'key delete takes the last character away',
-    deleted.ok && afterDelete === `${beforeType}hell`,
-    deleted.ok
-      ? `the field holds ${JSON.stringify(afterDelete)}`
-      : JSON.stringify(deleted.error),
-  )
+  if (typedHello) {
+    const deleted = loupe('key', 'delete', '--device', udid, '--app', SAFARI)
+    const afterDelete = addressText()
+    check(
+      'key delete takes the last character away',
+      deleted.ok && afterDelete === `${beforeType}hell`,
+      deleted.ok
+        ? `the field holds ${JSON.stringify(afterDelete)}`
+        : JSON.stringify(deleted.error),
+    )
+  } else {
+    console.log('note: no key delete check, because type put no text in')
+  }
 
   // On a new simulator, the keyboard can show its intro over the field. A
   // new start puts Safari's start page back.
