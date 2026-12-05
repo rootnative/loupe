@@ -178,6 +178,11 @@ What differs from an app:
   such views. Tell the user to give each control an `accessibilityRole`.
 - In Safari, `overflow` doesn't find an element that the page's edge cuts.
   Check that rule in Chrome.
+- When a warning says that the page's probe is off the screen, the app has
+  a probe older than loupe, and the page scrolls its document. In Safari,
+  loupe then can't find the page. Tell the user to update
+  `@rootnative/loupe-probe` to the version of loupe. Until then, scroll
+  the page to the top before `check`.
 - The direction commands (`rtl`, `expo-rtl`, `sweep` with `direction`)
   don't work for a page.
 

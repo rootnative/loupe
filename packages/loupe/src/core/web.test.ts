@@ -192,6 +192,78 @@ describe('webPageOf', () => {
     ])
   })
 
+  it("takes Chrome's WebView, with a warning, when the probe is off the screen", () => {
+    const warnings: string[] = []
+    const scrolled = {
+      ...probe(),
+      frame: { x: 0, y: -600, width: 1, height: 1 },
+    }
+
+    expect(webPageOf(chrome({ probe: scrolled }), warnings)).toEqual({
+      browser: 'chrome',
+      page: {
+        ...WEB_VIEW,
+        width: expect.closeTo(WEB_VIEW.width, 9),
+        height: expect.closeTo(WEB_VIEW.height, 9),
+      },
+      pageSource: 'web-view',
+    })
+    expect(warnings).toEqual([
+      expect.stringContaining(
+        "The page's probe is off the screen, at 0, -600 dp",
+      ),
+    ])
+  })
+
+  // An iPhone 16 Pro simulator in portrait: Safari's page is at y 62, between
+  // the status bar and Safari's bottom bar.
+  const SAFARI_PORTRAIT: DisplayState = {
+    orientation: 'portrait',
+    size: { width: 402, height: 874 },
+    pixels: { width: 1206, height: 2622 },
+    scale: 3,
+    unit: 'pt',
+  }
+
+  function safari(frame: ProbeReading['frame']): WebScreen {
+    return {
+      display: SAFARI_PORTRAIT,
+      app: 'com.apple.mobilesafari',
+      nodes: [node(SAFARI_PAGE, { x: 0, y: 0, width: 402, height: 874 })],
+      probe: { ...probe(3, { width: 402, height: 678 }), frame },
+    }
+  }
+
+  it("takes Safari's page from the probe at the corner of the browser's view", () => {
+    const warnings: string[] = []
+
+    expect(
+      webPageOf(safari({ x: 0, y: 62, width: 1, height: 1 }), warnings),
+    ).toEqual({
+      browser: 'safari',
+      page: { x: 0, y: 62, width: 402, height: 678 },
+      pageSource: 'probe',
+    })
+    expect(warnings).toEqual([])
+  })
+
+  // A page that scrolls its document, with a probe at the top of the
+  // document: Safari gives its frame above the screen, and the page from it
+  // was 2 pt tall.
+  it('gives no page in Safari, with a warning, when the probe is off the screen', () => {
+    const warnings: string[] = []
+
+    expect(
+      webPageOf(safari({ x: 0, y: -758, width: 1, height: 1 }), warnings),
+    ).toEqual({ browser: 'safari' })
+    expect(warnings).toEqual([
+      expect.stringContaining(
+        "The page's probe is off the screen, at 0, -758 pt",
+      ),
+    ])
+    expect(warnings[0]).toContain("Safari's tree doesn't give the page")
+  })
+
   it('gives no page in Safari with no probe, with a warning', () => {
     const warnings: string[] = []
     const safari: WebScreen = {

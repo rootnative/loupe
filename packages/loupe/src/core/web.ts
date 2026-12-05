@@ -156,6 +156,35 @@ function pageOfProbe(
 }
 
 /**
+ * Whether the probe's corner is on the screen. A probe before `position:
+ * fixed` sits at the top of the document, so on a page that scrolls its
+ * document, a scroll takes it off the screen, and its place is no longer
+ * the page's corner. Safari gives such a frame as it is (y -758 pt).
+ */
+function isProbeOnScreen(frame: Rect, display: DisplayState): boolean {
+  const { width, height } = display.size
+  return (
+    frame.x >= -CORNER_TOLERANCE &&
+    frame.y >= -CORNER_TOLERANCE &&
+    frame.x < width &&
+    frame.y < height
+  )
+}
+
+function probeOffScreenWarning(
+  frame: Rect,
+  display: DisplayState,
+  browser: Browser,
+): string {
+  const where = `${round2(frame.x)}, ${round2(frame.y)} ${display.unit ?? 'dp'}`
+  const fallback =
+    browser === 'chrome'
+      ? "loupe takes Chrome's WebView for the page."
+      : "Safari's tree doesn't give the page, so loupe can't find it on the screen, and the rules take the whole screen."
+  return `The page's probe is off the screen, at ${where}: the document scrolled, and the probe moved with it. ${fallback} Use @rootnative/loupe-probe at the version of loupe: it stays at the corner of the browser's view. Or scroll the page to the top.`
+}
+
+/**
  * Chrome's WebView, when it starts at the corner of the page that the probe
  * gives. The probe's window is in whole CSS px (786 for a WebView of 786.29
  * dp, round 13), so the WebView's size is the exact one.
@@ -185,8 +214,14 @@ export function webPageOf(
   const browser = browserOf(screen.app)
   if (browser === undefined) return undefined
 
-  const fromProbe =
-    screen.probe && pageOfProbe(screen.probe, screen.display, warnings)
+  const { probe, display } = screen
+  const offScreen =
+    probe?.report !== undefined && !isProbeOnScreen(probe.frame, display)
+  if (offScreen) {
+    warnings.push(probeOffScreenWarning(probe.frame, display, browser))
+  }
+
+  const fromProbe = probe && !offScreen && pageOfProbe(probe, display, warnings)
   if (fromProbe) {
     return {
       browser,
@@ -196,6 +231,7 @@ export function webPageOf(
   }
 
   if (browser === 'safari') {
+    if (offScreen) return { browser }
     warnings.push(
       "loupe can't find the page on the screen: Safari's tree doesn't give it, and the page shows no probe. Render <LoupeProbe /> of @rootnative/loupe-probe near the root of the app.",
     )
