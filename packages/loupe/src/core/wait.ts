@@ -324,9 +324,20 @@ export interface ElementResult {
 /** The errors that mean "not there yet": the wait goes on past them. */
 const PASSING = new Set(['not_idle', 'app_not_in_front'])
 
-/** True for an error of a read that means "not there yet". */
+/**
+ * True for an error of a read that means "not there yet": the screen
+ * doesn't keep still, another app is in front, or a read of a busy device
+ * failed (`transient`).
+ */
 export function isNotYet(error: unknown): error is LoupeError {
-  return error instanceof LoupeError && PASSING.has(error.code)
+  return (
+    error instanceof LoupeError && (PASSING.has(error.code) || error.transient)
+  )
+}
+
+/** True for a read error that a second try can pass (`LoupeError.transient`). */
+export function isTransient(error: unknown): error is LoupeError {
+  return error instanceof LoupeError && error.transient
 }
 
 /**

@@ -154,6 +154,7 @@ export const nodeExec: Exec = (file, args, options = {}) => {
           new LoupeError(
             'timeout',
             `${toolName(file)} didn't finish in ${formatDuration(timeout)}, so loupe stopped it.`,
+            { transient: true },
           ),
         ),
       )

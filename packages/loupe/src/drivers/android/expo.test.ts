@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { LoupeError } from '../../core/errors'
 import { byCommand, fakeContext } from '../../testing/fake-exec'
 import { recorded, recordedText } from '../../testing/fixtures'
 import { selectAndroidDevice } from './devices'
@@ -91,6 +92,49 @@ describe('showInExpoGo', () => {
     expect(
       calls.filter((call) => call.args.join(' ').endsWith('dump /dev/tty')),
     ).toHaveLength(3)
+  })
+})
+
+describe('showInExpoGo on a busy emulator', () => {
+  it('goes on past one adb call over its limit, and past a tree that uiautomator fails to give', async () => {
+    const displays = `${ADB} shell dumpsys window displays`
+    const dump = `${ADB} exec-out uiautomator dump /dev/tty`
+    const table = byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [displays]: recorded(DISPLAYS),
+      [dump]: [
+        {
+          stdout: 'ERROR: null root node returned by UiTestAutomationBridge.\n',
+        },
+        recorded('api-36/expo/open/shown.ui-tty.txt'),
+      ],
+    })
+    let slowOnce = true
+    const { context } = fakeContext((call) => {
+      if (call.args.includes('am')) {
+        return recorded('api-36/extra/am-start-https.txt')
+      }
+      if (slowOnce && call.args.join(' ').endsWith('window displays')) {
+        slowOnce = false
+        throw new LoupeError(
+          'timeout',
+          "adb didn't finish in 30 s, so loupe stopped it.",
+          { transient: true },
+        )
+      }
+      return table(call)
+    })
+    const target = await selectAndroidDevice(context)
+
+    const shown = await showInExpoGo(target, {
+      link: 'exp://127.0.0.1:8081/--/appstate',
+      route: '/appstate',
+      timeout: 10_000,
+    })
+
+    expect(shown.probe?.route).toBe('/appstate')
+    expect(shown.opens).toBe(1)
   })
 })
 

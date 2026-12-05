@@ -111,6 +111,23 @@ describe('wait --still', () => {
 })
 
 describe('wait --text', () => {
+  it('reads past a tree that a busy emulator fails to give', async () => {
+    // uiautomator gives this while a window changes.
+    const noRoot = {
+      stdout: 'ERROR: null root node returned by UiTestAutomationBridge.\n',
+    }
+    const { context } = emulator36(undefined, [noRoot, TREE])
+
+    expect(
+      await runCommand(
+        registry,
+        'wait',
+        { text: 'Network & internet', ...FAST },
+        context,
+      ),
+    ).toMatchObject({ ok: true, data: { reads: 2 } })
+  })
+
   it('reads until the element is on the screen', async () => {
     const { context } = emulator36(undefined, [NOT_IDLE, TREE])
 

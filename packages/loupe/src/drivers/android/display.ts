@@ -40,6 +40,7 @@ export function windowDisplayOf(
     throw new LoupeError(
       'tool_failed',
       `loupe can't read the display of ${target.serial} from "dumpsys window displays".`,
+      { transient: true },
     )
   }
   return display

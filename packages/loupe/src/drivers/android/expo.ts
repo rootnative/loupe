@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { findElement } from '../../core/element'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { normalRoute, type ProbeReport } from '../../core/probe'
+import { isTransient } from '../../core/wait'
 import {
   CLOSE_BUTTON,
   EXPO_GO,
@@ -178,88 +179,96 @@ export async function showInExpoGo(
 
   while (Date.now() - start < timeout) {
     throwIfCancelled(target.signal)
-    const { focus } = await readWindowDisplay(target)
-    const inExperience =
-      isAppWindow(focus, EXPO_GO) && !focus?.includes('LauncherActivity')
+    let inExperience = false
     let appShows = false
     otherRoute = undefined
     moving = false
 
-    if (!inExperience) {
-      notIdle = false
-      // Throws `app_not_in_front` with the advice to run `loupe dismiss`.
-      if (notRespondingPackage(focus) !== undefined) {
-        await readInFront(target, EXPO_GO)
-      }
-      last = isAppWindow(focus, EXPO_GO)
-        ? "Expo Go's home screen"
-        : target.kind === 'device'
-          ? 'another window in front'
-          : `${focus ?? 'no window'} in front`
-    } else {
-      const read = await readExpoGo(target)
-      notIdle = read === 'not_idle'
-      const ui = treeOf(read)
-      const screen = ui && expoGoScreenOf(ui.nodes)
-      if (!ui) {
-        last = "Expo Go's screen, which didn't keep still for uiautomator"
-      } else if (screen === 'onboarding' || screen === 'dev-menu') {
-        const { point } = findElement(
-          ui.nodes,
-          CLOSE_BUTTON[screen],
-          ui.display.size,
-        )
-        await tapAndroid(target, point, EXPO_GO)
-        closed.push(screen)
-        last = `Expo Go's ${screen === 'onboarding' ? 'onboarding sheet' : 'developer menu'}`
-      } else if (screen === 'loading') {
-        last = "Expo Go's loading screen"
-      } else if (!ui.probe?.report && (expectProbe || sawProbe)) {
-        // A splash screen of the app can come before the app's probe.
-        appShows = true
-        last = 'the app with no probe yet'
-      } else if (!ui.probe?.report && !hasAppContent(ui.nodes, 'android')) {
-        last = 'a screen with no text, label or touch yet'
-      } else if (!ui.probe?.report) {
-        appShows = true
-        const remaining = Math.max(0, timeout - (Date.now() - start))
-        const seen = await stillAppInExpoGo(
-          target,
-          Math.min(stillWindow, remaining),
-        )
-        if (seen === 'app') {
-          return { opened, opens, reopens, closed, ms: Date.now() - start }
+    try {
+      const { focus } = await readWindowDisplay(target)
+      inExperience =
+        isAppWindow(focus, EXPO_GO) && !focus?.includes('LauncherActivity')
+      if (!inExperience) {
+        notIdle = false
+        // Throws `app_not_in_front` with the advice to run `loupe dismiss`.
+        if (notRespondingPackage(focus) !== undefined) {
+          await readInFront(target, EXPO_GO)
         }
-        moving = seen === 'moving'
-        last = moving
-          ? "the app with no probe, and its screen didn't keep still"
-          : 'the app with no probe, then another screen'
+        last = isAppWindow(focus, EXPO_GO)
+          ? "Expo Go's home screen"
+          : target.kind === 'device'
+            ? 'another window in front'
+            : `${focus ?? 'no window'} in front`
       } else {
-        const probe = ui.probe.report
-        appShows = true
-        sawProbe = true
-        const onRoute =
-          route === undefined ||
-          probe.route === undefined ||
-          normalRoute(probe.route) === normalRoute(route)
-        const inDirection =
-          direction === undefined || probe.direction === direction
-        if (onRoute && inDirection) {
-          return {
-            opened,
-            opens,
-            reopens,
-            closed,
-            ms: Date.now() - start,
-            probe,
-            ...(restartedFrom === undefined ? {} : { restartedFrom }),
+        const read = await readExpoGo(target)
+        notIdle = read === 'not_idle'
+        const ui = treeOf(read)
+        const screen = ui && expoGoScreenOf(ui.nodes)
+        if (!ui) {
+          last = "Expo Go's screen, which didn't keep still for uiautomator"
+        } else if (screen === 'onboarding' || screen === 'dev-menu') {
+          const { point } = findElement(
+            ui.nodes,
+            CLOSE_BUTTON[screen],
+            ui.display.size,
+          )
+          await tapAndroid(target, point, EXPO_GO)
+          closed.push(screen)
+          last = `Expo Go's ${screen === 'onboarding' ? 'onboarding sheet' : 'developer menu'}`
+        } else if (screen === 'loading') {
+          last = "Expo Go's loading screen"
+        } else if (!ui.probe?.report && (expectProbe || sawProbe)) {
+          // A splash screen of the app can come before the app's probe.
+          appShows = true
+          last = 'the app with no probe yet'
+        } else if (!ui.probe?.report && !hasAppContent(ui.nodes, 'android')) {
+          last = 'a screen with no text, label or touch yet'
+        } else if (!ui.probe?.report) {
+          appShows = true
+          const remaining = Math.max(0, timeout - (Date.now() - start))
+          const seen = await stillAppInExpoGo(
+            target,
+            Math.min(stillWindow, remaining),
+          )
+          if (seen === 'app') {
+            return { opened, opens, reopens, closed, ms: Date.now() - start }
           }
+          moving = seen === 'moving'
+          last = moving
+            ? "the app with no probe, and its screen didn't keep still"
+            : 'the app with no probe, then another screen'
+        } else {
+          const probe = ui.probe.report
+          appShows = true
+          sawProbe = true
+          const onRoute =
+            route === undefined ||
+            probe.route === undefined ||
+            normalRoute(probe.route) === normalRoute(route)
+          const inDirection =
+            direction === undefined || probe.direction === direction
+          if (onRoute && inDirection) {
+            return {
+              opened,
+              opens,
+              reopens,
+              closed,
+              ms: Date.now() - start,
+              probe,
+              ...(restartedFrom === undefined ? {} : { restartedFrom }),
+            }
+          }
+          if (!onRoute) otherRoute = probe.route
+          last = onRoute
+            ? `the app in ${probe.direction}`
+            : `the app on ${probe.route}`
         }
-        if (!onRoute) otherRoute = probe.route
-        last = onRoute
-          ? `the app in ${probe.direction}`
-          : `the app on ${probe.route}`
       }
+    } catch (error) {
+      // A busy emulator can fail one read, or one adb call can pass its
+      // limit, while the app still starts: the wait goes on.
+      if (!isTransient(error)) throw error
+      last = `a read that failed: ${error.message}`
     }
 
     // A link can get lost while Expo Go starts: open it once more.

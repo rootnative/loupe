@@ -184,6 +184,40 @@ describe('settleScreen', () => {
   })
 })
 
+describe('waitForElement', () => {
+  it('reads past a transient error, and keeps the last one for the message', async () => {
+    let reads = 0
+    const slow = new LoupeError(
+      'timeout',
+      "adb didn't finish in 30 s, so loupe stopped it.",
+      { transient: true },
+    )
+    const found = await waitForElement(async () => {
+      reads += 1
+      if (reads === 1) throw slow
+      return reads === 3 ? { type: 'button', frame: INNER } : undefined
+    }, NOW)
+
+    expect(found).toMatchObject({ reads: 3, element: { type: 'button' } })
+
+    const never = await waitForElement(
+      async () => {
+        throw slow
+      },
+      { timeout: 0, interval: 0 },
+    )
+    expect(never.lastError).toBe(slow)
+  })
+
+  it('stops at an error that is not transient', async () => {
+    await expect(
+      waitForElement(async () => {
+        throw new LoupeError('tool_failed', 'adb exited with code 1.')
+      }, NOW),
+    ).rejects.toMatchObject({ code: 'tool_failed' })
+  })
+})
+
 describe('waitForChange', () => {
   it('stops at the first screenshot that differs inside the region', async () => {
     const frames = source(['a', 'a', 'b'], { a: gray(), b: gray([1, 1]) })

@@ -29,7 +29,7 @@ function withHungServer(context: CommandContext, tool: SdkTool): SdkTool {
       throw new LoupeError(
         'timeout',
         `${error.message} The adb server on port ${port} can hang, and then each adb call waits. "lsof -ti tcp:${port}" gives the PID of the server. When it doesn't stop, start a second server on another port ("ANDROID_ADB_SERVER_PORT=${other} adb start-server"), check that "adb devices" on that port lists the device, and give loupe that port in ANDROID_ADB_SERVER_PORT: in the shell for the CLI, or in the env of the MCP server, then reconnect the server.`,
-        { cause: error },
+        { cause: error, transient: error.transient },
       )
     }
   }

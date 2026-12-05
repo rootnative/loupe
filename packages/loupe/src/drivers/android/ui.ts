@@ -149,6 +149,8 @@ function readDump<T>(
     line
       ? `uiautomator on ${target.serial} gave no tree: ${line.slice(0, MESSAGE_LIMIT)}`
       : `uiautomator on ${target.serial} gave no tree.`,
+    // "null root node" comes while a window changes, often on a busy device.
+    { transient: true },
   )
 }
 
