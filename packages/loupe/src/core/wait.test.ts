@@ -93,7 +93,8 @@ describe('waitForStill', () => {
       stillFor: 25,
     })
     expect(result.still).toBe(true)
-    expect(result.frames).toBeGreaterThanOrEqual(5)
+    // Past the pause (2 screenshots), the change (the 3rd), then still.
+    expect(result.frames).toBeGreaterThanOrEqual(4)
     expect(result.ms).toBeGreaterThanOrEqual(25)
   })
 
