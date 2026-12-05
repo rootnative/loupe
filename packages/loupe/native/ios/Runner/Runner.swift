@@ -205,6 +205,8 @@ final class Handler {
       guard let text = request["text"] as? String else { throw Failure("type needs \"text\".") }
       app(request).typeText(text)
       return [:]
+    case "focus":
+      return focus(app(request))
     case "home":
       XCUIDevice.shared.press(.home)
       return [:]
@@ -265,6 +267,16 @@ final class Handler {
       if let frame = json(app.frame) { reply["frame"] = frame }
     }
     return reply
+  }
+
+  /// The value of the element with the keyboard focus. loupe reads it
+  /// before and after `type`: `typeText` can return when no text reached
+  /// the field. An empty field gives its placeholder as its value.
+  private func focus(_ app: XCUIApplication) -> [String: Any] {
+    let element = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+    guard element.exists else { return ["focus": false] }
+    return ["focus": true, "value": element.value as? String ?? NSNull()]
   }
 
   private func tap(_ request: [String: Any]) throws -> [String: Any] {

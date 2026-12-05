@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { LoupeError } from '../../core/errors'
 import { type KeyName } from '../../core/keys'
 import { type IosTarget } from '../select'
@@ -15,6 +16,10 @@ const TYPED: Partial<Record<KeyName, string>> = {
 
 /** XCUITest types one key at a time. */
 const PER_CHARACTER_MS = 200
+
+/** How long loupe reads the field after `type`, until its text changes. */
+const TYPED_READ_MS = 1000
+const TYPED_READ_INTERVAL_MS = 100
 
 /**
  * Fails with `unsupported` for a key that an iPhone hasn't: no back key,
@@ -66,8 +71,58 @@ async function typeChars(
 }
 
 /**
+ * The value of the field of `app` with the keyboard focus: null for a field
+ * with no value. Undefined when no field has the focus, or when the runner
+ * is older than its `focus` command.
+ */
+async function focusValue(
+  runner: RunnerClient,
+  app: string,
+): Promise<{ value: string | null } | undefined> {
+  let answer: Record<string, unknown>
+  try {
+    answer = await runner.request({ cmd: 'focus', app })
+  } catch (error) {
+    if (error instanceof LoupeError && /Unknown command/.test(error.message)) {
+      return undefined
+    }
+    throw error
+  }
+  if (answer.focus !== true) return undefined
+  return { value: typeof answer.value === 'string' ? answer.value : null }
+}
+
+/**
+ * Reads the field with the focus until its value isn't `before`: XCUITest's
+ * `typeText` can return when no key reached the field. A focus that moved,
+ * as after a typed enter, ends the read too.
+ */
+async function untilTyped(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  before: string | null,
+  characters: number,
+): Promise<void> {
+  const end = Date.now() + TYPED_READ_MS
+  for (;;) {
+    const after = await focusValue(runner, app)
+    if (after?.value !== before) return
+    if (Date.now() >= end) {
+      throw new LoupeError(
+        'timeout',
+        `loupe typed ${characters} characters, but the field of ${app} with the keyboard focus on ${target.name} still held the same text ${TYPED_READ_MS} ms later: the keys didn't reach it. Tap the field again, then type again. A field at its maximum length takes no more text.`,
+      )
+    }
+    await sleep(TYPED_READ_INTERVAL_MS)
+  }
+}
+
+/**
  * Types into the field of `app` that has the keyboard focus, after a check
- * that the app is in front. XCUITest types any text, not only ASCII.
+ * that the app is in front. XCUITest types any text, not only ASCII. Then it
+ * reads the field until its text changed, so a `type` that typed nothing
+ * fails.
  */
 export async function typeIos(
   runner: RunnerClient,
@@ -76,8 +131,14 @@ export async function typeIos(
   text: string,
 ): Promise<{ characters: number }> {
   await readIosDisplay(runner, target, app)
+  const characters = [...text].length
+  const before = await focusValue(runner, app)
   await typeChars(runner, target, app, text)
-  return { characters: [...text].length }
+  // A field that gives no value can't show whether the text came.
+  if (before?.value != null && characters > 0) {
+    await untilTyped(runner, target, app, before.value, characters)
+  }
+  return { characters }
 }
 
 /** Presses one key (see `requireIosKey`), after the check of `app`. */

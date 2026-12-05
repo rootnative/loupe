@@ -6,6 +6,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **On iOS, `type` fails when the text didn't reach the field.** XCUITest's `typeText` can return with no error when no key reached the field with the focus, and `type` then said that it typed each character. An agent went on with an empty field. Now loupe reads the value of the field with the keyboard focus before it types, and for up to 1 s after, until the value changes. When it doesn't, `type` gives `timeout` and says to tap the field and type again. A field that gives no value isn't read. The iOS runner has a new `focus` command for this; with an older runner, `type` works as before.
+
 - **`expo-open`, `expo-reload` and `reload` wait until the screen stays the same.** They ended when the app's probe showed the route, often before the screen's entry animation ended, so a `check` right after them saw half of the screen and passed it. Now each one also waits until the screen stays the same for 1 s, for up to 10 s. When the screen doesn't keep still, or loupe can't take a screenshot, it gives a warning, not an error.
 
 - **`sweep` doesn't check a screen in a pause of its entry animation.** A sweep took a screen as ready when two screenshots 250 ms apart were the same. An entry animation that stops for a moment between its steps, or that starts after a delay, gave two such screenshots, so the sweep checked half of the screen, and it passed with few elements. Now a sweep waits until the screen stays the same for 1 s, or for half of `waitTimeout` when that is shorter. `wait` and the waits of the actions don't change.

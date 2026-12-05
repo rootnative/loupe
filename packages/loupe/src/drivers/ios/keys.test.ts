@@ -29,8 +29,76 @@ describe('typeIos', () => {
     expect(requests).toEqual([
       { cmd: 'display', app: SAFARI },
       { cmd: 'display', app: 'com.apple.springboard' },
+      { cmd: 'focus', app: SAFARI },
       { cmd: 'type', app: SAFARI, text: 'héllo 👋' },
     ])
+  })
+
+  it('reads the field until its text changed', async () => {
+    const { runner, requests } = fakeRunner({
+      display: DISPLAY,
+      focus: [
+        { focus: true, value: 'Search or enter website name' },
+        { focus: true, value: 'Search or enter website name' },
+        { focus: true, value: 'hello' },
+      ],
+    })
+
+    expect(await typeIos(runner, TARGET, SAFARI, 'hello')).toEqual({
+      characters: 5,
+    })
+    expect(requests.map(({ cmd }) => cmd)).toEqual([
+      'display',
+      'display',
+      'focus',
+      'type',
+      'focus',
+      'focus',
+    ])
+  })
+
+  it('fails with timeout when the text never reached the field', async () => {
+    const { runner } = fakeRunner({
+      display: DISPLAY,
+      focus: { focus: true, value: 'Search or enter website name' },
+    })
+
+    await expect(
+      typeIos(runner, TARGET, SAFARI, 'hello'),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringMatching(
+        /^loupe typed 5 characters, but the field of com\.apple\.mobilesafari with the keyboard focus on iPhone 16 Pro still held the same text 1000 ms later/,
+      ),
+    })
+  })
+
+  it('types with no read of the field when the runner has no focus command, or the field no value', async () => {
+    const { runner } = fakeRunner({ display: DISPLAY })
+    const older: RunnerClient = {
+      ...runner,
+      request: async (message, options) => {
+        if (message.cmd !== 'focus') return runner.request(message, options)
+        throw new LoupeError(
+          'tool_failed',
+          'The iOS runner couldn\'t do "focus": Unknown command focus.',
+        )
+      },
+    }
+    const valueless = fakeRunner({
+      display: DISPLAY,
+      focus: { focus: true, value: null },
+    })
+
+    expect(await typeIos(older, TARGET, SAFARI, 'hello')).toEqual({
+      characters: 5,
+    })
+    expect(await typeIos(valueless.runner, TARGET, SAFARI, 'hello')).toEqual({
+      characters: 5,
+    })
+    expect(
+      valueless.requests.filter(({ cmd }) => cmd === 'focus'),
+    ).toHaveLength(1)
   })
 
   it('gives element_not_found when no field has the keyboard focus', async () => {
