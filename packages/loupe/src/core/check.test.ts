@@ -446,6 +446,98 @@ describe('checkTouchTarget', () => {
   })
 })
 
+describe('checkTouchTarget with a target in a sentence', () => {
+  // A nested Text with a link at the end of a paragraph. The sizes are the
+  // ones that XCUITest gave on an iPhone 16 Pro: the paragraph is a static
+  // text that holds the link's words, and the link is one line high inside
+  // its frame.
+  const ios = (nodes: UiNode[]): CheckedScreen => ({
+    ...screen([root(nodes)]),
+    platform: 'ios',
+  })
+  const paragraph = (text: string) =>
+    node([37, 133, 328, 38.33], { type: 'staticText', text })
+  const link = (label: string) =>
+    node([174.23, 152, 103.55, 19], { type: 'link', label, clickable: true })
+  const sentence =
+    'Temperatures for the summit at 1422 m. The base is warmer. Forecast from Example Weather.'
+
+  it('gives a warning, not a finding, for a link in the frame of a text that holds its words and more', () => {
+    const result = checkTouchTarget(
+      ios([paragraph(sentence), link('Example Weather')]),
+    )
+
+    expect(result).toMatchObject({ passed: true, checked: 1, findings: [] })
+    expect(result.warnings).toEqual([
+      'label "Example Weather" is 103.55 × 19 pt, in the text "Temperatures for the summit at 1422 m. The base is warmer.…". WCAG 2.5.8 exempts a target in a sentence from the size rule, so loupe gives no finding. A target on its own needs 44 × 44 pt.',
+    ])
+  })
+
+  it('finds a link that is the whole text, or that sits outside the text', () => {
+    const result = checkTouchTarget(
+      ios([
+        paragraph('Example Weather'),
+        link('Example Weather'),
+        node([37, 200, 328, 38.33], { type: 'staticText', text: sentence }),
+        node([37, 260, 103.55, 19], {
+          type: 'link',
+          label: 'Example Weather',
+          clickable: true,
+        }),
+      ]),
+    )
+
+    expect(result.findings).toHaveLength(2)
+    expect(result.warnings).toEqual([NO_HIT_SLOPS_WARNING])
+  })
+
+  it("finds a link in the frame of a text that doesn't hold its words", () => {
+    const result = checkTouchTarget(
+      ios([paragraph('A photo of the summit at sunrise.'), link('Share')]),
+    )
+
+    expect(result.findings.map(({ element }) => element.label)).toEqual([
+      'Share',
+    ])
+  })
+
+  it('finds a target whose name is only a part of a word in the text', () => {
+    const result = checkTouchTarget(
+      ios([
+        paragraph('Elevation 1422 m, with a steep climb at the end.'),
+        node([340, 152, 20, 20], {
+          type: 'button',
+          label: 'i',
+          clickable: true,
+        }),
+      ]),
+    )
+
+    expect(result.findings.map(({ element }) => element.label)).toEqual(['i'])
+  })
+
+  it('gives one warning line for the targets in a sentence', () => {
+    const terms = 'Read the Terms and the Privacy policy before you sign up.'
+    const result = checkTouchTarget(
+      screen([
+        root([
+          node([60, 100, 400, 40], { text: terms }),
+          node([120, 110, 50, 20], { text: 'Terms', clickable: true }),
+          node([230, 110, 110, 20], {
+            text: 'Privacy policy',
+            clickable: true,
+          }),
+        ]),
+      ]),
+    )
+
+    expect(result).toMatchObject({ passed: true, checked: 2, findings: [] })
+    expect(result.warnings).toEqual([
+      '2 targets are in a sentence: "Terms", "Privacy policy". WCAG 2.5.8 exempts a target in a sentence from the size rule, so loupe gives no finding. A target on its own needs 48 × 48 dp.',
+    ])
+  })
+})
+
 describe('checkTouchTarget with the hitSlop that the probe gives', () => {
   const all = (size: number) => ({
     top: size,

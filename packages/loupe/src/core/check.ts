@@ -555,12 +555,81 @@ function sizeRounding(screen: ScreenTree): number {
   return 1.001 / screen.display.scale
 }
 
+/** True when `text` holds `words` as whole words, and more. */
+function holdsWords(text: string, words: string): boolean {
+  if (text.length <= words.length) return false
+  const escaped = words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(
+    `(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`,
+    'u',
+  ).test(text)
+}
+
+/**
+ * The text around an element in a sentence: a node whose frame holds the
+ * element's frame, and whose text holds the element's name as whole words,
+ * and more. WCAG 2.5.8 exempts a target in a sentence from the size rule,
+ * and a link made 44 pt high breaks its line.
+ */
+function sentenceAround(
+  node: UiNode,
+  placed: readonly Placed[],
+  tolerance: number,
+): UiNode | undefined {
+  const names = [node.label, node.text, textInside(node)]
+    .map(withoutGlyphs)
+    .filter(Boolean)
+  return placed.find(({ node: other }) => {
+    if (other === node || !other.text) return false
+    const words = withoutGlyphs(other.text)
+    return (
+      containsRect(other.frame, node.frame, tolerance) &&
+      names.some((each) => holdsWords(words, each))
+    )
+  })?.node
+}
+
+/** A target in a sentence, and the text around it. */
+interface InlineTarget {
+  node: UiNode
+  sentence: UiNode
+}
+
+/** The characters of a sentence that a warning quotes. */
+const SENTENCE_QUOTE = 60
+
+/** One warning line for all the targets in a sentence on the screen. */
+function inlineWarning(
+  targets: readonly InlineTarget[],
+  min: number,
+  unit: Unit,
+) {
+  const rule = `WCAG 2.5.8 exempts a target in a sentence from the size rule, so loupe gives no finding. A target on its own needs ${min} × ${min} ${unit}.`
+  const [first] = targets
+  if (targets.length === 1 && first) {
+    const { node, sentence } = first
+    const words = withoutGlyphs(sentence.text)
+    const quote =
+      words.length > SENTENCE_QUOTE
+        ? `${words.slice(0, SENTENCE_QUOTE - 1).trimEnd()}…`
+        : words
+    return `${name(node)} is ${round2(node.frame.width)} × ${round2(node.frame.height)} ${unit}, in the text ${JSON.stringify(quote)}. ${rule}`
+  }
+  const listed = targets
+    .slice(0, SLOP_NAMES)
+    .map(({ node }) => name(node))
+    .join(', ')
+  const more = targets.length - SLOP_NAMES
+  return `${targets.length} targets are in a sentence: ${listed}${more > 0 ? `, and ${more} more` : ''}. ${rule}`
+}
+
 /**
  * `touch-target`: an element that takes a touch is smaller than 48 dp on
  * an axis (44 pt on iOS). On an axis where it touches the edge of the screen or of the
  * tree, uiautomator may have clipped it, so that axis doesn't count. The
  * same on the axis of a scroll view whose edge it touches. A
- * hitSlop that the probe gives counts in the size. With none, from 40 dp up
+ * hitSlop that the probe gives counts in the size. A target in a sentence
+ * (`sentenceAround`) is a warning. With no hitSlop, from 40 dp up
  * (`HIT_SLOP_BAND`) it's a warning: a hitSlop can make it whole. When views
  * with different hitSlops match and only the largest makes it whole, it's a
  * warning too: loupe can't tell which view it is. With a finding and no
@@ -568,7 +637,8 @@ function sizeRounding(screen: ScreenTree): number {
  * up to 1 px short is rounding (`sizeRounding`).
  */
 export function checkTouchTarget(screen: CheckedScreen): RuleResult {
-  const checked = place(screen).filter(
+  const placed = place(screen)
+  const checked = placed.filter(
     ({ node, shown }) =>
       (node.clickable || node.longClickable) && shown !== null,
   )
@@ -579,6 +649,7 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const min = MIN_TOUCH_TARGET[screen.platform]
   const unit = unitOf(screen.platform)
   const differing: string[] = []
+  const inline: InlineTarget[] = []
   let unmatched = false
 
   for (const { node, scrollViews } of checked) {
@@ -603,6 +674,11 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
     }
     const { touch, smallest } = measure(match?.least)
     if (smallest >= min - near) continue
+    const sentence = sentenceAround(node, placed, near)
+    if (sentence) {
+      inline.push({ node, sentence })
+      continue
+    }
     if (!match) unmatched = true
 
     if (!match && smallest >= min - HIT_SLOP_BAND - near) {
@@ -639,6 +715,7 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
     })
   }
   const warnings = [
+    ...(inline.length > 0 ? [inlineWarning(inline, min, unit)] : []),
     ...[...slopped.values()].map((group) => slopWarning(group, unit)),
     ...differing,
     ...(screen.hitSlopsCut && unmatched ? [HIT_SLOPS_CUT_WARNING] : []),

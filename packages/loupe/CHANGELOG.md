@@ -10,6 +10,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **`touch-target` no longer reports a link in a sentence.** WCAG 2.5.8 exempts a target in a sentence from the size rule, but loupe reported such a link as too small, for example a source link at the end of a paragraph. An agent could then make the link a 44 pt button, and break the sentence. Now an element gets a warning, not a finding, when a text holds its frame and holds its name with more words. A target on its own still gets a finding.
+
 - **On a web page whose document scrolls, `overflow` and `inset` no longer report the row that the page's edge cuts.** The rules take the page as the screen, and left out the browser's web view, the one node that said that the page scrolls. So on such a page, `overflow` reported the row at the bottom edge as cut, though the user scrolls to the rest. Now the page's nodes sit in one scroll view at the page's frame when the document scrolls: in Chrome when its WebView says it scrolls, in Safari when a node of the page reaches past its top or bottom edge. A page that doesn't scroll is checked as before.
 
 - **A scrolled web page no longer gives a wrong page frame with no warning.** loupe takes the page's corner from the probe. On a page that scrolls its document, a probe before this version sat at the top of the document, so a scroll moved it off the screen. In Safari, loupe then took a page a few points tall, and `check` passed a screen that it didn't check. Now, when the probe's corner is off the screen, loupe gives a warning: in Chrome it takes the WebView for the page; in Safari it finds no page. The probe of this version stays at the corner of the browser's view.
