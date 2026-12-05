@@ -59,6 +59,13 @@ export const HIT_SLOP_BAND = 8
 export const HIT_SLOPS_CUT_WARNING =
   "The app's probe stopped at its limit of views with a hitSlop. An element here with no hitSlop can have one that the probe didn't send."
 
+/**
+ * A `touch-target` warning when the screen has a finding but no hitSlop
+ * from the probe: a library control, such as a 32 dp chip, can set one.
+ */
+export const NO_HIT_SLOPS_WARNING =
+  "loupe has no hitSlop for this screen: the probe doesn't show on it, or can't read the app's views. A hitSlop can make an element of a finding whole, as a library's chip or icon button often has. Look in the code for one before you change the element's size."
+
 /** `centred` finds an element more than this off centre, in dp. */
 export const CENTRE_TOLERANCE = 4
 
@@ -526,7 +533,8 @@ function sizeRounding(screen: ScreenTree): number {
  * hitSlop that the probe gives counts in the size. With none, from 40 dp up
  * (`HIT_SLOP_BAND`) it's a warning: a hitSlop can make it whole. When views
  * with different hitSlops match and only the largest makes it whole, it's a
- * warning too: loupe can't tell which view it is. A size
+ * warning too: loupe can't tell which view it is. With a finding and no
+ * hitSlop from the probe for the screen, a warning says so. A size
  * up to 1 px short is rounding (`sizeRounding`).
  */
 export function checkTouchTarget(screen: CheckedScreen): RuleResult {
@@ -604,6 +612,7 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
     ...[...slopped.values()].map((group) => slopWarning(group, unit)),
     ...differing,
     ...(screen.hitSlopsCut && unmatched ? [HIT_SLOPS_CUT_WARNING] : []),
+    ...(!screen.hitSlops && findings.length > 0 ? [NO_HIT_SLOPS_WARNING] : []),
   ]
   return {
     rule: 'touch-target',

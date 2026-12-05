@@ -9,6 +9,7 @@ import {
   describeResults,
   EMPTY_SCREEN_WARNING,
   HIT_SLOPS_CUT_WARNING,
+  NO_HIT_SLOPS_WARNING,
   isEmptyScreen,
   isOverlay,
   type RuleResult,
@@ -311,8 +312,9 @@ describe('checkTouchTarget', () => {
     expect(result.findings.map((finding) => finding.element.label)).toEqual([
       'Thin',
     ])
-    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings).toHaveLength(2)
     expect(result.warnings?.[0]).toMatch(/^label "Rounded"/)
+    expect(result.warnings?.[1]).toBe(NO_HIT_SLOPS_WARNING)
   })
 
   it('takes up to 1 px under 48 dp as rounding', () => {
@@ -564,6 +566,29 @@ describe('checkTouchTarget with the hitSlop that the probe gives', () => {
         checkTouchTarget({ ...screen([root([send])]), hitSlops }),
       ).toMatchObject({ passed: true, findings: [] })
     }
+  })
+
+  it('warns with a finding when the probe gave no hitSlop for the screen', () => {
+    // A 32 dp chip of a library sets a hitSlop of 8 dp, but the probe
+    // doesn't show on the screen, so loupe can't know it.
+    const chip32 = node([100, 100, 94, 32], {
+      label: 'Route chip',
+      clickable: true,
+    })
+    const withNone = checkTouchTarget(screen([root([chip32])]))
+    const withEmpty = checkTouchTarget({
+      ...screen([root([chip32])]),
+      hitSlops: [],
+    })
+    const passing = checkTouchTarget(
+      screen([root([node([100, 100, 48, 48], { clickable: true })])]),
+    )
+
+    expect(withNone.findings).toHaveLength(1)
+    expect(withNone.warnings).toEqual([NO_HIT_SLOPS_WARNING])
+    expect(withEmpty.findings).toHaveLength(1)
+    expect(withEmpty).not.toHaveProperty('warnings')
+    expect(passing).not.toHaveProperty('warnings')
   })
 
   it('keeps the warning of an element that no view matches', () => {
