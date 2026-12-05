@@ -296,14 +296,24 @@ function checkDocumentScroll({ loupe, app, deviceArgs, label, check, note }) {
 
   const before = loupe('ui', '--app', app, ...deviceArgs)
   note(`${label} /document-scroll before: ${JSON.stringify(before.data?.web)}`)
-  loupe(
-    'tap',
-    '--label',
-    'Scroll the page',
-    '--wait-still',
-    '--app',
-    app,
-    ...deviceArgs,
+  // Chrome gives the button's accessibility label as its text; Safari as
+  // its label.
+  let tapped
+  for (const selector of ['--label', '--text']) {
+    tapped = loupe(
+      'tap',
+      selector,
+      'Scroll the page',
+      '--wait-still',
+      '--app',
+      app,
+      ...deviceArgs,
+    )
+    if (tapped.error?.code !== 'element_not_found') break
+  }
+  check(
+    tapped?.ok === true,
+    `${label}: tap on "Scroll the page"${tapped?.error ? ` (${tapped.error.code}: ${tapped.error.message})` : ''}`,
   )
   const ui = loupe('ui', '--app', app, ...deviceArgs)
   const { web, probe, probeFrame, warnings = [] } = ui.data ?? {}
