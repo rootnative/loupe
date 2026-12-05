@@ -352,6 +352,20 @@ function checkDocumentScroll({ loupe, app, deviceArgs, label, check, note }) {
     checked.data?.safeAreaSource === 'page' && (target?.checked ?? 0) > 0,
     `${label}: check after the scroll sees the page's rows (touch-target checked ${target?.checked}, safe area ${checked.data?.safeAreaSource})`,
   )
+  // The page's bottom edge cuts a row, and the document scrolls it into
+  // view: not a cut (LT63).
+  const overflow = checked.data?.results?.find(
+    (result) => result.rule === 'overflow',
+  )
+  check(
+    overflow?.passed === true && overflow.checked > 0,
+    `${label}: overflow takes no row at the page's edge for a cut after the scroll (checked ${overflow?.checked}${overflow?.findings?.length ? `; ${overflow.findings.map((finding) => finding.message).join('; ')}` : ''})`,
+  )
+  for (const result of checked.data?.results ?? []) {
+    for (const finding of result.findings ?? []) {
+      note(`  ${result.rule}: ${finding.message}`)
+    }
+  }
   for (const warning of checked.data?.warnings ?? []) {
     note(`  check: ${warning}`)
   }
