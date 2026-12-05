@@ -159,7 +159,7 @@ describe('expo-rtl', () => {
       error: {
         code: 'timeout',
         message: expect.stringMatching(
-          /The last read: the app in ltr\. app\.json keeps RTL on: run expo-rtl off/,
+          /The last read: the app in ltr\..* expo-open starts it again\. app\.json keeps RTL on: run expo-rtl off/,
         ),
       },
     })

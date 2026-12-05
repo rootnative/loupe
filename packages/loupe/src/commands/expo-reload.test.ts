@@ -123,6 +123,33 @@ describe('expo-reload', () => {
     })
   })
 
+  it('says that Expo Go can be closed when the open after the stop fails', async () => {
+    // The app comes back on another route than the one asked for.
+    const { context } = expoEmulator(
+      36,
+      [dump(36, 'open/shown.ui-tty.txt')],
+      {},
+      COLD,
+    )
+
+    const result = await runCommand(
+      registry,
+      'expo-reload',
+      { route: '/nowhere', timeout: 1000 },
+      context,
+    )
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'timeout',
+        message: expect.stringMatching(
+          /loupe stopped Expo Go for the reload, so the app can be closed now: expo-open starts it again\.$/,
+        ),
+      },
+    })
+  })
+
   it("gives no_server and doesn't stop Expo Go when Metro doesn't run", async () => {
     const { context, calls } = expoEmulator(36, [])
     const { fetch } = fakeFetch({ '/status': refused() })

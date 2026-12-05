@@ -108,6 +108,11 @@ const APP_BUSY = /XCTPerformOnMainRunLoop work timed out/
  * the Intel Mac at a load average of 100 to 300).
  */
 const SHOT_TIMED_OUT = /Timed out while requesting screenshot/
+/**
+ * XCUITest's error when the app doesn't give its tree in time: an app that
+ * still starts, as right after a stop for a reload, or a busy one.
+ */
+const SNAPSHOT_TIMED_OUT = /Timed out snapshotting/
 
 function failure(cmd: string, answer: Record<string, unknown>): LoupeError {
   const reason =
@@ -122,6 +127,13 @@ function failure(cmd: string, answer: Record<string, unknown>): LoupeError {
     return new LoupeError(
       'not_idle',
       `The app was too busy for the iOS runner to do "${cmd}" in 60 s. Try again when the screen keeps still.`,
+    )
+  }
+  if (SNAPSHOT_TIMED_OUT.test(reason)) {
+    return new LoupeError(
+      'not_idle',
+      `The app didn't give the iOS runner its screen in time for "${cmd}": it can still start, or be busy. Try again in a moment.`,
+      { transient: true },
     )
   }
   if (SHOT_TIMED_OUT.test(reason)) {

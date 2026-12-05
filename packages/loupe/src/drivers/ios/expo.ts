@@ -4,6 +4,7 @@ import { type CommandContext } from '../../core/context'
 import { findElement } from '../../core/element'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { normalRoute, type ProbeReport } from '../../core/probe'
+import { isNotYet } from '../../core/wait'
 import {
   CLOSE_BUTTON,
   EXPO_GO_IOS,
@@ -161,12 +162,8 @@ async function readExpoGoIos(
   try {
     return await readIosUi(runner, target, EXPO_GO_IOS)
   } catch (error) {
-    if (
-      error instanceof LoupeError &&
-      (error.code === 'app_not_in_front' || error.code === 'not_idle')
-    ) {
-      return undefined
-    }
+    // Not in front, moving, or a read that a busy simulator failed.
+    if (isNotYet(error)) return undefined
     throw error
   }
 }

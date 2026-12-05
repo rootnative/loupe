@@ -174,6 +174,22 @@ describe('connectRunner', () => {
     })
   })
 
+  it('fails with a transient not_idle when the app gives no tree in time', async () => {
+    // Right after a stop for a reload, on a busy Mac.
+    const client = await connected((request, socket) => {
+      send(socket, {
+        id: request.id,
+        ok: false,
+        error:
+          'Timed out snapshotting Unknown process name, app is either unresponsive or taking too long to snapshot',
+      })
+    })
+
+    await expect(
+      client.request({ cmd: 'tree', app: 'host.exp.Exponent' }),
+    ).rejects.toMatchObject({ code: 'not_idle', transient: true })
+  })
+
   it('fails with timeout, and a late answer is not the next answer', async () => {
     const client = await connected((request, socket) => {
       if (request.cmd === 'tree') {

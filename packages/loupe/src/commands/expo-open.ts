@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { type CommandContext } from '../core/context'
 import { deviceField } from '../core/device'
+import { LoupeError } from '../core/errors'
 import { settleScreen } from '../core/wait'
 import { type AndroidTarget } from '../drivers/android/devices'
 import {
@@ -151,12 +152,14 @@ async function showAppAndroid(
   if (reload) await forceStopExpoGo(target)
   const link = expoLink(port, openRoute)
   const start = Date.now()
-  const shown = await showInExpoGo(target, {
-    link,
-    route: openRoute,
-    direction,
-    timeout,
-  })
+  const shown = await afterStop(reload, () =>
+    showInExpoGo(target, {
+      link,
+      route: openRoute,
+      direction,
+      timeout,
+    }),
+  )
   warnings.push(...restartWarnings(shown))
   warnings.push(
     ...(await settleScreen((options) =>
@@ -227,14 +230,16 @@ async function showAppIos(
     if (reload) await terminateExpoGoIos(context, target)
     const link = expoLink(port, openRoute)
     const start = Date.now()
-    const shown = await showInExpoGoIos(context, runner, target, {
-      link,
-      route: openRoute,
-      direction,
-      timeout,
-      probe: before !== undefined,
-      appName: warmed.app.name,
-    })
+    const shown = await afterStop(reload, () =>
+      showInExpoGoIos(context, runner, target, {
+        link,
+        route: openRoute,
+        direction,
+        timeout,
+        probe: before !== undefined,
+        appName: warmed.app.name,
+      }),
+    )
     warnings.push(...restartWarnings(shown))
     warnings.push(
       ...(await settleScreen((options) =>
@@ -256,6 +261,33 @@ async function showAppIos(
       warnings,
     }
   })
+}
+
+/**
+ * Runs the open after the stop of a reload. When it fails, Expo Go can stay
+ * closed, and the error says so: an agent that waits for the app waits for
+ * nothing.
+ */
+async function afterStop<T>(
+  reload: boolean,
+  open: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await open()
+  } catch (error) {
+    if (
+      !reload ||
+      !(error instanceof LoupeError) ||
+      error.code === 'cancelled'
+    ) {
+      throw error
+    }
+    throw new LoupeError(
+      error.code,
+      `${error.message} loupe stopped Expo Go for the reload, so the app can be closed now: expo-open starts it again.`,
+      { cause: error },
+    )
+  }
 }
 
 /** A warning when loupe had to stop Expo Go to move the app to the route. */
