@@ -14,6 +14,14 @@ import { insetsOfUi } from './insets'
 import { captureAndroid } from './screenshot'
 import { type AndroidUi, readAndroidPageUi } from './ui'
 
+/**
+ * On Android, a see-through modal leaves the screen below it in the tree,
+ * so the rules check its elements too, also where the modal covers them.
+ * On iOS a native modal hides that screen from the tree.
+ */
+export const SEE_THROUGH_WARNING =
+  "The screen in front is a see-through modal (transparentModal), so the screen below it is in the tree, and the rules check its elements too, also where the modal covers them. A finding on an element that the screenshot doesn't show is about the screen below. When the modal is opaque, present it as 'modal' in the app: a see-through modal is for a screen that lets the screen below show."
+
 export interface CheckedAndroid {
   check: ScreenCheck
   ui: AndroidUi
@@ -71,7 +79,11 @@ export async function checkAndroidUi(
       app: ui.app,
       safeAreaSource: insets.source,
       ...verdictOf(screen, results, [
-        ...new Set([...insets.warnings, ...pageWarnings]),
+        ...new Set([
+          ...insets.warnings,
+          ...pageWarnings,
+          ...(ui.probe?.report?.seeThrough ? [SEE_THROUGH_WARNING] : []),
+        ]),
       ]),
       results,
     },

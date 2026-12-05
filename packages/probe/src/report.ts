@@ -51,6 +51,12 @@ export interface ProbeReport {
    * be missing. Left out otherwise.
    */
   hitSlopsCut?: boolean
+  /**
+   * True when a stack shows a see-through modal in front, such as
+   * `transparentModal`: the screen below it stays mounted. Left out
+   * otherwise.
+   */
+  seeThrough?: boolean
 }
 
 export function encodeProbeReport(report: ProbeReport): string {
@@ -63,6 +69,7 @@ export function encodeProbeReport(report: ProbeReport): string {
     route,
     hitSlops,
     hitSlopsCut,
+    seeThrough,
   } = report
 
   // The fields are named one by one. A caller can pass a larger object, and
@@ -94,6 +101,7 @@ export function encodeProbeReport(report: ProbeReport): string {
         },
       })),
       hitSlopsCut: hitSlopsCut === true ? true : undefined,
+      seeThrough: seeThrough === true ? true : undefined,
     })
   )
 }

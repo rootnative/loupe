@@ -163,6 +163,47 @@ describe('readHitSlops', () => {
     ).toEqual(['Detail', 'Modal'])
   })
 
+  it('says when a stack shows a see-through modal in front', () => {
+    const modal = (stackPresentation: string) =>
+      readHitSlops(
+        hookOf(
+          stack([
+            screen({ activityState: 2 }, [button('Map')]),
+            screen({ activityState: 2, stackPresentation }, [button('Trek')]),
+          ]),
+        ),
+      )
+
+    expect(modal('transparentModal')?.seeThrough).toBe(true)
+    expect(modal('containedTransparentModal')?.seeThrough).toBe(true)
+    expect(modal('modal')).not.toHaveProperty('seeThrough')
+    expect(modal('push')).not.toHaveProperty('seeThrough')
+  })
+
+  it("doesn't count a see-through modal below the screen in front, or in a tab that doesn't show", () => {
+    const covered = stack([
+      screen({ activityState: 2 }, [button('Home')]),
+      screen({ activityState: 2, stackPresentation: 'transparentModal' }, [
+        button('Modal'),
+      ]),
+      screen({ activityState: 2 }, [button('Detail')]),
+    ])
+    const otherTab = container([
+      screen({ activityState: 0 }, [
+        stack([
+          screen({ activityState: 2 }, [button('Home')]),
+          screen({ activityState: 2, stackPresentation: 'transparentModal' }, [
+            button('Modal'),
+          ]),
+        ]),
+      ]),
+      screen({ activityState: 2 }, [button('Tab')]),
+    ])
+
+    expect(readHitSlops(hookOf(covered))).not.toHaveProperty('seeThrough')
+    expect(readHitSlops(hookOf(otherTab))).not.toHaveProperty('seeThrough')
+  })
+
   it('gives the screens of a container that show, and the front of a stack inside one', () => {
     const root = container([
       screen({ activityState: 0 }, [button('Other tab')]),

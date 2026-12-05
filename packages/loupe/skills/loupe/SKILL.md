@@ -326,6 +326,11 @@ or `formSheet`) hides the views under it from the tree, the probe too: the
 app then shows its screen with no probe, and `expo-open` waits for one.
 Ask the user to render one more probe in the modal's screen. loupe reads
 the last probe of the tree, the top screen.
+On Android, a see-through modal (`transparentModal`) leaves the screen
+below it in the tree, and the rules check that screen too. `check` then
+gives a warning. Compare each finding with the screenshot: a finding on an
+element that it doesn't show is about the screen below. Leave it, and
+tell the user that an opaque modal fits the `modal` presentation better.
 
 ## Errors
 

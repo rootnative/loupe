@@ -80,6 +80,17 @@ describe('encodeProbeReport', () => {
     ).toEqual({ v: PROBE_FORMAT, ...report, hitSlops })
   })
 
+  it('says that a see-through modal is in front only when one is', () => {
+    expect(decode(encodeProbeReport({ ...report, seeThrough: true }))).toEqual({
+      v: PROBE_FORMAT,
+      ...report,
+      seeThrough: true,
+    })
+    expect(
+      decode(encodeProbeReport({ ...report, seeThrough: false })),
+    ).not.toHaveProperty('seeThrough')
+  })
+
   it('carries only the report fields of a larger object', () => {
     const larger = {
       ...report,

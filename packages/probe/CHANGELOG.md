@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- **The probe says when a see-through modal is in front.** A stack of react-native-screens that shows a `transparentModal` or a `containedTransparentModal` in front keeps the screen below it, and on Android that screen stays in the tree. The report now has `seeThrough: true` then, so loupe can warn that its rules check the screen below too.
+
 ### Fixed
 
 - **The probe stays at the top-left corner of the browser's view when the document scrolls.** On a page that scrolls its document, not a view inside it, the probe sat at the top of the document, and a scroll moved it off the screen. loupe takes the probe's place as the page's corner, so after a scroll it saw a page a few points tall, and `check` passed a screen that it didn't check. Now, on the web, the probe has `position: fixed` at the corner of the view. A page that scrolls inside a view, and native apps, don't change.

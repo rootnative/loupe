@@ -115,6 +115,19 @@ function shownScreens(navigator: Fiber): Fiber[] | undefined {
   return screens.slice(first)
 }
 
+/**
+ * True when the screen in front of a stack is see-through: the screen below
+ * it stays in the app's tree, and on Android in the UI tree too.
+ */
+function isSeeThroughInFront(navigator: Fiber): boolean {
+  if (hostName(navigator) !== STACK) return false
+  const front = shownScreens(navigator)?.at(-1)
+  return (
+    front !== undefined &&
+    SEE_THROUGH.has(String(propsOf(front).stackPresentation))
+  )
+}
+
 /** The children to walk: below a stack or a container, the screens that show. */
 function shownChildren(fiber: Fiber): Fiber[] {
   const name = hostName(fiber)
@@ -151,6 +164,11 @@ export interface HitSlopReading {
   hitSlops: ProbeHitSlop[]
   /** True when the walk stopped at `MAX_HIT_SLOPS` with more views to give. */
   cut: boolean
+  /**
+   * True when a stack shows a see-through modal in front, such as
+   * `transparentModal`. Left out otherwise.
+   */
+  seeThrough?: true
 }
 
 /**
@@ -170,21 +188,28 @@ export function readHitSlops(
   try {
     if (!hook?.renderers || !hook.getFiberRoots) return undefined
     const found = new Map<string, ProbeHitSlop>()
+    let seeThrough: true | undefined
+    const reading = (cut: boolean): HitSlopReading => ({
+      hitSlops: [...found.values()],
+      cut,
+      ...(seeThrough && { seeThrough }),
+    })
     for (const rendererId of hook.renderers.keys()) {
       for (const root of hook.getFiberRoots(rendererId)) {
         for (const fiber of walk(root.current, shownChildren)) {
           if (fiber.tag !== HOST_COMPONENT) continue
+          if (isSeeThroughInFront(fiber)) seeThrough = true
           const hitSlop = hitSlopOf(fiber)
           if (!hitSlop) continue
           const key = JSON.stringify(hitSlop)
           if (!found.has(key) && found.size >= MAX_HIT_SLOPS) {
-            return { hitSlops: [...found.values()], cut: true }
+            return reading(true)
           }
           found.set(key, hitSlop)
         }
       }
     }
-    return { hitSlops: [...found.values()], cut: false }
+    return reading(false)
   } catch {
     return undefined
   }

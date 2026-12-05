@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { run } from '../cli/run'
 import { type CommandContext } from '../core/context'
 import { encodePng } from '../core/png'
+import { SEE_THROUGH_WARNING } from '../drivers/android/check'
 import { runCommand } from '../core/run-command'
 import { byCommand, fakeContext, type FakeRun } from '../testing/fake-exec'
 import {
@@ -12,7 +13,7 @@ import {
   pageServiceRuns,
   settingsChanges,
 } from '../testing/chrome'
-import { recorded } from '../testing/fixtures'
+import { recorded, recordedText } from '../testing/fixtures'
 import { checkCommand } from './check'
 import { registry } from './index'
 
@@ -172,6 +173,36 @@ describe('check', () => {
 
     expect(plain.results[0]).toMatchObject({ passed: true, checked: 0 })
     expect(named.results[0]).toMatchObject({ passed: true, checked: 1 })
+  })
+
+  it('warns when the probe says that a see-through modal is in front', async () => {
+    const path = 'api-36/check/ltr/rotation-1'
+    const dump = recordedText(`${path}/target-fixed.ui-tty.txt`)
+    const route = '"route":"/target/fixed"}'
+    expect(dump).toContain(route)
+    const screen = (label: string) =>
+      fakeContext(
+        byCommand({
+          'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+          [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+          [`${ADB} shell dumpsys window displays`]: recorded(
+            `${path}/dumpsys-window-displays.txt`,
+          ),
+          [`${ADB} exec-out uiautomator dump /dev/tty`]: {
+            stdout: dump.replace(route, label),
+          },
+        }),
+      ).context
+
+    const seeThrough = await checked(
+      screen('"route":"/target/fixed","seeThrough":true}'),
+      { rules: 'touch-target' },
+    )
+    const plain = await checked(screen(route), { rules: 'touch-target' })
+
+    expect(seeThrough.warnings).toEqual([SEE_THROUGH_WARNING])
+    expect(seeThrough.passed).toBe(true)
+    expect(plain.warnings).toEqual([])
   })
 
   it('reads the screen once, and takes a screenshot only for centred', async () => {

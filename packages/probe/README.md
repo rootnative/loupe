@@ -88,6 +88,7 @@ holds `loupe:` and a short JSON report:
 | `route` | The `route` prop, when you pass one. |
 | `hitSlops` | Each view with a `hitSlop` and a `testID`, an accessibility label or text inside it: those names, and the `hitSlop` of each side. 200 at most. Left out when React Native gives no React DevTools hook. |
 | `hitSlopsCut` | `true` when `hitSlops` stopped at 200 views, so a view with a `hitSlop` can be missing. Left out otherwise. |
+| `seeThrough` | `true` when a stack of react-native-screens shows a see-through modal in front (`transparentModal`, `containedTransparentModal`). On Android, the screen below it stays in the tree, and loupe's `check` warns that its rules check it too. Left out otherwise. |
 
 loupe finds the label in the accessibility tree that it reads already, so
 the probe needs no network and no port. The label holds these fields and

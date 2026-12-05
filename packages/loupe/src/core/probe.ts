@@ -51,6 +51,12 @@ export const probeReportSchema = z.object({
     .describe(
       'True when hitSlops stopped at the limit of the probe, so a view with a hitSlop can be missing.',
     ),
+  seeThrough: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when a stack of the app shows a see-through modal in front, such as transparentModal: the screen below it stays mounted. Left out otherwise, and by an older probe.',
+    ),
 })
 
 export type ProbeReport = z.infer<typeof probeReportSchema>

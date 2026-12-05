@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Added
+
+- **On Android, `check` and `sweep` warn on a screen with a see-through modal in front.** A `transparentModal` keeps the screen below it in the tree, so the rules check that screen too, also where an opaque modal covers it, and a finding can be on an element that the user can't see. Now, when the probe says that a see-through modal is in front, the check gives a warning that says so, and that an opaque modal fits the `modal` presentation. On iOS a native modal hides the screen below from the tree, so there's no warning there. It needs the probe of this version.
+
 ### Fixed
 
 - **A scrolled web page no longer gives a wrong page frame with no warning.** loupe takes the page's corner from the probe. On a page that scrolls its document, a probe before this version sat at the top of the document, so a scroll moved it off the screen. In Safari, loupe then took a page a few points tall, and `check` passed a screen that it didn't check. Now, when the probe's corner is off the screen, loupe gives a warning: in Chrome it takes the WebView for the page; in Safari it finds no page. The probe of this version stays at the corner of the browser's view.

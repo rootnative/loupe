@@ -122,6 +122,7 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
     route,
     hitSlops: hitSlops?.hitSlops,
     hitSlopsCut: hitSlops?.cut,
+    seeThrough: hitSlops?.seeThrough,
   })
 
   // No `accessible` prop: with it, the view is an accessibility element on
