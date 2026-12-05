@@ -298,7 +298,7 @@ describe('checkTouchTarget', () => {
     ])
   })
 
-  it('finds a target under 40 dp on one axis, and takes half a pixel as rounding at 40', () => {
+  it('finds a target under 40 dp on one axis, and takes a pixel as rounding at 40', () => {
     const result = checkTouchTarget(
       screen([
         root([
@@ -313,6 +313,24 @@ describe('checkTouchTarget', () => {
     ])
     expect(result.warnings).toHaveLength(1)
     expect(result.warnings?.[0]).toMatch(/^label "Rounded"/)
+  })
+
+  it('takes up to 1 px under 48 dp as rounding', () => {
+    // At 2.75 px per dp, 48 dp is 132 px. Rounded edges can give 131 px.
+    const base = screen([])
+    const result = checkTouchTarget({
+      ...screen([
+        root([
+          node([100, 100, 131 / 2.75, 48], { label: 'Tonal', clickable: true }),
+          node([200, 100, 130 / 2.75, 48], { label: 'Short', clickable: true }),
+        ]),
+      ]),
+      display: { ...base.display, scale: 2.75 },
+    })
+
+    expect(result).toMatchObject({ passed: true, checked: 2, findings: [] })
+    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings?.[0]).toMatch(/^label "Short" is 47.27 × 48 dp/)
   })
 
   it('passes 48 dp, and an element that takes no touch', () => {

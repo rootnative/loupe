@@ -6,6 +6,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **`touch-target` takes a size up to 1 px short as rounding.** Layout rounds each edge of a frame to a pixel, so a 48 dp button can lose 1 px: at 2.75 px per dp it can be 131 px, 47.64 dp, and it got a false finding. The rule took only half a pixel as rounding. Now it takes 1 px, on each axis and at the 40 dp limit of its `hitSlop` warning.
+
 - **`touch-target` doesn't measure the part of a button that its scroll view shows.** On Android, the tree cuts each element to the part of its scroll view that shows, so a 56 dp button at the end of a page that scrolls was 38 dp high, and got a false finding. Now, on Android, the rule doesn't trust the axis of a scroll view whose edge the element touches, as it already did at the edge of the screen. The other axis still counts. iOS doesn't change: its tree gives the whole frame.
 
 - **`touch-target` finds the `hitSlop` of a button with an icon from an icon font.** The probe gives a view's text with the icon's glyph, a private-use character, before the label, for example `"\u{f1165} Send"`, but the tree can give only `Send`. loupe matched the text only when the two were equal, so the button got a false finding, or a warning that the tree doesn't show its `hitSlop`. Now loupe leaves the private-use characters out of both texts before it compares them. A text that holds only a glyph matches nothing.

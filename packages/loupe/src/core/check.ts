@@ -490,19 +490,29 @@ function scrollClippedAxes(
 }
 
 /**
+ * One pixel, in dp, and a hair more for float error. Layout rounds each
+ * edge of a frame to a pixel, so a size can lose up to 1 px: 48 dp at 2.75
+ * px per dp can be 131 px, 47.64 dp.
+ */
+function sizeRounding(screen: ScreenTree): number {
+  return 1.001 / screen.display.scale
+}
+
+/**
  * `touch-target`: an element that takes a touch is smaller than 48 dp on
  * an axis (44 pt on iOS). On an axis where it touches the edge of the screen or of the
  * tree, uiautomator may have clipped it, so that axis doesn't count. The
  * same on the axis of a scroll view whose edge it touches. A
  * hitSlop that the probe gives counts in the size. With none, from 40 dp up
- * (`HIT_SLOP_BAND`) it's a warning: a hitSlop can make it whole.
+ * (`HIT_SLOP_BAND`) it's a warning: a hitSlop can make it whole. A size
+ * up to 1 px short is rounding (`sizeRounding`).
  */
 export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const checked = place(screen).filter(
     ({ node, shown }) =>
       (node.clickable || node.longClickable) && shown !== null,
   )
-  const near = tolerance(screen)
+  const near = sizeRounding(screen)
   const areas = [screenRect(screen), treeArea(screen)]
   const findings: Finding[] = []
   const slopped = new Map<string, SlopGroup>()
