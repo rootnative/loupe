@@ -441,33 +441,53 @@ function withoutGlyphs(text: string | undefined): string {
     .trim()
 }
 
+/** The hitSlops of the views that match an element. */
+interface SlopMatch {
+  /** The smallest on each side. */
+  least: Insets
+  /** The largest on each side. */
+  most: Insets
+  /** How many views match. */
+  count: number
+  /** True when the views that match give different hitSlops. */
+  differ: boolean
+}
+
 /**
- * The hitSlop that the probe gives for the element: by its testID, its
- * label, or the text in it. With more than one match, the smallest on each
- * side: the React tree also holds screens that don't show.
+ * The hitSlop that the probe gives for the element: by its testID, else its
+ * label, else the text in it. A match by a name that is more exact wins, so
+ * a button with its own label doesn't take the hitSlop of other buttons
+ * with its text.
  */
 function hitSlopOf(
   node: UiNode,
   hitSlops: readonly HitSlop[] | undefined,
-): Insets | undefined {
+): SlopMatch | undefined {
   if (!hitSlops?.length) return undefined
   const names = [node.label, node.text, textInside(node)]
     .map(withoutGlyphs)
     .filter(Boolean)
-  const matches = hitSlops.filter(
-    ({ id, label, text }) =>
-      (id !== undefined && id === node.id) ||
-      (label !== undefined && label === node.label) ||
-      (text !== undefined && names.includes(withoutGlyphs(text))),
-  )
-  if (matches.length === 0) return undefined
-  const least = (side: keyof Insets) =>
-    Math.min(...matches.map(({ slop }) => slop[side]))
+  const matches = [
+    hitSlops.filter(({ id }) => id !== undefined && id === node.id),
+    hitSlops.filter(({ label }) => label !== undefined && label === node.label),
+    hitSlops.filter(
+      ({ text }) => text !== undefined && names.includes(withoutGlyphs(text)),
+    ),
+  ].find((tier) => tier.length > 0)
+  if (!matches) return undefined
+  const sides = (pick: (...values: number[]) => number): Insets => ({
+    top: pick(...matches.map(({ slop }) => slop.top)),
+    right: pick(...matches.map(({ slop }) => slop.right)),
+    bottom: pick(...matches.map(({ slop }) => slop.bottom)),
+    left: pick(...matches.map(({ slop }) => slop.left)),
+  })
+  const least = sides(Math.min)
+  const most = sides(Math.max)
   return {
-    top: least('top'),
-    right: least('right'),
-    bottom: least('bottom'),
-    left: least('left'),
+    least,
+    most,
+    count: matches.length,
+    differ: EDGES.some((edge) => least[edge] !== most[edge]),
   }
 }
 
@@ -504,7 +524,9 @@ function sizeRounding(screen: ScreenTree): number {
  * tree, uiautomator may have clipped it, so that axis doesn't count. The
  * same on the axis of a scroll view whose edge it touches. A
  * hitSlop that the probe gives counts in the size. With none, from 40 dp up
- * (`HIT_SLOP_BAND`) it's a warning: a hitSlop can make it whole. A size
+ * (`HIT_SLOP_BAND`) it's a warning: a hitSlop can make it whole. When views
+ * with different hitSlops match and only the largest makes it whole, it's a
+ * warning too: loupe can't tell which view it is. A size
  * up to 1 px short is rounding (`sizeRounding`).
  */
 export function checkTouchTarget(screen: CheckedScreen): RuleResult {
@@ -518,6 +540,7 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const slopped = new Map<string, SlopGroup>()
   const min = MIN_TOUCH_TARGET[screen.platform]
   const unit = unitOf(screen.platform)
+  const differing: string[] = []
   let unmatched = false
 
   for (const { node, scrollViews } of checked) {
@@ -528,20 +551,23 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
       ...scrollClippedAxes(node.frame, scrollViews, screen),
     ])
     const { width, height } = node.frame
-    const slop = hitSlopOf(node, screen.hitSlops)
-    const touch = {
-      width: width + (slop ? slop.left + slop.right : 0),
-      height: height + (slop ? slop.top + slop.bottom : 0),
+    const match = hitSlopOf(node, screen.hitSlops)
+    const measure = (slop: Insets | undefined) => {
+      const touch = {
+        width: width + (slop ? slop.left + slop.right : 0),
+        height: height + (slop ? slop.top + slop.bottom : 0),
+      }
+      const trusted = [
+        ...(clipped.has('x') ? [] : [touch.width]),
+        ...(clipped.has('y') ? [] : [touch.height]),
+      ]
+      return { touch, smallest: Math.min(...trusted) }
     }
-    const trusted = [
-      ...(clipped.has('x') ? [] : [touch.width]),
-      ...(clipped.has('y') ? [] : [touch.height]),
-    ]
-    const smallest = Math.min(...trusted)
+    const { touch, smallest } = measure(match?.least)
     if (smallest >= min - near) continue
-    if (!slop) unmatched = true
+    if (!match) unmatched = true
 
-    if (!slop && smallest >= min - HIT_SLOP_BAND - near) {
+    if (!match && smallest >= min - HIT_SLOP_BAND - near) {
       const slop = (min - smallest) / 2
       const key = [width, height, slop].map(round2).join(' ')
       const group = slopped.get(key) ?? { width, height, slop, names: [] }
@@ -549,7 +575,16 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
       slopped.set(key, group)
       continue
     }
-    const withSlop = slop
+    if (match?.differ) {
+      const largest = measure(match.most)
+      if (largest.smallest >= min - near) {
+        differing.push(
+          `${name(node)} is ${round2(width)} × ${round2(height)} ${unit}. ${match.count} views of the probe match its name, with different hitSlops: they make it ${round2(touch.width)} × ${round2(touch.height)} ${unit} to ${round2(largest.touch.width)} × ${round2(largest.touch.height)} ${unit}. loupe can't tell which view it is, so it gives no finding. Give each view its own testID.`,
+        )
+        continue
+      }
+    }
+    const withSlop = match
       ? `, ${round2(touch.width)} × ${round2(touch.height)} ${unit} with its hitSlop`
       : ''
     findings.push({
@@ -559,12 +594,15 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
         width,
         height,
         min,
-        ...(slop ? { touchWidth: touch.width, touchHeight: touch.height } : {}),
+        ...(match
+          ? { touchWidth: touch.width, touchHeight: touch.height }
+          : {}),
       },
     })
   }
   const warnings = [
     ...[...slopped.values()].map((group) => slopWarning(group, unit)),
+    ...differing,
     ...(screen.hitSlopsCut && unmatched ? [HIT_SLOPS_CUT_WARNING] : []),
   ]
   return {

@@ -508,11 +508,28 @@ describe('checkTouchTarget with the hitSlop that the probe gives', () => {
     expect(result.warnings).toHaveLength(1)
   })
 
-  it('takes the smallest hitSlop of each side when more views match', () => {
+  it('gives a warning, not a finding, when only the largest of the hitSlops that match makes it whole', () => {
+    // Two buttons with one text and no testID: loupe can't tell which view
+    // of the probe is which.
     const result = checkTouchTarget({
       ...screen([root([remove])]),
       hitSlops: [
         { label: 'Remove tag', slop: all(12) },
+        { label: 'Remove tag', slop: all(4) },
+      ],
+    })
+
+    expect(result).toMatchObject({ passed: true, findings: [] })
+    expect(result.warnings).toEqual([
+      'label "Remove tag" is 24 × 24 dp. 2 views of the probe match its name, with different hitSlops: they make it 32 × 32 dp to 48 × 48 dp. loupe can\'t tell which view it is, so it gives no finding. Give each view its own testID.',
+    ])
+  })
+
+  it('gives a finding with the smallest hitSlop when even the largest is too small', () => {
+    const result = checkTouchTarget({
+      ...screen([root([remove])]),
+      hitSlops: [
+        { label: 'Remove tag', slop: all(6) },
         { label: 'Remove tag', slop: all(4) },
       ],
     })
@@ -522,6 +539,31 @@ describe('checkTouchTarget with the hitSlop that the probe gives', () => {
       touchWidth: 32,
       touchHeight: 32,
     })
+    expect(result).not.toHaveProperty('warnings')
+  })
+
+  it('takes a match by testID over a label, and a label over text', () => {
+    const send = node([300, 100, 82, 32], {
+      label: 'More send options',
+      id: 'send-menu',
+      text: 'Send',
+      clickable: true,
+    })
+
+    for (const hitSlops of [
+      [
+        { id: 'send-menu', slop: all(8) },
+        { label: 'More send options', slop: all(2) },
+      ],
+      [
+        { label: 'More send options', slop: all(8) },
+        { text: 'Send', slop: all(2) },
+      ],
+    ]) {
+      expect(
+        checkTouchTarget({ ...screen([root([send])]), hitSlops }),
+      ).toMatchObject({ passed: true, findings: [] })
+    }
   })
 
   it('keeps the warning of an element that no view matches', () => {
