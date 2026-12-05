@@ -11,7 +11,10 @@ import {
 import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { aimAndroid } from '../drivers/android/element'
 import { tapAndroid } from '../drivers/android/touch'
-import { waitAfterAction } from '../drivers/android/wait'
+import {
+  screenBeforeActionAndroid,
+  waitAfterAction,
+} from '../drivers/android/wait'
 import { tapIos, touchCommandIos } from '../drivers/ios/touch'
 import { selectDevice } from '../drivers/select'
 
@@ -36,8 +39,15 @@ export const tapCommand = defineCommand({
     if (selected.platform === 'android') {
       const { target } = selected
       const { point, element } = await aimAndroid(target, touchTarget, app)
+      const before = await screenBeforeActionAndroid(target, app, waitInput)
       const touch = await tapAndroid(target, point, app)
-      const waited = await waitAfterAction(target, app, waitInput, 'tap')
+      const waited = await waitAfterAction(
+        target,
+        app,
+        waitInput,
+        'tap',
+        before,
+      )
       return { ...touch, element, waited }
     }
 

@@ -11,7 +11,10 @@ import {
 import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { aimAndroid } from '../drivers/android/element'
 import { holdAndroid } from '../drivers/android/touch'
-import { waitAfterAction } from '../drivers/android/wait'
+import {
+  screenBeforeActionAndroid,
+  waitAfterAction,
+} from '../drivers/android/wait'
 import { holdIos, touchCommandIos } from '../drivers/ios/touch'
 import { selectDevice } from '../drivers/select'
 
@@ -37,8 +40,15 @@ export const holdCommand = defineCommand({
     if (selected.platform === 'android') {
       const { target } = selected
       const { point, element } = await aimAndroid(target, touchTarget, app)
+      const before = await screenBeforeActionAndroid(target, app, waitInput)
       const touch = await holdAndroid(target, point, duration, app)
-      const waited = await waitAfterAction(target, app, waitInput, 'hold')
+      const waited = await waitAfterAction(
+        target,
+        app,
+        waitInput,
+        'hold',
+        before,
+      )
       return { ...touch, element, waited }
     }
     const { target } = selected

@@ -2,6 +2,8 @@ import { elementsOnScreen, type Selector } from '../../core/element'
 import { decodeCapture } from '../../core/screenshot'
 import {
   type ElementResult,
+  type ScreenBefore,
+  screenBeforeAction,
   type StillResult,
   type StillSource,
   waitAfter,
@@ -77,14 +79,30 @@ export function waitAfterActionIos(
   app: string,
   input: WaitInput,
   action: string,
+  before?: ScreenBefore,
 ): Promise<Waited | undefined> {
   return waitAfter(
     {
       element: (selector, options) =>
         waitForElementIos(runner, target, app, selector, options),
       still: (options) => waitStillIos(runner, target, app, options),
+      before,
     },
     input,
     action,
+  )
+}
+
+/** The screen before an action on a simulator (see `screenBeforeAction`). */
+export function screenBeforeActionIos(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  input: WaitInput,
+): Promise<ScreenBefore | undefined> {
+  return screenBeforeAction(
+    stillSourceIos(runner, target, app),
+    input,
+    target.signal,
   )
 }

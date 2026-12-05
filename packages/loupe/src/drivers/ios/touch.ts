@@ -17,7 +17,7 @@ import {
   type RunnerRequest,
 } from './runner-client'
 import { readIosUi } from './ui'
-import { waitAfterActionIos } from './wait'
+import { screenBeforeActionIos, waitAfterActionIos } from './wait'
 
 /**
  * The point to touch: the one in the input, or the centre of the element
@@ -219,6 +219,12 @@ export function touchCommandIos<T extends Touch>(
       inFront,
       touchTarget,
     )
+    const before = await screenBeforeActionIos(
+      runner,
+      target,
+      inFront,
+      waitInput,
+    )
     const touched = await touch(runner, inFront, point)
     const waited = await waitAfterActionIos(
       runner,
@@ -226,6 +232,7 @@ export function touchCommandIos<T extends Touch>(
       inFront,
       waitInput,
       action,
+      before,
     )
     return { ...touched, element, waited }
   })

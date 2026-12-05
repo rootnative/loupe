@@ -75,7 +75,7 @@ export const waitFields = {
     .boolean()
     .optional()
     .describe(
-      'Then wait until the screen keeps still: two equal screenshots in a row, with the system bars left out.',
+      "Then wait until the screen keeps still: two equal screenshots in a row, with the system bars left out. After a tap, double-tap or hold, it first waits up to 2 s for the screen to change, and gives a warning in waited when it didn't.",
     ),
   waitText: z
     .string()
@@ -153,6 +153,12 @@ export const waitedSchema = z.object({
     .optional()
     .describe(
       'The first element on the screen with the text, label, hint or id.',
+    ),
+  warnings: z
+    .array(z.string())
+    .optional()
+    .describe(
+      "What can make the screen after the wait wrong, such as a touch that didn't change the screen.",
     ),
 })
 
@@ -355,12 +361,46 @@ export async function waitForElement(
 export interface Waiters {
   element(selector: Selector, options: WaitOptions): Promise<ElementResult>
   still(options: WaitOptions): Promise<StillResult>
+  /** The screen before the action, from `screenBeforeAction`. */
+  before?: ScreenBefore
+}
+
+/**
+ * How long `waitStill` waits for the screen to differ from the screen
+ * before the action, in ms: a busy app can act on a touch late, and the
+ * screen keeps still until then.
+ */
+export const ACTION_CHANGE_MS = 2000
+
+/**
+ * The screen before an action, for `waitAfter`: only for `waitStill` with no
+ * element to wait for. Undefined otherwise, or while loupe can't take it.
+ */
+export function screenBeforeAction(
+  source: StillSource,
+  input: WaitInput,
+  signal?: AbortSignal,
+): Promise<ScreenBefore | undefined> {
+  if (!input.waitStill || waitSelectorOf(input)) {
+    return Promise.resolve(undefined)
+  }
+  return takeScreenBefore(source, {
+    timeout: Math.min(
+      ACTION_CHANGE_MS,
+      input.waitTimeout ?? DEFAULT_WAIT_TIMEOUT,
+    ),
+    interval: DEFAULT_WAIT_INTERVAL,
+    signal,
+  })
 }
 
 /**
  * The wait after an action: for the element first, then for a still screen,
  * both inside one timeout. A wait that runs out gives `timeout`, and its
- * message says that the action ran.
+ * message says that the action ran. With the screen before the action, the
+ * still wait first waits for the screen to change: two equal screenshots
+ * before the app acts on the touch prove nothing. A screen that doesn't
+ * change gives a warning, not an error: a touch can change nothing.
  */
 export async function waitAfter(
   waiters: Waiters,
@@ -390,6 +430,12 @@ export async function waitAfter(
     waited.reads = found.reads
   }
   if (waitStill) {
+    const change = await waiters.before?.changed()
+    if (change && !change.changed) {
+      waited.warnings = [
+        `The screen didn't change in ${change.ms} ms after the ${action}. A busy app can act on it later, and a check now can see the screen before it. When the ${action} must change the screen, wait with waitText, waitLabel or waitId for what it shows.`,
+      ]
+    }
     const timeout = Math.max(0, waitTimeout - (Date.now() - start))
     const still = await waiters.still({ timeout, interval })
     if (!still.still) {
@@ -417,7 +463,11 @@ export function noElement(what: string, result: ElementResult): string {
 
 /** The summary of an action, and a "Then waited …" line when it waited. */
 export function withWaited(summary: string, waited?: Waited): string {
-  return waited ? `${summary}\nThen ${describeWaited(waited)}.` : summary
+  if (!waited) return summary
+  return [
+    `${summary}\nThen ${describeWaited(waited)}.`,
+    ...(waited.warnings ?? []).map((warning) => `Warning: ${warning}`),
+  ].join('\n')
 }
 
 /**

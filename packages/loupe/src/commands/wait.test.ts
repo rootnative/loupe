@@ -187,7 +187,12 @@ describe('the wait options of the actions', () => {
   const TAP = { [`${ADB} shell input tap 263 525`]: {} }
 
   it('tap --wait-still waits after the tap', async () => {
-    const { context } = emulator36(undefined, undefined, TAP)
+    // The screen before the tap, then the screen that the tap shows.
+    const { context } = emulator36(
+      [SETTINGS, changed(1200, 540)],
+      undefined,
+      TAP,
+    )
 
     const { code, out } = await runCli(
       ['tap', '100', '200', '--wait-still'],
@@ -200,9 +205,23 @@ describe('the wait options of the actions', () => {
     )
   })
 
+  it('tap --wait-still warns when the screen did not change after the tap', async () => {
+    const { context } = emulator36([SETTINGS], undefined, TAP)
+
+    const { code, out } = await runCli(
+      ['tap', '100', '200', '--wait-still', '--wait-timeout', '500'],
+      context,
+    )
+
+    expect(code).toBe(0)
+    expect(out).toMatch(
+      /\nWarning: The screen didn't change in \d+ ms after the tap\. A busy app can act on it later/,
+    )
+  })
+
   it('gives timeout, and says that the tap ran, when the screen keeps moving', async () => {
     const { context } = emulator36(
-      [SETTINGS, changed(1200, 540)],
+      [SETTINGS, changed(1200, 540), SETTINGS, changed(1200, 540)],
       undefined,
       TAP,
     )

@@ -10,7 +10,10 @@ import {
 import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { aimAndroid } from '../drivers/android/element'
 import { doubleTapAndroid } from '../drivers/android/gesture'
-import { waitAfterAction } from '../drivers/android/wait'
+import {
+  screenBeforeActionAndroid,
+  waitAfterAction,
+} from '../drivers/android/wait'
 import { doubleTapIos, touchCommandIos } from '../drivers/ios/touch'
 import { selectDevice } from '../drivers/select'
 
@@ -43,8 +46,15 @@ export const doubleTapCommand = defineCommand({
     if (selected.platform === 'android') {
       const { target } = selected
       const { point, element } = await aimAndroid(target, touchTarget, app)
+      const before = await screenBeforeActionAndroid(target, app, waitInput)
       const touch = await doubleTapAndroid(target, point, app)
-      const waited = await waitAfterAction(target, app, waitInput, 'double-tap')
+      const waited = await waitAfterAction(
+        target,
+        app,
+        waitInput,
+        'double-tap',
+        before,
+      )
       return { ...touch, element, waited }
     }
     const { target } = selected

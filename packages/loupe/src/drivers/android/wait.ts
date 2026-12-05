@@ -3,6 +3,8 @@ import { type Image, type PixelRect } from '../../core/png'
 import { decodeCapture } from '../../core/screenshot'
 import {
   type ElementResult,
+  type ScreenBefore,
+  screenBeforeAction,
   type StillResult,
   type StillSource,
   waitAfter,
@@ -95,14 +97,29 @@ export function waitAfterAction(
   app: string | undefined,
   input: WaitInput,
   action: string,
+  before?: ScreenBefore,
 ): Promise<Waited | undefined> {
   return waitAfter(
     {
       element: (selector, options) =>
         waitForElementAndroid(target, app, selector, options),
       still: (options) => waitStillAndroid(target, app, options),
+      before,
     },
     input,
     action,
+  )
+}
+
+/** The screen before an action on Android (see `screenBeforeAction`). */
+export function screenBeforeActionAndroid(
+  target: AndroidTarget,
+  app: string | undefined,
+  input: WaitInput,
+): Promise<ScreenBefore | undefined> {
+  return screenBeforeAction(
+    stillSourceAndroid(target, app),
+    input,
+    target.signal,
   )
 }
