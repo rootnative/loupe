@@ -15,6 +15,20 @@ const TOLERANCE = 0.5
 const ADD_PROBE =
   'Render <LoupeProbe /> of @rootnative/loupe-probe near the root of the app, inside its SafeAreaProvider, then try again.'
 
+const MODAL_HIDES_PROBE =
+  "If the app renders one, this screen can be a native modal (modal, transparentModal or formSheet). A native modal hides the views under it from the tree, the probe too: render one more <LoupeProbe /> in the modal's screen."
+
+/**
+ * `message` with the native modal case, for an app screen that shows no
+ * probe: an agent then looks for a modal, not only for a missing probe. A
+ * web page and a screen with a probe get `message` as it is.
+ */
+export function withModalHint(message: string, ui: IosUi): string {
+  return ui.probe || browserOf(ui.app) !== undefined
+    ? message
+    : `${message} ${MODAL_HIDES_PROBE}`
+}
+
 /**
  * The safe area of the screen that `ui` read, from the app's probe. iOS
  * gives loupe no system numbers, so with no probe that has insets, it's
@@ -47,7 +61,10 @@ export function insetsOfIosUi(target: IosTarget, ui: IosUi): InsetsReading {
         : "loupe can't read the app's probe"
     throw new LoupeError(
       'unsupported',
-      `On an iOS simulator, loupe reads the safe area only from the app's probe, and on ${target.name} ${why}. ${ADD_PROBE}`,
+      withModalHint(
+        `On an iOS simulator, loupe reads the safe area only from the app's probe, and on ${target.name} ${why}. ${ADD_PROBE}`,
+        ui,
+      ),
     )
   }
 

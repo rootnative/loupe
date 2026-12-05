@@ -12,7 +12,7 @@ import { type Image } from '../../core/png'
 import { decodeCapture } from '../../core/screenshot'
 import { checkedPageOf } from '../../core/web'
 import { type IosTarget } from '../select'
-import { insetsOfIosUi } from './insets'
+import { insetsOfIosUi, withModalHint } from './insets'
 import { type RunnerClient } from './runner-client'
 import { captureIos } from './screenshot'
 import { type IosUi, readIosUi } from './ui'
@@ -25,7 +25,7 @@ export interface CheckedIos {
 }
 
 /** The inset rule with no probe: it can't run, so it doesn't pass, and says why. */
-function noInsetRule(target: IosTarget, why: string): RuleResult {
+function noInsetRule(target: IosTarget, ui: IosUi, why: string): RuleResult {
   return {
     rule: 'inset',
     passed: false,
@@ -33,7 +33,10 @@ function noInsetRule(target: IosTarget, why: string): RuleResult {
     checked: 0,
     findings: [],
     warnings: [
-      `The inset rule didn't run: ${why}, and on ${target.name} loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app, or leave inset out of rules.`,
+      withModalHint(
+        `The inset rule didn't run: ${why}, and on ${target.name} loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app, or leave inset out of rules.`,
+        ui,
+      ),
     ],
   }
 }
@@ -102,7 +105,7 @@ export async function checkIosUi(
   }
   const results = names.map((name) =>
     name === 'inset' && noProbe
-      ? noInsetRule(target, noProbe)
+      ? noInsetRule(target, ui, noProbe)
       : RULE_CHECKS[name](screen, options),
   )
   return {

@@ -186,7 +186,7 @@ describe('insetsOfIosUi', () => {
       expect.objectContaining({
         code: 'unsupported',
         message:
-          "On an iOS simulator, loupe reads the safe area only from the app's probe, and on iPhone 16 Pro host.exp.Exponent shows no probe. Render <LoupeProbe /> of @rootnative/loupe-probe near the root of the app, inside its SafeAreaProvider, then try again.",
+          "On an iOS simulator, loupe reads the safe area only from the app's probe, and on iPhone 16 Pro host.exp.Exponent shows no probe. Render <LoupeProbe /> of @rootnative/loupe-probe near the root of the app, inside its SafeAreaProvider, then try again. If the app renders one, this screen can be a native modal (modal, transparentModal or formSheet). A native modal hides the views under it from the tree, the probe too: render one more <LoupeProbe /> in the modal's screen.",
       }),
     )
   })
@@ -198,8 +198,21 @@ describe('insetsOfIosUi', () => {
     expect(() => insetsOfIosUi(TARGET, uiOf(treeWithProbe(label)))).toThrow(
       expect.objectContaining({
         code: 'unsupported',
-        message: expect.stringContaining(
-          "the app's probe has no SafeAreaProvider above it, so it gives no insets.",
+        message: expect.stringMatching(
+          /the app's probe has no SafeAreaProvider above it, so it gives no insets\. Render <LoupeProbe \/> of @rootnative\/loupe-probe near the root of the app, inside its SafeAreaProvider, then try again\.$/,
+        ),
+      }),
+    )
+  })
+
+  it('names no native modal for a web page with no probe', () => {
+    const ui = { ...uiOf(treeWithProbe()), app: 'com.apple.mobilesafari' }
+
+    expect(() => insetsOfIosUi(TARGET, ui)).toThrow(
+      expect.objectContaining({
+        code: 'unsupported',
+        message: expect.stringMatching(
+          /com\.apple\.mobilesafari shows no probe\. Render <LoupeProbe \/> of @rootnative\/loupe-probe near the root of the app, inside its SafeAreaProvider, then try again\.$/,
         ),
       }),
     )

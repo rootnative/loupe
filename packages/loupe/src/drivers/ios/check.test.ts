@@ -98,7 +98,7 @@ describe('checkIosUi', () => {
       checked: 0,
       findings: [],
       warnings: [
-        "The inset rule didn't run: the screen shows no probe, and on iPhone 16 Pro loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app, or leave inset out of rules.",
+        "The inset rule didn't run: the screen shows no probe, and on iPhone 16 Pro loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app, or leave inset out of rules. If the app renders one, this screen can be a native modal (modal, transparentModal or formSheet). A native modal hides the views under it from the tree, the probe too: render one more <LoupeProbe /> in the modal's screen.",
       ],
     })
     expect(check.results[1]?.rule).toBe('overflow')

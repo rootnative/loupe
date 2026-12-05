@@ -75,6 +75,9 @@ describe('measureElementIos', () => {
     expect(measured.element.safeAreaSource).toBe('none')
     expect(measured.element.toSafeArea).toEqual(measured.element.toScreen)
     expect(measured.warnings[0]).toContain('no probe with insets')
+    expect(measured.warnings[0]).toContain(
+      "render one more <LoupeProbe /> in the modal's screen",
+    )
   })
 })
 

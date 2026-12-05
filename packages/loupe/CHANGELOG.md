@@ -10,6 +10,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **On iOS, a message about a missing probe names the native modal case.** The `inset` warning of `check`, the warning of `measure`, and the error of `insets` said only "Render <LoupeProbe /> in the app". But on a route that the app shows as a native modal, the app has a probe, and the modal hides it from the tree. So an agent looked for a missing probe. Now these messages also say that the screen can be a native modal (modal, transparentModal or formSheet), and to render one more probe in the modal's screen. A web page and a screen with a probe get no such line.
+
 - **`touch-target` no longer reports a link in a sentence.** WCAG 2.5.8 exempts a target in a sentence from the size rule, but loupe reported such a link as too small, for example a source link at the end of a paragraph. An agent could then make the link a 44 pt button, and break the sentence. Now an element gets a warning, not a finding, when a text holds its frame and holds its name with more words. A target on its own still gets a finding.
 
 - **On a web page whose document scrolls, `overflow` and `inset` no longer report the row that the page's edge cuts.** The rules take the page as the screen, and left out the browser's web view, the one node that said that the page scrolls. So on such a page, `overflow` reported the row at the bottom edge as cut, though the user scrolls to the rest. Now the page's nodes sit in one scroll view at the page's frame when the document scrolls: in Chrome when its WebView says it scrolls, in Safari when a node of the page reaches past its top or bottom edge. A page that doesn't scroll is checked as before.

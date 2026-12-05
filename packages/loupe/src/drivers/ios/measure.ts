@@ -11,7 +11,7 @@ import {
 } from '../../core/measure'
 import { type Insets } from '../../core/units'
 import { type IosTarget } from '../select'
-import { insetsOfIosUi } from './insets'
+import { insetsOfIosUi, withModalHint } from './insets'
 import { type RunnerClient } from './runner-client'
 import { captureIos } from './screenshot'
 import { readIosUi } from './ui'
@@ -63,7 +63,10 @@ export async function measureElementIos(
     }
     source = 'none'
     warnings = [
-      `The screen shows no probe with insets, so the safe area here is the whole screen: on ${target.name} loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app.`,
+      withModalHint(
+        `The screen shows no probe with insets, so the safe area here is the whole screen: on ${target.name} loupe takes the safe area only from the probe. Render <LoupeProbe /> of @rootnative/loupe-probe in the app.`,
+        ui,
+      ),
     ]
   }
   return {
