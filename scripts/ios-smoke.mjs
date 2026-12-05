@@ -63,6 +63,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
+import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -1171,6 +1172,68 @@ const { udid, runtime } = iosSimulator({
 })
 
 let record
+/**
+ * `dismiss` of an iOS permission alert (LT8): a page on this Mac asks for
+ * the location as it loads, so iOS asks whether Safari may use it. That
+ * alert can come on Springboard or in Safari; `dismiss` must close it with
+ * a button that refuses, then find nothing open. A gate: no run has shown
+ * this alert yet, so each read stays in the output to learn from.
+ */
+async function checkPermissionAlert() {
+  const page =
+    '<!doctype html><meta name="viewport" content="width=device-width"><title>location</title><p id="state">asking</p><script>navigator.geolocation.getCurrentPosition(() => { document.getElementById("state").textContent = "allowed" }, () => { document.getElementById("state").textContent = "refused" })</script>'
+  const server = createServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html' })
+    response.end(page)
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  try {
+    // So that iOS asks again, as on a new simulator.
+    spawnSync('xcrun', ['simctl', 'privacy', udid, 'reset', 'location', SAFARI])
+    const opened = loupe(
+      'open-url',
+      `http://localhost:${port}/`,
+      '--device',
+      udid,
+      '--app',
+      SAFARI,
+    )
+    let alert
+    for (let tries = 0; tries < 10 && !alert; tries += 1) {
+      for (const app of [HOME, SAFARI]) {
+        const read = loupe('ui', '--device', udid, '--app', app)
+        const found = read.ok
+          ? flat(read.data.nodes).find((node) => node.type === 'alert')
+          : undefined
+        if (found) alert = { app, found }
+      }
+      if (!alert) await sleep(2000)
+    }
+    if (!alert) keepScreen('permission-alert-missing.png')
+    const dismissed = loupe('dismiss', '--device', udid, '--app', SAFARI)
+    const clear = loupe('dismiss', '--device', udid, '--app', SAFARI)
+    const [closed] = dismissed.ok ? dismissed.data.closed : []
+    checkGate(
+      'dismiss closes the permission alert of a page that asks for the location, then finds nothing open',
+      opened.ok &&
+        alert !== undefined &&
+        (closed?.layer === 'system-alert' || closed?.layer === 'app-dialog') &&
+        /Allow|Cancel|Not Now/.test(closed?.label ?? '') &&
+        clear.ok &&
+        clear.data.closed.length === 0 &&
+        clear.data.next === undefined,
+      !opened.ok
+        ? JSON.stringify(opened.error)
+        : !alert
+          ? 'no alert came in 20 s on Springboard or in Safari'
+          : `the alert "${alert.found.label}" on ${alert.app}; dismiss: ${dismissed.ok ? JSON.stringify(dismissed.data.closed) : JSON.stringify(dismissed.error)}; then ${clear.ok ? JSON.stringify(clear.data) : JSON.stringify(clear.error)}`,
+    )
+  } finally {
+    server.close()
+  }
+}
+
 try {
   spawnSync('xcrun', ['simctl', 'boot', udid])
   const booted = spawnSync('xcrun', ['simctl', 'bootstatus', udid, '-b'], {
@@ -2005,6 +2068,7 @@ try {
       noAppRtl.error.message.includes('direction needs app'),
     JSON.stringify(noAppRtl.error),
   )
+  await checkPermissionAlert()
   const expo = loupe('expo-open', '--device', udid)
   check(
     'expo-open gives no_handler with no Expo Go, and how to install it',
