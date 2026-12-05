@@ -1,6 +1,6 @@
 import { findNode } from './element'
 import { LoupeError } from './errors'
-import { type Axis, isExpoGoOverlay, scrollAxisOf, type UiNode } from './ui'
+import { type Axis, isExpoGoOverlay, scrollsAlong, type UiNode } from './ui'
 import {
   intersection,
   type Point,
@@ -35,10 +35,21 @@ function area({ width, height }: Rect): number {
 }
 
 /**
+ * The least part of a scroll view on the screen, along each axis, that
+ * loupe drags, in dp (pt on iOS): less leaves no room for a drag.
+ */
+const MIN_SHOWN = 40
+
+/** The part of `frame` on the screen; the whole frame when none shows. */
+export function shownFrame(frame: Rect, screen: Size): Rect {
+  return intersection(frame, { x: 0, y: 0, ...screen }) ?? frame
+}
+
+/**
  * The scroll view to drag. With an id, that element, which must scroll.
- * Else the scroll views on the screen whose class scrolls along the
- * direction (all of them when none does), without one of those inside it:
- * the largest of these. Null when the screen has no scroll view.
+ * Else the scroll views with at least `MIN_SHOWN` on the screen that scroll
+ * along the direction (all of them when none does), without one of those
+ * inside it: the largest of these. Null when the screen has no scroll view.
  */
 export function scrollViewFor(
   nodes: readonly UiNode[],
@@ -64,15 +75,12 @@ export function scrollViewFor(
   }
 
   const screenRect = { x: 0, y: 0, ...screen }
-  const scrollers = everyNode(nodes).filter(
-    (node) =>
-      node.scrollable &&
-      node.frame.width > 0 &&
-      node.frame.height > 0 &&
-      intersection(node.frame, screenRect) !== null,
-  )
+  const scrollers = everyNode(nodes).filter((node) => {
+    const shown = node.scrollable && intersection(node.frame, screenRect)
+    return shown && shown.width >= MIN_SHOWN && shown.height >= MIN_SHOWN
+  })
   const along = scrollers.filter(
-    (node) => scrollAxisOf(node, platform) === axisOf(direction),
+    (node) => scrollsAlong(node, platform) === axisOf(direction),
   )
   const candidates = along.length > 0 ? along : scrollers
   const innermost = candidates.filter((node) => {

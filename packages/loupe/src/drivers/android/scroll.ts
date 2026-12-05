@@ -1,5 +1,10 @@
 import { type Selector } from '../../core/element'
-import { scrollStroke, scrollViewFor, viewContent } from '../../core/scroll'
+import {
+  scrollStroke,
+  scrollViewFor,
+  shownFrame,
+  viewContent,
+} from '../../core/scroll'
 import {
   type ScrollOptions,
   scrollTo,
@@ -70,7 +75,10 @@ export async function scrollOnceAndroid(
   if (!view || scrollAxisOf(view, 'android') !== 'y') return undefined
 
   const top = viewContent(ui.nodes, view.frame, 'android', app)
-  const { from, to } = scrollStroke(view.frame, 'down')
+  const { from, to } = scrollStroke(
+    shownFrame(view.frame, ui.display.size),
+    'down',
+  )
   await dragAndroid(target, from, to, STROKE, app)
   const after = await readAndroidUi(target, app)
   return viewContent(after.nodes, view.frame, 'android', app) === top

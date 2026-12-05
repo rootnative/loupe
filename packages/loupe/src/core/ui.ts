@@ -126,6 +126,23 @@ export function scrollAxisOf(node: UiNode, platform: Platform): Axis {
 const SIDE_TOLERANCE = 0.5
 
 /**
+ * The axis that a scroll view can scroll along now, or undefined for an
+ * iOS view whose content reaches past it on neither axis: the iOS tree
+ * names no axis, and such a view, as a row of buttons that fits, doesn't
+ * move. Android gives the axis by class.
+ */
+export function scrollsAlong(
+  node: UiNode,
+  platform: Platform,
+): Axis | undefined {
+  if (platform === 'ios') {
+    const reach = contentReach(node)
+    if (reach.x <= SIDE_TOLERANCE && reach.y <= SIDE_TOLERANCE) return undefined
+  }
+  return scrollAxisOf(node, platform)
+}
+
+/**
  * The class that Chrome gives to an element of a web page that isn't a
  * text or a control: a scroll view of a page has it too, along either axis.
  */

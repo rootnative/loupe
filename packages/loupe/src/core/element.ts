@@ -139,7 +139,8 @@ function everyNode(nodes: readonly UiNode[]): UiNode[] {
   return nodes.flatMap((node) => [node, ...everyNode(node.children ?? [])])
 }
 
-function describeFrame({ x, y, width, height }: Rect): string {
+/** A frame as text: its corner, then its size. */
+export function describeFrame({ x, y, width, height }: Rect): string {
   return `(${round2(x)}, ${round2(y)}) ${round2(width)} × ${round2(height)}`
 }
 

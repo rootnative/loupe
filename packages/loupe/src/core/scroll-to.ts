@@ -1,5 +1,6 @@
 import { type DisplayState } from './display'
 import {
+  describeFrame,
   type Element,
   elementsOnScreen,
   findElement,
@@ -12,6 +13,7 @@ import {
   type ScrollDirection,
   scrollStroke,
   scrollViewFor,
+  shownFrame,
   viewContent,
 } from './scroll'
 import { type UiNode } from './ui'
@@ -94,8 +96,24 @@ export async function scrollTo(
     }
     view = next
     const before = viewContent(ui.nodes, next.frame, platform, app)
-    const { from, to } = scrollStroke(next.frame, direction, share)
-    await driver.drag(from, to, next.frame)
+    const { from, to } = scrollStroke(
+      shownFrame(next.frame, ui.display.size),
+      direction,
+      share,
+    )
+    try {
+      await driver.drag(from, to, next.frame)
+    } catch (error) {
+      // The points come from loupe, not from the caller.
+      if (!(error instanceof LoupeError) || error.code !== 'invalid_input') {
+        throw error
+      }
+      throw new LoupeError(
+        'internal',
+        `loupe computed a drag off the screen for the scroll view ${describeFrame(next.frame)}: ${error.message}`,
+        { cause: error },
+      )
+    }
     scrolls += 1
     ui = await driver.read()
     ended = viewContent(ui.nodes, next.frame, platform, app) === before

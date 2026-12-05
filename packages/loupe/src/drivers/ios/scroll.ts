@@ -1,7 +1,12 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { type CommandContext } from '../../core/context'
 import { type Selector } from '../../core/element'
-import { scrollStroke, scrollViewFor, viewContent } from '../../core/scroll'
+import {
+  scrollStroke,
+  scrollViewFor,
+  shownFrame,
+  viewContent,
+} from '../../core/scroll'
 import {
   type ScrollOptions,
   scrollTo,
@@ -71,7 +76,10 @@ export async function scrollOnceIos(
   if (!view) return undefined
 
   const top = viewContent(ui.nodes, view.frame, 'ios', app)
-  const { from, to } = scrollStroke(view.frame, 'down')
+  const { from, to } = scrollStroke(
+    shownFrame(view.frame, ui.display.size),
+    'down',
+  )
   await dragIos(runner, target, app, from, to, STROKE)
   await settle(runner, target, app, view.frame)
   const after = await readIosUi(runner, target, app)

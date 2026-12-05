@@ -3,6 +3,7 @@ import {
   cutAtIncomingEdge,
   scrollStroke,
   scrollViewFor,
+  shownFrame,
   viewContent,
 } from './scroll'
 import { type UiNode } from './ui'
@@ -100,6 +101,51 @@ describe('scrollViewFor', () => {
     expect(() =>
       scrollViewFor([named], 'down', SCREEN, 'android', 'nope'),
     ).toThrow(expect.objectContaining({ code: 'element_not_found' }))
+  })
+})
+
+describe('scrollViewFor on iOS, with rows of horizontal lists in a page', () => {
+  // A page (0, 126, 402 × 714) whose content goes past its bottom, with a
+  // horizontal list for each size. Each list holds one button that fits,
+  // and the tree names no axis. The last list shows only its top 1.67 pt.
+  const IPHONE = { width: 402, height: 874 }
+  const row = (y: number, height: number) =>
+    node([24, y, 354, height], {
+      type: 'scrollView',
+      scrollable: true,
+      children: [node([24, y, 120, height], { type: 'button', label: 'More' })],
+    })
+  const rows = [
+    row(150, 56),
+    row(330, 64),
+    row(520, 72),
+    row(700, 80),
+    row(872.33, 96.33),
+  ]
+  const page = node([0, 126, 402, 714], {
+    type: 'scrollView',
+    scrollable: true,
+    children: [node([0, 126, 402, 1100], { type: 'other', children: rows })],
+  })
+
+  it('takes the page: a list whose content fits scrolls along no axis', () => {
+    expect(scrollViewFor([page], 'down', IPHONE, 'ios')).toBe(page)
+  })
+
+  it('leaves out a scroll view with too little on the screen to drag', () => {
+    const lists = node([0, 0, 402, 874], { type: 'other', children: rows })
+
+    expect(scrollViewFor([lists], 'down', IPHONE, 'ios')).not.toBe(rows[4])
+  })
+
+  it('drags inside the part of the view on the screen', () => {
+    const tall = node([0, 126, 402, 1000], { type: 'scrollView' })
+    const { from, to } = scrollStroke(shownFrame(tall.frame, IPHONE), 'down')
+
+    for (const point of [from, to]) {
+      expect(point.y).toBeGreaterThanOrEqual(126)
+      expect(point.y).toBeLessThanOrEqual(874)
+    }
   })
 })
 
