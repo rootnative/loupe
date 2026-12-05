@@ -12,6 +12,7 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context'
+import { DocumentScrollScreen } from './document-scroll'
 import { OverlayScreen } from './overlay'
 import { PatternScreen, patternOf } from './patterns'
 import { ProbeChannelsScreen } from './probe-channels'
@@ -98,6 +99,7 @@ export default function App() {
   if (route === '/steps') screen = <StepsScreen />
   if (route === '/probe-channels') screen = <ProbeChannelsScreen />
   if (route === '/rtl') screen = <RtlScreen />
+  if (route === '/document-scroll') screen = <DocumentScrollScreen />
   return (
     <SafeAreaProvider>
       {screen}

@@ -6,8 +6,9 @@
 // It fails only on what is known: each page opens, each screen shows the
 // route of its link, the rules take the page as the screen (safe area
 // "page"), no finding is on the browser's bars, each screenshot holds the
-// page only, Chrome keeps its tabs, and in Safari's landscape the inset
-// defect fails `inset` (round 13c, D8a). What each pattern gives on each
+// page only, Chrome keeps its tabs, in Safari's landscape the inset
+// defect fails `inset` (round 13c, D8a), and on a page that scrolls its
+// document the page frame stays whole after a scroll (LT56). What each pattern gives on each
 // browser is a note: the notes of the first runs become the expected
 // defects of the MW.n gate.
 
@@ -265,6 +266,87 @@ function checkSweep({ report, browser, runtime, check, note }) {
   }
 }
 
+function nodeNamed(ui, name) {
+  return everyNode(ui.data?.nodes).find(
+    (node) => node.label === name || node.text === name,
+  )
+}
+
+/**
+ * A page that scrolls its document (LT56). A probe that scrolls with the
+ * document gave a page a few points tall after a scroll, and `check` saw
+ * almost nothing and passed. After a scroll, the page must still come from
+ * the probe at the full height of its window, and `check` must see the
+ * page's rows.
+ */
+function checkDocumentScroll({ loupe, app, deviceArgs, label, check, note }) {
+  loupe('open-url', `${PAGE}/document-scroll`, '--app', app, ...deviceArgs)
+  const shown = loupe(
+    'wait',
+    '--text',
+    'document scroll',
+    '--timeout',
+    '30000',
+    '--app',
+    app,
+    ...deviceArgs,
+  )
+  check(shown.ok, `${label}: the document-scroll page shows`)
+  if (!shown.ok) return
+
+  const before = loupe('ui', '--app', app, ...deviceArgs)
+  note(`${label} /document-scroll before: ${JSON.stringify(before.data?.web)}`)
+  loupe(
+    'tap',
+    '--label',
+    'Scroll the page',
+    '--wait-still',
+    '--app',
+    app,
+    ...deviceArgs,
+  )
+  const ui = loupe('ui', '--app', app, ...deviceArgs)
+  const { web, probe, probeFrame, warnings = [] } = ui.data ?? {}
+  note(
+    `${label} /document-scroll after: ${JSON.stringify(web)}, probe frame ${JSON.stringify(probeFrame)}`,
+  )
+  for (const warning of warnings) note(`  ui: ${warning}`)
+
+  const button = nodeNamed(ui, 'Scroll the page')
+  const top = web?.page?.y ?? 0
+  check(
+    !button || button.frame.y + button.frame.height <= top + 1,
+    `${label}: the document scrolled (the button ${button ? `at y ${button.frame.y}` : 'left the tree'})`,
+  )
+  const page = web?.page
+  check(
+    web?.pageSource === 'probe' &&
+      page !== undefined &&
+      probe?.window !== undefined &&
+      page.height >= probe.window.height - 1,
+    `${label}: after the scroll, the page comes from the probe at the height of its window (${page ? `${page.height} for ${probe?.window?.height}` : 'no page'}, ${web?.pageSource})`,
+  )
+  const offScreen = warnings.filter((warning) =>
+    warning.includes('probe is off the screen'),
+  )
+  check(
+    offScreen.length === 0,
+    `${label}: the probe stays on the screen${offScreen.length ? ` (${offScreen[0]})` : ''}`,
+  )
+
+  const checked = loupe('check', '--app', app, ...deviceArgs)
+  const target = checked.data?.results?.find(
+    (result) => result.rule === 'touch-target',
+  )
+  check(
+    checked.data?.safeAreaSource === 'page' && (target?.checked ?? 0) > 0,
+    `${label}: check after the scroll sees the page's rows (touch-target checked ${target?.checked}, safe area ${checked.data?.safeAreaSource})`,
+  )
+  for (const warning of checked.data?.warnings ?? []) {
+    note(`  check: ${warning}`)
+  }
+}
+
 /**
  * The web part. `loupe(...args)` runs the built CLI and gives its envelope;
  * `check(passed, what)` counts a check; `note(line)` prints a line that
@@ -325,6 +407,14 @@ export async function webSmoke({
           `web chrome ${runtime.name}: Chrome keeps its tabs through the sweep (${before} tabs, then ${after})`,
         )
       }
+      checkDocumentScroll({
+        loupe,
+        app,
+        deviceArgs,
+        label: `web ${browser} ${runtime.name}`,
+        check,
+        note,
+      })
     } catch (error) {
       check(
         false,
