@@ -13,7 +13,11 @@ import path from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { type ProgressUpdate } from '../../core/context'
 import { type DetachedOptions, type SpawnDetached } from '../../core/exec'
-import { fakeContext, missingTool } from '../../testing/fake-exec'
+import {
+  type FakeHandler,
+  fakeContext,
+  missingTool,
+} from '../../testing/fake-exec'
 import { version } from '../../version'
 import { type IosTarget } from '../select'
 import { ensureRunner, IDLE_SECONDS, stateFolder, stopRunner } from './runner'
@@ -46,6 +50,8 @@ interface Started {
   options: DetachedOptions
   requests: Record<string, unknown>[]
   killed: boolean
+  /** The next requests that get no answer, as from a runner on a busy Mac. */
+  unanswered: number
 }
 
 /**
@@ -68,6 +74,7 @@ function fakeXcodebuild(
       options,
       requests: [],
       killed: false,
+      unanswered: 0,
     }
     starts.push(started)
     if (behave === 'runner') {
@@ -81,6 +88,10 @@ function fakeXcodebuild(
             const request = JSON.parse(buffer.slice(0, end))
             buffer = buffer.slice(end + 1)
             started.requests.push(request)
+            if (started.unanswered > 0) {
+              started.unanswered -= 1
+              continue
+            }
             const ok = request.token === token
             socket.write(`${JSON.stringify({ id: request.id, ok })}\n`)
             if (ok && request.cmd === 'quit') server.close()
@@ -110,18 +121,31 @@ function fakeXcodebuild(
 }
 
 let folders = 0
-function setup(behave?: Parameters<typeof fakeXcodebuild>[0]) {
+function setup(
+  behave?: Parameters<typeof fakeXcodebuild>[0],
+  handler: FakeHandler = () => undefined,
+) {
   const state = path.join(temp, `state-${++folders}`)
   const xcodebuild = fakeXcodebuild(behave)
-  const { context } = fakeContext(
-    () => undefined,
+  const { context, calls } = fakeContext(
+    handler,
     { LOUPE_STATE_DIR: state },
     'darwin',
     xcodebuild.spawnDetached,
   )
   const recordFile = path.join(state, `runner-${TARGET.udid}.json`)
-  return { ...xcodebuild, context, state, recordFile }
+  const logFile = path.join(state, `runner-${TARGET.udid}.log`)
+  return { ...xcodebuild, context, calls, state, recordFile, logFile }
 }
+
+/** `ps -p <pid> -o args=` of the runner's xcodebuild, as macOS gives it. */
+function psOf(state: string) {
+  return {
+    stdout: `/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test-without-building -xctestrun ${xctestrun} -destination id=${TARGET.udid} -derivedDataPath ${path.join(state, `derived-${TARGET.udid}`)}\n`,
+  }
+}
+
+const PINGS = { ping: 50, slowPing: 300 }
 
 describe('ensureRunner', () => {
   it('starts the runner of the package, waits for it, and keeps a record', async () => {
@@ -242,6 +266,80 @@ describe('ensureRunner', () => {
     expect(JSON.parse(readFileSync(recordFile, 'utf8')).version).toBe(version)
   })
 
+  it('pings a slow runner once more with a longer limit, and starts no second one', async () => {
+    const { context, starts } = setup()
+    ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()
+    starts[0]!.unanswered = 1
+
+    const again = await ensureRunner(context, TARGET, {
+      ...FAST,
+      ...PINGS,
+      root,
+    })
+    again.close()
+
+    expect(starts).toHaveLength(1)
+    expect(
+      starts[0]?.requests.filter((request) => request.cmd === 'ping').length,
+    ).toBe(3)
+  })
+
+  it("stops the xcodebuild of a runner that doesn't answer, says why, and keeps its log", async () => {
+    let state = ''
+    const { context, calls, starts, logFile, ...rest } = setup(
+      'runner',
+      (call) =>
+        call.file === 'ps'
+          ? psOf(state)
+          : call.file === 'kill'
+            ? {}
+            : undefined,
+    )
+    state = rest.state
+    ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()
+    writeFileSync(logFile, 'the first run\n')
+    starts[0]!.unanswered = Infinity
+    const notes: ProgressUpdate[] = []
+
+    ;(
+      await ensureRunner(
+        { ...context, progress: (note) => notes.push(note) },
+        TARGET,
+        { ...FAST, ...PINGS, root },
+      )
+    ).close()
+
+    expect(starts).toHaveLength(2)
+    expect(calls.map(({ file, args }) => [file, ...args])).toEqual([
+      ['ps', '-p', '4001', '-o', 'args='],
+      ['kill', '4001'],
+    ])
+    expect(notes[0]?.message).toBe(
+      "loupe starts a new iOS runner on iPhone 16 Pro: the old one didn't answer a ping in 0.35 s.",
+    )
+    expect(
+      readFileSync(path.join(state, `runner-${TARGET.udid}.1.log`), 'utf8'),
+    ).toBe('the first run\n')
+  })
+
+  it("doesn't stop a process that isn't the runner's xcodebuild", async () => {
+    const { context, calls, starts } = setup('runner', (call) =>
+      call.file === 'ps'
+        ? {
+            stdout:
+              '/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild build -scheme App\n',
+          }
+        : undefined,
+    )
+    ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()
+    starts[0]!.unanswered = Infinity
+
+    ;(await ensureRunner(context, TARGET, { ...FAST, ...PINGS, root })).close()
+
+    expect(starts).toHaveLength(2)
+    expect(calls.map(({ file }) => file)).toEqual(['ps'])
+  })
+
   it('fails with the log when xcodebuild ends before the runner answers', async () => {
     const { context, state } = setup('exits')
 
@@ -249,7 +347,7 @@ describe('ensureRunner', () => {
       ensureRunner(context, TARGET, { ...FAST, root }),
     ).rejects.toMatchObject({
       code: 'tool_failed',
-      message: `xcodebuild ended with 65 before the iOS runner answered on iPhone 16 Pro. Its log is ${path.join(state, `runner-${TARGET.udid}.log`)}. loupe started it two times.`,
+      message: `xcodebuild ended with 65 before the iOS runner answered on iPhone 16 Pro. Its log is ${path.join(state, `runner-${TARGET.udid}.log`)}. loupe started it two times; the log of the first start is ${path.join(state, `runner-${TARGET.udid}.1.log`)}.`,
     })
   })
 
