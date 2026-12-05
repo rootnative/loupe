@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Fixed
+
+- **`touch-target` finds the `hitSlop` of a button with an icon from an icon font.** The probe gives a view's text with the icon's glyph, a private-use character, before the label, for example `"\u{f1165} Send"`, but the tree can give only `Send`. loupe matched the text only when the two were equal, so the button got a false finding, or a warning that the tree doesn't show its `hitSlop`. Now loupe leaves the private-use characters out of both texts before it compares them. A text that holds only a glyph matches nothing.
+
 ## [0.0.0-alpha.8] - 2026-12-04
 
 loupe checks the web build of a React Native app: in Chrome on an Android emulator, and in Safari on an iOS simulator. With a browser in front, the page is the screen for `ui`, `check`, `sweep` and `screenshot`. It works with react-native-web and with `@rootnative/web`; the README's part "The web build" says what it needs, and its known limits.

@@ -408,6 +408,36 @@ describe('checkTouchTarget with the hitSlop that the probe gives', () => {
     ])
   })
 
+  it('matches a text with the glyph of an icon font on either side', () => {
+    // A button of 32 dp: an icon from an icon font, then its label. The
+    // glyph is a private-use character, in the BMP or in plane 15.
+    const send = node([100, 200, 84, 32], { label: 'Send', clickable: true })
+    const sendText = node([100, 300, 84, 32], {
+      text: '\u{f1165} Send',
+      clickable: true,
+    })
+
+    for (const text of ['\u{f1165} Send', 'Send ', 'Send']) {
+      const result = checkTouchTarget({
+        ...screen([root([send, sendText])]),
+        hitSlops: [{ text, slop: { top: 8, right: 0, bottom: 8, left: 0 } }],
+      })
+
+      expect(result).toMatchObject({ passed: true, checked: 2, findings: [] })
+      expect(result).not.toHaveProperty('warnings')
+    }
+  })
+
+  it("doesn't match an icon with no text to every element", () => {
+    const icon = node([100, 200, 40, 40], { label: 'More', clickable: true })
+    const result = checkTouchTarget({
+      ...screen([root([icon])]),
+      hitSlops: [{ text: '\u{f0140}', slop: all(4) }],
+    })
+
+    expect(result.warnings).toHaveLength(1)
+  })
+
   it('takes the smallest hitSlop of each side when more views match', () => {
     const result = checkTouchTarget({
       ...screen([root([remove])]),

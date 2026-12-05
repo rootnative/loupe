@@ -414,6 +414,19 @@ function textInside(node: UiNode): string {
 }
 
 /**
+ * A text with no icon-font glyph. An icon font draws its glyphs from the
+ * Unicode private-use areas. The probe's text holds the glyph of an icon in
+ * a button, but the tree can leave it out, and the glyph can come only
+ * after the font loads.
+ */
+function withoutGlyphs(text: string | undefined): string {
+  return (text ?? '')
+    .replace(/\p{Co}/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
  * The hitSlop that the probe gives for the element: by its testID, its
  * label, or the text in it. With more than one match, the smallest on each
  * side: the React tree also holds screens that don't show.
@@ -423,13 +436,14 @@ function hitSlopOf(
   hitSlops: readonly HitSlop[] | undefined,
 ): Insets | undefined {
   if (!hitSlops?.length) return undefined
-  const inside = textInside(node)
-  const names = [node.label, node.text, inside].filter(Boolean)
+  const names = [node.label, node.text, textInside(node)]
+    .map(withoutGlyphs)
+    .filter(Boolean)
   const matches = hitSlops.filter(
     ({ id, label, text }) =>
       (id !== undefined && id === node.id) ||
       (label !== undefined && label === node.label) ||
-      (text !== undefined && names.includes(text)),
+      (text !== undefined && names.includes(withoutGlyphs(text))),
   )
   if (matches.length === 0) return undefined
   const least = (side: keyof Insets) =>
