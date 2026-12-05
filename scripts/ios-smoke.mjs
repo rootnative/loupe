@@ -1199,35 +1199,38 @@ async function checkPermissionAlert() {
       '--app',
       SAFARI,
     )
-    let alert
-    for (let tries = 0; tries < 10 && !alert; tries += 1) {
-      for (const app of [HOME, SAFARI]) {
-        const read = loupe('ui', '--device', udid, '--app', app)
-        const found = read.ok
-          ? flat(read.data.nodes).find((node) => node.type === 'alert')
-          : undefined
-        if (found) alert = { app, found }
-      }
-      if (!alert) await sleep(2000)
+    // `ui` reads Springboard only while the home screen shows, so the
+    // smoke asks `dismiss`, which reads Springboard's alerts itself. In run
+    // 47521755049 the first `dismiss` gave `timeout` (the alert still
+    // showed 5 s after the tap on Don't Allow), and the second closed it.
+    const tries = []
+    let closed
+    for (let attempt = 0; attempt < 10 && !closed; attempt += 1) {
+      const dismissed = loupe('dismiss', '--device', udid, '--app', SAFARI)
+      const [layer] = dismissed.ok ? dismissed.data.closed : []
+      tries.push(
+        dismissed.ok
+          ? layer
+            ? `${layer.layer} "${layer.label}"`
+            : 'nothing open'
+          : dismissed.error.code,
+      )
+      if (layer) closed = layer
+      else if (dismissed.ok) await sleep(2000)
     }
-    if (!alert) keepScreen('permission-alert-missing.png')
-    const dismissed = loupe('dismiss', '--device', udid, '--app', SAFARI)
+    if (!closed) keepScreen('permission-alert-missing.png')
     const clear = loupe('dismiss', '--device', udid, '--app', SAFARI)
-    const [closed] = dismissed.ok ? dismissed.data.closed : []
     checkGate(
       'dismiss closes the permission alert of a page that asks for the location, then finds nothing open',
       opened.ok &&
-        alert !== undefined &&
         (closed?.layer === 'system-alert' || closed?.layer === 'app-dialog') &&
         /Allow|Cancel|Not Now/.test(closed?.label ?? '') &&
         clear.ok &&
         clear.data.closed.length === 0 &&
         clear.data.next === undefined,
-      !opened.ok
-        ? JSON.stringify(opened.error)
-        : !alert
-          ? 'no alert came in 20 s on Springboard or in Safari'
-          : `the alert "${alert.found.label}" on ${alert.app}; dismiss: ${dismissed.ok ? JSON.stringify(dismissed.data.closed) : JSON.stringify(dismissed.error)}; then ${clear.ok ? JSON.stringify(clear.data) : JSON.stringify(clear.error)}`,
+      opened.ok
+        ? `dismiss gave: ${tries.join('; ')}; then ${clear.ok ? JSON.stringify(clear.data) : JSON.stringify(clear.error)}`
+        : JSON.stringify(opened.error),
     )
   } finally {
     server.close()
