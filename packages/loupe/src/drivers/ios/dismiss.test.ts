@@ -188,6 +188,59 @@ describe('dismissIos', () => {
       expect(tap?.x).toBeCloseTo(60.3)
     })
 
+    it('leaves out the page under the scrim: it comes before the scrim in the tree', async () => {
+      // A Menu of a component library over a page of rows that fill the
+      // screen: the rows lie under the scrim.
+      const rows = {
+        type: 'scrollView',
+        frame: { x: 0, y: 126, width: 402, height: 714 },
+        children: [0, 1, 2, 3, 4, 5, 6].map((index) => ({
+          type: 'button',
+          label: `Row ${index}`,
+          frame: { x: 0, y: 126 + index * 100, width: 402, height: 100 },
+        })),
+      }
+      const open = windowWith(rows, scrim, menu)
+      const { runner, taps } = layeredRunner([], [open, APP_SCREEN()])
+      const result = await dismissIos(runner, TARGET, EXPO_GO, FAST)
+
+      expect(result.closed).toMatchObject([
+        { layer: 'app-overlay', way: 'tap-outside', label: 'Close menu' },
+      ])
+      expect(taps()).toHaveLength(1)
+    })
+
+    it("leaves out the page in another branch, after the scrim's container, as in ui's Menu", async () => {
+      // ui/example's /split-button on iOS 18.6: the scrim and the menu
+      // share a container, and the page's branch comes after it.
+      const page = {
+        type: 'other',
+        frame: FRAME,
+        children: [
+          {
+            type: 'scrollView',
+            frame: { x: 0, y: 126, width: 402, height: 714 },
+            children: [0, 1, 2, 3, 4, 5, 6].map((index) => ({
+              type: 'button',
+              label: `Row ${index}`,
+              frame: { x: 0, y: 126 + index * 100, width: 402, height: 100 },
+            })),
+          },
+        ],
+      }
+      const layer = { type: 'other', frame: FRAME, children: [scrim, menu] }
+      const { runner, taps } = layeredRunner(
+        [],
+        [windowWith(layer, page), APP_SCREEN()],
+      )
+      const result = await dismissIos(runner, TARGET, EXPO_GO, FAST)
+
+      expect(result.closed).toMatchObject([
+        { layer: 'app-overlay', way: 'tap-outside', label: 'Close menu' },
+      ])
+      expect(taps()).toHaveLength(1)
+    })
+
     it('taps nothing when items cover each point that it tries', async () => {
       const sheet = {
         type: 'other',

@@ -143,20 +143,35 @@ function shareSheetLayer(
 const OVERLAY_SPOTS = [0.5, 0.3, 0.7, 0.15, 0.85]
 
 /**
- * A point of `overlay` that no other element covers, so a tap there reaches
- * the overlay's scrim, not an item of its menu or sheet. An element whose
- * frame holds the whole overlay is behind it, and doesn't count.
+ * The siblings after `node` in the tree, with what they hold: the surface of
+ * a menu or a sheet sits beside its scrim in one container, and is drawn
+ * over it. The page lies in another branch of the tree, under the scrim,
+ * and its place in the tree says nothing about what is drawn on top
+ * (`ui/example`'s Menu: the page's branch comes after the scrim's).
+ */
+function laterSiblings(node: UiNode, nodes: readonly UiNode[]): UiNode[] {
+  const index = nodes.indexOf(node)
+  if (index >= 0) return flat(nodes.slice(index + 1))
+  for (const each of nodes) {
+    const found = laterSiblings(node, each.children ?? [])
+    if (found.length > 0 || (each.children ?? []).includes(node)) return found
+  }
+  return []
+}
+
+/**
+ * A point of `overlay` that no element over it covers, so a tap there
+ * reaches the overlay's scrim, not an item of its menu or sheet. An element
+ * whose frame holds the whole overlay, such as a full-screen wrapper, takes
+ * no touch of its own, and doesn't count.
  */
 function freePoint(
   overlay: UiNode,
-  nodes: readonly UiNode[],
+  tree: readonly UiNode[],
 ): Point | undefined {
   const { x, y, width, height } = overlay.frame
-  const over = nodes.filter(
-    (node) =>
-      node !== overlay &&
-      hasSize(node) &&
-      !containsRect(node.frame, overlay.frame),
+  const over = laterSiblings(overlay, tree).filter(
+    (node) => hasSize(node) && !containsRect(node.frame, overlay.frame),
   )
   for (const down of OVERLAY_SPOTS) {
     for (const across of OVERLAY_SPOTS) {
@@ -182,12 +197,12 @@ function freePoint(
  */
 function overlayLayer(
   overlay: UiNode,
-  nodes: readonly UiNode[],
+  tree: readonly UiNode[],
   app: string,
 ): Found {
   const label = overlay.label ?? ''
   const key = `app-overlay:${label}`
-  const point = freePoint(overlay, nodes)
+  const point = freePoint(overlay, tree)
   if (point) {
     return {
       layer: 'app-overlay',
@@ -238,7 +253,7 @@ async function topLayer(
     }
   }
   const overlay = labelledOverlays({ ...ui, platform: 'ios', app }).at(-1)
-  return overlay ? overlayLayer(overlay, nodes, app) : undefined
+  return overlay ? overlayLayer(overlay, ui.nodes, app) : undefined
 }
 
 /**
