@@ -178,6 +178,11 @@ interface Placed {
   /** The scroll views around it: the axis, and the part that shows. */
   scrollViews: readonly ScrollView[]
   /**
+   * True when the nearest scroll view around it along y shows the end of its
+   * content (`scrolledToEnd`): it can't scroll the node up from the bottom.
+   */
+  atScrollEnd: boolean
+  /**
    * The part of its frame that shows: on the screen, and inside each scroll
    * view around it. Null when no part shows. XCUITest gives the whole frame
    * of a row that its scroll view hides.
@@ -203,6 +208,7 @@ function place(screen: ScreenTree): Placed[] {
     scrollViews: readonly ScrollView[],
     clip: Rect | null,
     parent?: UiNode,
+    atScrollEnd = false,
   ): void => {
     for (const node of nodes) {
       if (
@@ -212,9 +218,23 @@ function place(screen: ScreenTree): Placed[] {
         continue
       }
       const shown = clip && intersection(node.frame, clip)
-      placed.push({ node, siblings: nodes, scrollAxes, scrollViews, shown })
+      placed.push({
+        node,
+        siblings: nodes,
+        scrollAxes,
+        scrollViews,
+        atScrollEnd,
+        shown,
+      })
       if (!node.scrollable) {
-        walk(node.children ?? [], scrollAxes, scrollViews, clip, node)
+        walk(
+          node.children ?? [],
+          scrollAxes,
+          scrollViews,
+          clip,
+          node,
+          atScrollEnd,
+        )
         continue
       }
       const axis = scrollAxisOf(node, screen.platform)
@@ -224,6 +244,7 @@ function place(screen: ScreenTree): Placed[] {
         shown ? [...scrollViews, { axis, shown }] : scrollViews,
         shown,
         node,
+        axis === 'y' ? node.scrolledToEnd === true : atScrollEnd,
       )
     }
   }
@@ -375,7 +396,9 @@ export function labelledOverlays(screen: ScreenTree): UiNode[] {
  * `inset`: an element with text, a label or a touch reaches past the safe
  * area into a bar or the cutout. Only the part that shows counts (`shown`).
  * Inside a scroll view, the edges along its axis don't count: content
- * scrolls under the bars on purpose. An overlay (`isOverlay`) covers the
+ * scrolls under the bars on purpose. The bottom edge counts again when the
+ * scroll view shows the end of its content (`scrolledToEnd`, iOS only):
+ * there nothing scrolls the element out from under the bar. An overlay (`isOverlay`) covers the
  * insets on purpose, so only what it holds counts.
  */
 export function checkInset(screen: CheckedScreen): RuleResult {
@@ -395,30 +418,35 @@ export function checkInset(screen: CheckedScreen): RuleResult {
       !isOverlay(item.node, screen),
   )
 
-  const findings = checked.flatMap(({ node, scrollAxes, shown }): Finding[] => {
-    const reach = reachPast(shown, safe)
-    const edges = EDGES.filter(
-      (edge) => reach[edge] > near && !scrollAxes.has(AXIS_OF[edge]),
-    )
-    if (edges.length === 0) return []
-    const overCutout = (cutoutRects ?? []).some(
-      (rect) => intersection(shown, rect) !== null,
-    )
-    const parts = edges.map(
-      (edge) =>
-        `${round2(reach[edge])} ${unitOf(screen.platform)} into the ${edge} inset`,
-    )
-    return [
-      {
-        element: toElement(node),
-        message: `${name(node)} reaches ${parts.join(' and ')}${overCutout ? ', over the cutout' : ''}.`,
-        details: Object.fromEntries([
-          ...edges.map((edge) => [edge, reach[edge]]),
-          ...(overCutout ? [['cutout', 1]] : []),
-        ]),
-      },
-    ]
-  })
+  const findings = checked.flatMap(
+    ({ node, scrollAxes, atScrollEnd, shown }): Finding[] => {
+      const reach = reachPast(shown, safe)
+      const edges = EDGES.filter(
+        (edge) =>
+          reach[edge] > near &&
+          (!scrollAxes.has(AXIS_OF[edge]) ||
+            (edge === 'bottom' && atScrollEnd)),
+      )
+      if (edges.length === 0) return []
+      const overCutout = (cutoutRects ?? []).some(
+        (rect) => intersection(shown, rect) !== null,
+      )
+      const parts = edges.map(
+        (edge) =>
+          `${round2(reach[edge])} ${unitOf(screen.platform)} into the ${edge} inset`,
+      )
+      return [
+        {
+          element: toElement(node),
+          message: `${name(node)} reaches ${parts.join(' and ')}${overCutout ? ', over the cutout' : ''}.`,
+          details: Object.fromEntries([
+            ...edges.map((edge) => [edge, reach[edge]]),
+            ...(overCutout ? [['cutout', 1]] : []),
+          ]),
+        },
+      ]
+    },
+  )
   return {
     rule: 'inset',
     passed: findings.length === 0,

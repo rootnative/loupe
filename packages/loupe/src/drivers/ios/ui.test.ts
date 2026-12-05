@@ -191,6 +191,46 @@ describe('iosTreeOf', () => {
     ])
   })
 
+  it('marks a scroll view whose vertical bar is at 100 % as at its end', () => {
+    // The probe app's /scroll/defect on the iPhone 16 Pro simulator (iOS
+    // 18.6): the bar gave "0%" at the top, "33%" part way, "100%" at the end.
+    const page = (vertical: string, horizontal = '0%') =>
+      iosTreeOf(
+        {
+          type: 'application',
+          children: [
+            {
+              type: 'scrollView',
+              frame: { x: 0, y: 62, width: 402, height: 778 },
+              children: [
+                {
+                  type: 'other',
+                  label: 'Vertical scroll bar, 2 pages',
+                  value: vertical,
+                  frame: { x: 369, y: 62, width: 30, height: 778 },
+                },
+                {
+                  type: 'other',
+                  label: 'Horizontal scroll bar, 1 page',
+                  value: horizontal,
+                  frame: { x: 0, y: 807, width: 402, height: 30 },
+                },
+              ],
+            },
+          ],
+        },
+        TARGET,
+      ).nodes[0]
+
+    expect(page('100%')).toMatchObject({ scrolledToEnd: true })
+    // French writes a space before the percent sign.
+    expect(page('100\u202f%')).toMatchObject({ scrolledToEnd: true })
+    for (const value of ['0%', '33%']) {
+      expect(page(value)).not.toHaveProperty('scrolledToEnd')
+    }
+    expect(page('0%', '100%')).not.toHaveProperty('scrolledToEnd')
+  })
+
   it('gives tool_failed with no tree, or a node with no frame', () => {
     expect(() => iosTreeOf(undefined, TARGET)).toThrow(
       expect.objectContaining({ code: 'tool_failed' }),

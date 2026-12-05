@@ -7,7 +7,7 @@ import {
   type ProbeReading,
   readProbe,
 } from '../../core/probe'
-import { type UiNode } from '../../core/ui'
+import { isScrollIndicator, type UiNode } from '../../core/ui'
 import { type Rect } from '../../core/units'
 import { type IosTarget } from '../select'
 import { requireIosApp, whileIosInFront } from './display'
@@ -136,10 +136,40 @@ function toNode(
     password: flag(type === 'secureTextField'),
     disabled: flag(raw.disabled === true),
   }
+  if (node.scrollable && atVerticalEnd(raw, node, target)) {
+    node.scrolledToEnd = true
+  }
   const children = toNodes(raw.children, target, probes).filter(
     (child) => !isEcho(child, node),
   )
   return children.length > 0 ? { ...node, children } : node
+}
+
+/** A scroll bar's value at the end: "100%", or "100 %" as French writes it. */
+const AT_END = /^100\s*%$/u
+
+/**
+ * True when the vertical scroll bar of the scroll view `view` (from `raw`)
+ * says 100 %: the view shows the end of its content. XCUITest gives the
+ * bar's position as its value, from "0%" at the top (iOS 18.6).
+ */
+function atVerticalEnd(
+  raw: Record<string, unknown>,
+  view: UiNode,
+  target: IosTarget,
+): boolean {
+  const children = Array.isArray(raw.children) ? raw.children : []
+  return children.some((child: Record<string, unknown>) => {
+    if (!AT_END.test(text(child.value) ?? '')) return false
+    const bar: UiNode = {
+      type: typeof child.type === 'string' ? child.type : '',
+      label: text(child.label),
+      frame: frameOf(child, target),
+    }
+    return (
+      bar.frame.height > bar.frame.width && isScrollIndicator(bar, 'ios', view)
+    )
+  })
 }
 
 /** The nodes, with no probe node: each probe node goes into `probes`. */

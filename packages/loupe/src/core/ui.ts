@@ -46,6 +46,9 @@ export const uiNodeSchema = z.object({
   focusable: state,
   focused: state,
   scrollable: state,
+  scrolledToEnd: state.describe(
+    'True for an iOS scroll view whose vertical scroll bar shows the end of its content: it can scroll no further down. The Android tree gives no scroll position.',
+  ),
   selected: state,
   password: state,
   disabled: state,

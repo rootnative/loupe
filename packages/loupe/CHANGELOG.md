@@ -6,6 +6,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **On iOS, `inset` finds an element left under a bar at the end of a scroll view.** Inside a scroll view, `inset` leaves out the edges along its axis, because content scrolls under the bars. But at the end of its content, an element under the home indicator can't scroll out of it, and `inset` passed it. Now loupe reads the position of the scroll view's vertical scroll bar from the iOS tree ("0%" at the top, "100%" at the end), gives the scroll view `scrolledToEnd` in `ui`, and `inset` counts the bottom edge of the elements in it. The Android tree gives no scroll position, so Android doesn't change.
+
 - **On iOS, the rules leave out the scroll bars in any language.** loupe found XCUITest's scroll bars by their English names, such as "Vertical scroll bar, 1 page", so on a simulator in another language a rule could report a scroll bar. Now it also finds a bar by its shape and place: a labelled element directly in a scroll view, 30 pt across and 3 pt from its right, left or bottom edge, as each bar of the recorded iOS 18.5 and 18.6 trees is. `dismiss` still reads the buttons that close an alert in English.
 
 - **A `simctl` call over its time limit says which step it was.** The message was "xcrun didn't finish in 30 s", with no word of the step or what to do; a first call after a simulator boots meets it most. Now it names the `simctl` subcommand, for example `xcrun simctl get_app_container`, and says that a simulator that just booted, or a busy Mac, can be this slow, and that a second try often works. The other arguments stay out of the message.

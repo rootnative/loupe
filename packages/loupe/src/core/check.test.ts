@@ -147,6 +147,31 @@ describe('checkInset', () => {
     ])
   })
 
+  it('counts the bottom edge of a scroll view that shows the end of its content', () => {
+    // Buttons at the end of a page rest in the bottom inset, and the page
+    // can't scroll them out of it.
+    const page = (scrolledToEnd?: true) =>
+      node([0, 0, 900, 400], {
+        type: 'android.widget.ScrollView',
+        scrollable: true,
+        ...(scrolledToEnd ? { scrolledToEnd } : {}),
+        children: [
+          node([100, 366, 48, 40], { label: 'Zoom in', clickable: true }),
+        ],
+      })
+
+    expect(checkInset(screen([root([page()])])).passed).toBe(true)
+    expect(
+      checkInset(screen([root([page(true)])])).findings.map(
+        ({ message }) => message,
+      ),
+    ).toEqual([
+      expect.stringMatching(
+        /^label "Zoom in" reaches [\d.]+ dp into the bottom inset/,
+      ),
+    ])
+  })
+
   it("leaves out Expo Go's own overlay, and only in Expo Go", () => {
     const overlay = node([0, 0, 100, 100], {
       type: 'c23',
