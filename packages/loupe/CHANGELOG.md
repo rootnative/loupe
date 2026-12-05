@@ -6,6 +6,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **A `simctl` call over its time limit says which step it was.** The message was "xcrun didn't finish in 30 s", with no word of the step or what to do; a first call after a simulator boots meets it most. Now it names the `simctl` subcommand, for example `xcrun simctl get_app_container`, and says that a simulator that just booted, or a busy Mac, can be this slow, and that a second try often works. The other arguments stay out of the message.
+
 - **`expo-reload` goes on while Expo Go starts again, and says when it left the app closed.** On iOS, the first read after the stop could give XCUITest's "Timed out snapshotting" while Expo Go started, and `expo-reload` ended with `tool_failed`, Expo Go stopped and nothing to open it. Now that error is `not_idle` and a read that can pass on a second try, so the open goes on until its timeout. When the open after the stop of `expo-reload` or `expo-rtl` still fails, on iOS or Android, the error says that Expo Go can be closed and that `expo-open` starts it again.
 
 - **On iOS, a runner that stops in a long session starts again, and a call that it cuts says so.** In a session of some hours, the iOS runner can stop. The call that met it failed with "The iOS runner closed the connection", and the next start could end at once with xcodebuild's code 65. Now loupe starts the runner once more when xcodebuild ends before the runner answers, and the error names both tries when the second fails too. A call that the runner cuts says which request it was, that the next call starts the runner again, and that a touch or a key of the call can have run or not.

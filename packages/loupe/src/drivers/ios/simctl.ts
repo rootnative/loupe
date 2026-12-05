@@ -27,6 +27,15 @@ export function createSimctl({ exec }: CommandContext): Simctl {
             { cause: error },
           )
         }
+        if (error instanceof LoupeError && error.code === 'timeout') {
+          // The subcommand names the step, and is no secret: the arguments
+          // after it can be.
+          throw new LoupeError(
+            'timeout',
+            `${error.message.replace(/^xcrun\b/, `xcrun simctl ${args[0] ?? ''}`.trim())} A simulator that just booted, or a busy Mac, can be this slow: a second try often works.`,
+            { cause: error, transient: error.transient },
+          )
+        }
         throw error
       }
       if (result.code !== 0) {
