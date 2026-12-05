@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises'
+import { labelledOverlays } from '../../core/check'
 import {
   type Closed,
   type Dismissed,
@@ -11,7 +12,7 @@ import {
 } from '../../core/dismiss'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { type UiNode } from '../../core/ui'
-import { type Point, rectCentre, round2 } from '../../core/units'
+import { containsRect, type Point, rectCentre, round2 } from '../../core/units'
 import { type IosTarget } from '../select'
 import { SPRINGBOARD } from './display'
 import { EVENT_TIMEOUT_MS, type RunnerClient } from './runner-client'
@@ -138,13 +139,77 @@ function shareSheetLayer(
   }
 }
 
+/** Where loupe tries a tap on an overlay, as shares of its frame. */
+const OVERLAY_SPOTS = [0.5, 0.3, 0.7, 0.15, 0.85]
+
+/**
+ * A point of `overlay` that no other element covers, so a tap there reaches
+ * the overlay's scrim, not an item of its menu or sheet. An element whose
+ * frame holds the whole overlay is behind it, and doesn't count.
+ */
+function freePoint(
+  overlay: UiNode,
+  nodes: readonly UiNode[],
+): Point | undefined {
+  const { x, y, width, height } = overlay.frame
+  const over = nodes.filter(
+    (node) =>
+      node !== overlay &&
+      hasSize(node) &&
+      !containsRect(node.frame, overlay.frame),
+  )
+  for (const down of OVERLAY_SPOTS) {
+    for (const across of OVERLAY_SPOTS) {
+      const point = { x: x + width * across, y: y + height * down }
+      const covered = over.some(
+        ({ frame }) =>
+          point.x >= frame.x &&
+          point.x <= frame.x + frame.width &&
+          point.y >= frame.y &&
+          point.y <= frame.y + frame.height,
+      )
+      if (!covered) return point
+    }
+  }
+  return undefined
+}
+
+/**
+ * The app's own overlay, such as the menu or the sheet of a component
+ * library: its scrim, or its outside-press region, is a full-screen
+ * element with a label and a touch (`labelledOverlays`). iOS has no Back,
+ * so loupe taps the scrim where nothing else is.
+ */
+function overlayLayer(
+  overlay: UiNode,
+  nodes: readonly UiNode[],
+  app: string,
+): Found {
+  const label = overlay.label ?? ''
+  const key = `app-overlay:${label}`
+  const point = freePoint(overlay, nodes)
+  if (point) {
+    return {
+      layer: 'app-overlay',
+      key,
+      close: { app, point, way: 'tap-outside', label },
+    }
+  }
+  return {
+    layer: 'app-overlay',
+    key,
+    warning: `Other elements cover each point of the app's overlay "${label}" that loupe tries, so loupe taps none. Tap "${label}" by its point, or close the overlay the way the app offers.`,
+  }
+}
+
 const isShareSheet = ({ id }: UiNode): boolean =>
   id === 'ActivityListView' || (id?.startsWith('ShareSheet') ?? false)
 
 /**
  * The top layer over `app`, from the top: an alert of iOS on Springboard,
- * an alert of the app, the share sheet, the keyboard. Undefined when none
- * shows. Reading the app's tree checks that the app is in front.
+ * an alert of the app, the share sheet, the keyboard, the app's own overlay.
+ * Undefined when none shows. Reading the app's tree checks that the app is
+ * in front.
  */
 async function topLayer(
   runner: RunnerClient,
@@ -172,7 +237,8 @@ async function topLayer(
         'iOS has no key that hides the keyboard, so loupe stops there. Tap outside the field in the app, or end the edit the way the app offers.',
     }
   }
-  return undefined
+  const overlay = labelledOverlays({ ...ui, platform: 'ios', app }).at(-1)
+  return overlay ? overlayLayer(overlay, nodes, app) : undefined
 }
 
 /**

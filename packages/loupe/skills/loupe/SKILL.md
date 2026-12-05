@@ -45,8 +45,9 @@ It doesn't drive an iPhone.
    app's probe. In the iOS tree, a static text has its words in `text`,
    `id` is the testID, and a touchable view with no role (a plain
    `Pressable`) isn't `clickable`. On iOS, `dismiss` closes an alert only
-   with a button that cancels it (Cancel, Close, Not Now, Don’t Allow), and
-   stops at the keyboard. loupe reads these labels and the names of the
+   with a button that cancels it (Cancel, Close, Not Now, Don’t Allow),
+   closes the app's own menu or sheet with a tap on its scrim where no item
+   is, and stops at the keyboard. loupe reads these labels and the names of the
    scroll bars in English. On a simulator in another language, `dismiss`
    closes no alert, and a rule can report a scroll bar: tell the user.
 3. Give `app` in each call that reads or touches the screen. For Expo Go,

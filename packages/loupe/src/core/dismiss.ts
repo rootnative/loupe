@@ -30,7 +30,8 @@ export type Layer = (typeof LAYERS)[number]
  * of the quick settings. `tap-wait`: a tap on "Wait" in an "isn't
  * responding" dialog, so the app gets more time. On iOS, `tap-button`: a
  * tap on the button that closes an alert or a sheet (its label is in
- * `label`), and `tap-outside`: a tap above a sheet.
+ * `label`), and `tap-outside`: a tap above a sheet, or on the scrim of the
+ * app's own overlay where no other element is.
  */
 export const DISMISS_WAYS = [
   'back',

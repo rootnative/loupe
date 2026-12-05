@@ -155,6 +155,60 @@ describe('dismissIos', () => {
     expect(taps()).toEqual([{ cmd: 'tap', app: EXPO_GO, x: 201, y: 205 }])
   })
 
+  describe("the app's own overlay", () => {
+    // A menu of a component library: a full-screen scrim, a button with a
+    // label, and the menu's surface with its items over it.
+    const scrim = {
+      type: 'button',
+      label: 'Close menu',
+      frame: FRAME,
+    }
+    const item = (label: string, y: number) => ({
+      type: 'button',
+      label,
+      frame: { x: 100, y, width: 200, height: 48 },
+    })
+    const menu = {
+      type: 'other',
+      frame: { x: 100, y: 300, width: 200, height: 200 },
+      children: [item('Save as', 300), item('Save all', 348)],
+    }
+
+    it('taps its scrim where no item is, and names its label', async () => {
+      const open = windowWith(scrim, menu)
+      const { runner, taps } = layeredRunner([], [open, APP_SCREEN()])
+      const result = await dismissIos(runner, TARGET, EXPO_GO, FAST)
+
+      expect(result.closed).toMatchObject([
+        { layer: 'app-overlay', way: 'tap-outside', label: 'Close menu' },
+      ])
+      expect(result).not.toHaveProperty('next')
+      const [tap] = taps()
+      expect(tap).toMatchObject({ cmd: 'tap', app: EXPO_GO, y: 437 })
+      expect(tap?.x).toBeCloseTo(60.3)
+    })
+
+    it('taps nothing when items cover each point that it tries', async () => {
+      const sheet = {
+        type: 'other',
+        frame: { x: 0, y: 0, width: 402, height: 870 },
+        children: [item('Save as', 300)],
+      }
+      const { runner, taps } = layeredRunner(
+        [],
+        [windowWith(scrim, sheet), APP_SCREEN()],
+      )
+      const result = await dismissIos(runner, TARGET, EXPO_GO, FAST)
+
+      expect(result).toMatchObject({
+        closed: [],
+        next: 'app-overlay',
+        warnings: [expect.stringContaining('"Close menu"')],
+      })
+      expect(taps()).toEqual([])
+    })
+  })
+
   it('taps no button of an alert with no closer, and names its buttons', async () => {
     const alert = windowWith({
       type: 'alert',
