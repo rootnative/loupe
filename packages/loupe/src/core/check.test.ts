@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   checkCentred,
   checkInset,
@@ -19,6 +19,11 @@ import {
 } from './check'
 import { type Image } from './png'
 import { type UiNode } from './ui'
+
+// The centred tests with a screenshot paint and scan a whole screen. On a
+// busy machine, such as a slow CI runner, a test can pass the default 5 s
+// (CI 47529382985: 2 of these timed out on macOS).
+vi.setConfig({ testTimeout: 15_000 })
 
 const SIZE = { width: 900, height: 400 }
 

@@ -1698,15 +1698,19 @@ try {
       : JSON.stringify(icon.error),
   )
 
-  const double = loupe(
-    'double-tap',
-    '201',
-    '437',
-    '--device',
-    udid,
-    '--app',
-    SAFARI,
-  )
+  const doubleTap = () =>
+    loupe('double-tap', '201', '437', '--device', udid, '--app', SAFARI)
+  let double = doubleTap()
+  // Safari can quit on its own right after it opened (run 47529382985):
+  // start it again, and try once more.
+  if (!double.ok && double.error?.code === 'app_not_in_front') {
+    console.log(
+      `note: Safari wasn't running for double-tap (${double.error.message}); the smoke starts it again`,
+    )
+    spawnSync('xcrun', ['simctl', 'launch', udid, SAFARI])
+    await untilInFront(record, SAFARI)
+    double = doubleTap()
+  }
   check(
     'double-tap runs in Safari, with no gap of its own',
     double.ok &&
@@ -1917,11 +1921,18 @@ try {
   if (share.ok && !sheet.ok) {
     keepScreen('share-missing.png')
     loupe('ui', '--device', udid, '--app', SAFARI)
-    console.log(
-      `note: the share sheet didn't show after a tap on Share (${sheet.error?.code}); loupe taps Share again`,
-    )
-    share = tapShare()
-    sheet = share.ok ? waitSheet() : undefined
+    // The sheet can show after the wait, over the toolbar and its Share
+    // (run 47529382985): wait once more before the second tap.
+    sheet = waitSheet()
+    if (!sheet.ok) {
+      console.log(
+        `note: the share sheet didn't show after a tap on Share (${sheet.error?.code}); loupe taps Share again`,
+      )
+      share = tapShare()
+      sheet = share.ok ? waitSheet() : undefined
+    } else {
+      console.log('note: the share sheet showed late, after the first wait')
+    }
   }
   const dismissed = loupe('dismiss', '--device', udid, '--app', SAFARI)
   const clear = loupe('dismiss', '--device', udid, '--app', SAFARI)
