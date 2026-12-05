@@ -1,5 +1,5 @@
 import { crc32, deflateSync } from 'node:zlib'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { recorded } from '../testing/fixtures'
 import { pngHeader } from '../testing/png'
 import {
@@ -12,6 +12,11 @@ import {
   scaleDown,
   turnQuarter,
 } from './png'
+
+// Each test here decodes or encodes a screencap PNG of a phone. On a busy
+// machine, such as a slow CI runner, a test can pass the default 5 s (CI
+// 47520609400: 5 of these timed out on macOS).
+vi.setConfig({ testTimeout: 15_000 })
 
 describe('pngSize', () => {
   it('reads the size from the IHDR chunk', () => {
