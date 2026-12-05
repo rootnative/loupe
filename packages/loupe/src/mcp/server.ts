@@ -21,6 +21,7 @@ import {
 } from '../core/context'
 import { runCommand } from '../core/run-command'
 import { version } from '../version'
+import { codeFolder, readCodeState, watchCode } from './stale'
 import { imageBlocks, toolResult, toolsOf } from './tools'
 
 /** How far a note goes above the last one when its own value would go down. */
@@ -61,6 +62,8 @@ export interface McpServerOptions {
   oneAtATime?: Serial
   /** The skills that the server serves through the skills extension. */
   skills?: SkillsExtension
+  /** A warning to add to each tool result, when loupe's code on disk changed. */
+  stale?: () => string | undefined
 }
 
 /**
@@ -70,7 +73,7 @@ export interface McpServerOptions {
 export function createMcpServer(
   registry: Registry,
   context: CommandContext,
-  { oneAtATime = serial(), skills }: McpServerOptions = {},
+  { oneAtATime = serial(), skills, stale }: McpServerOptions = {},
 ): McpServer {
   const tools = toolsOf(registry)
   const byName = new Map(tools.map((tool) => [tool.name, tool]))
@@ -123,6 +126,8 @@ export function createMcpServer(
       const shown = toolResult(result)
       const images = result.ok && registry.get(name)?.images?.(result.data)
       if (images) shown.content.push(...(await imageBlocks(images)))
+      const warning = stale?.()
+      if (warning) shown.content.push({ type: 'text', text: warning })
       return shown
     })
     return server.projectCallToolResult(output, tool.outputSchema)
@@ -130,6 +135,23 @@ export function createMcpServer(
 
   skills?.attach(mcp)
   return mcp
+}
+
+/** The check of loupe's code on disk; none when loupe can't read it. */
+function startWatch(
+  onerror: ((error: Error) => void) | undefined,
+): (() => string | undefined) | undefined {
+  try {
+    const code = codeFolder()
+    return watchCode(() => readCodeState(packageFolder(), code))
+  } catch (error) {
+    onerror?.(
+      new Error(
+        `loupe can't watch its code on disk: ${error instanceof Error ? error.message : String(error)}`,
+      ),
+    )
+    return undefined
+  }
 }
 
 export interface ServeOptions {
@@ -153,6 +175,7 @@ export async function serveMcp(options: ServeOptions = {}): Promise<void> {
     onerror,
   } = options
   const oneAtATime = serial()
+  const stale = startWatch(onerror)
   // A client can close stdin before the SDK makes a server, and then no
   // server closes.
   const ended = new Promise<void>((resolve) => stdin.once('end', resolve))
@@ -172,7 +195,11 @@ export async function serveMcp(options: ServeOptions = {}): Promise<void> {
   const closed = new Promise<void>((resolve) => {
     serveStdio(
       () => {
-        const mcp = createMcpServer(registry, context, { oneAtATime, skills })
+        const mcp = createMcpServer(registry, context, {
+          oneAtATime,
+          skills,
+          stale,
+        })
         mcp.server.onclose = resolve
         return mcp
       },

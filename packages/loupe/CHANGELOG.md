@@ -6,6 +6,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **The MCP server says when it runs older code than the disk holds.** The server loads loupe's code once, when it starts. After a global install of a new version, or an edit of the source that it runs from, each call still ran the old code, and nothing said so: `version` over MCP gave the old version while the CLI gave the new one. Now the server looks at its code on disk at most once a minute. When the version or a code file changed after its start, each tool result gets a text block that says so and tells you to reconnect the server. The data of the result doesn't change.
+
 - **A call for a simulator says when loupe can't read the list of simulators.** When `xcrun simctl` failed, loupe took the list as empty, so a call with a simulator's UDID went on to the Android tools and gave their error, for example that adb is missing. Now a UDID gives the iOS error, and another name gives the Android error with the iOS failure added.
 
 - **`touch-target` says when it has no `hitSlop` for a screen with a finding.** When the probe doesn't show on a screen, for example under a native modal on iOS, or can't read the app's views, loupe has no `hitSlop` for it. A 32 dp chip of a library that sets a `hitSlop` of 8 dp then got a finding with no hint that it could be false. Now the rule adds a warning to such a screen: a `hitSlop` can make an element of a finding whole, so look in the code before you change its size.

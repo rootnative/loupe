@@ -44,11 +44,13 @@ async function connect(
   tools: Registry,
   context: CommandContext = fakeContext(() => undefined).context,
   skills?: SkillsExtension,
+  stale?: () => string | undefined,
 ): Promise<Client> {
   const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair()
-  const handle = serveStdio(() => createMcpServer(tools, context, { skills }), {
-    transport: serverEnd,
-  })
+  const handle = serveStdio(
+    () => createMcpServer(tools, context, { skills, stale }),
+    { transport: serverEnd },
+  )
   const client = new Client({ name: 'test', version: '0.0.0' }, era.options)
   await client.connect(clientEnd)
   closers.push(async () => {
@@ -142,6 +144,32 @@ describe.each(ERAS)('the MCP server, protocol $protocol', (era) => {
     expect(result.structuredContent).toMatchObject({
       devices: [{ kind: 'emulator', avd: 'Small_API_30', state: 'stopped' }],
     })
+  })
+
+  it("adds a text block when loupe's code on disk changed, and keeps the data", async () => {
+    const { context } = fakeContext(
+      byCommand({
+        'adb devices -l': { stdout: 'List of devices attached\n\n' },
+        'emulator -list-avds': { stdout: 'Small_API_30\n' },
+      }),
+    )
+    const warning =
+      "loupe's code on disk changed after this MCP server started."
+    const client = await connect(
+      era,
+      registry,
+      context,
+      undefined,
+      () => warning,
+    )
+
+    const result = await client.callTool({ name: 'devices', arguments: {} })
+
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent).toMatchObject({
+      devices: [{ avd: 'Small_API_30' }],
+    })
+    expect(result.content).toContainEqual({ type: 'text', text: warning })
   })
 
   it('gives a command that fails as a tool error with its code', async () => {

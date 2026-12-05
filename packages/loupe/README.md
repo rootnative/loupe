@@ -135,6 +135,11 @@ When adb isn't on your `PATH`, set `ANDROID_HOME` in the server's `env`.
 With more than one device, set `ANDROID_SERIAL`, or let the agent give
 `device` in each call.
 
+The server loads loupe's code once, when it starts. When that code changes
+on disk after the start, for example after a global install of a new
+version, each tool result says so in an extra text block. Reconnect the
+server to run the new code.
+
 With no version, `npx` runs the newest loupe, or the one in your project's
 dependencies. To stay on one version, give it after the package name:
 `npx -y @rootnative/loupe@<version> mcp`.
