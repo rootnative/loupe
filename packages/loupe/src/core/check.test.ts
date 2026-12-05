@@ -880,6 +880,46 @@ describe('checkCentred', () => {
     }
   })
 
+  describe('an entry of a legend, in a row with buttons at the end', () => {
+    // A legend at the start of a row ("Summit", "Fort", each after a symbol
+    // with no label) and two buttons at the end.
+    const zoom = (x: number, label: string) =>
+      node([x, 296, 48, 48], {
+        type: 'android.view.ViewGroup',
+        label,
+        clickable: true,
+      })
+    const row = (other: UiNode) =>
+      root([
+        node([50, 290, 850, 60], { type: 'android.view.ViewGroup' }),
+        other,
+        node([170, 310, 40, 20], { text: 'Fort' }),
+        zoom(756, 'Zoom in'),
+        zoom(804, 'Zoom out'),
+      ])
+
+    it('skips a text beside another entry of the list', () => {
+      const summit = node([70, 310, 60, 20], { text: 'Summit' })
+
+      expect(checkCentred(screen([row(summit)]))).toMatchObject({
+        passed: true,
+        checked: 0,
+      })
+    })
+
+    it('checks a text beside a text of another height, or one that takes a touch', () => {
+      for (const other of [
+        node([70, 306, 60, 28], { text: 'Summit' }),
+        node([70, 310, 60, 20], { text: 'Summit', clickable: true }),
+      ]) {
+        expect(checkCentred(screen([row(other)]))).toMatchObject({
+          passed: false,
+          checked: 1,
+        })
+      }
+    })
+  })
+
   describe('a caption under each item of a row that starts at the left', () => {
     // A demo screen of three FABs, each with its caption below it, in a
     // row that is vertically centred: the middle caption sits between the
@@ -985,6 +1025,19 @@ describe('checkCentred', () => {
       expect(result.findings.map((finding) => finding.message)).toEqual([
         '"Title" sits between label "Back" and label "Search", clear of both, but 48 dp left of the centre of its container, #bar.',
       ])
+    })
+
+    it('skips text at the start of a frame that fills the space between the ends', () => {
+      // The title of a small top app bar: its node runs from the back
+      // button to the actions, and its text starts after some padding.
+      const wide = title(98, 658)
+
+      expect(
+        checkCentred({
+          ...screen([bar(wide)]),
+          image: shot({ from: 130, to: 250 }),
+        }),
+      ).toMatchObject({ passed: true, checked: 0 })
     })
 
     it('passes text at the centre of a frame over the whole bar, with the buttons masked', () => {

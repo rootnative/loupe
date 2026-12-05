@@ -869,6 +869,43 @@ function isCaption(
   })
 }
 
+/**
+ * True when the text's node fills the space between its neighbours, within
+ * `CLEAR_GAP`, and its ink isn't at the centre of that node: the text is
+ * aligned to the start or the end of its own box, as the title of a small
+ * top app bar. Text at the centre of a wide node stays in the rule.
+ */
+function isAlignedInOwnBox(
+  node: UiNode,
+  { ink, left, right }: Centring,
+): boolean {
+  if (!left || !right) return false
+  const { frame } = node
+  const fills =
+    frame.x - rectRight(left.frame) <= CLEAR_GAP &&
+    right.frame.x - rectRight(frame) <= CLEAR_GAP
+  const inkCentre = (ink.from + ink.to) / 2
+  const frameCentre = frame.x + frame.width / 2
+  return fills && Math.abs(inkCentre - frameCentre) > CENTRE_TOLERANCE
+}
+
+/**
+ * True when the element beside the text is another entry of one list, as
+ * the entries of a legend: a text of the same type, on the same line and of
+ * the same height, that takes no touch. A list of entries starts at one end;
+ * it isn't centred.
+ */
+function isOtherEntry(node: UiNode, other: UiNode): boolean {
+  return (
+    Boolean(other.text) &&
+    other.type === node.type &&
+    !other.clickable &&
+    !other.longClickable &&
+    Math.abs(other.frame.y - node.frame.y) <= 1 &&
+    Math.abs(other.frame.height - node.frame.height) <= 1
+  )
+}
+
 function centreDetails(
   centring: Centring,
   off: number,
@@ -887,8 +924,9 @@ function centreDetails(
  * be at the centre of its container: the smallest element that holds it and
  * those two. Its place is its ink in the screenshot: a wide frame can hold
  * text centred in that frame, off the container's centre. A row of like
- * items (its type on both sides), a caption (`isCaption`) and a horizontal
- * scroll view are left out.
+ * items (its type on both sides), a text aligned in its own box
+ * (`isAlignedInOwnBox`), an entry of a list (`isOtherEntry`), a caption
+ * (`isCaption`) and a horizontal scroll view are left out.
  * Each element in `options.centred` is checked against its container
  * whatever sits beside it.
  */
@@ -949,6 +987,8 @@ export function checkCentred(
     const leftGap = ink.from - rectRight(left.frame)
     const rightGap = right.frame.x - ink.to
     if (likeItems || leftGap <= CLEAR_GAP || rightGap <= CLEAR_GAP) continue
+    if (isAlignedInOwnBox(node, centring)) continue
+    if (isOtherEntry(node, left) || isOtherEntry(node, right)) continue
     if (isCaption(node, ink, placed, screen)) continue
     if (cutByTree(container.frame, screen)) continue
     checked += 1
