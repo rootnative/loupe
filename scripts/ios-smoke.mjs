@@ -299,6 +299,7 @@ async function checkProbeApp() {
     checkProbeTheme()
     await checkAppState()
     checkExpoReload()
+    checkSteps()
     checkGateSweep()
     checkGateRtl(saveLtrScreens())
     checkSweepDirection()
@@ -479,6 +480,51 @@ async function checkAppState() {
  * `expo-reload` with no route, on /appstate: Expo Go stops, and the probe
  * app starts again with a new run, on the same route.
  */
+/**
+ * The probe app's `/steps` shows five rows, then a 24 pt button, each after
+ * a still pause of 500 ms. `expo-open` and `sweep` wait until the screen
+ * stays the same for 1 s, so the check after each one sees the button. A
+ * check in one of the pauses would pass the screen.
+ */
+function checkSteps() {
+  const labels = (findings = []) =>
+    findings.map(({ element }) => element?.label)
+  const opened = expoCommand('expo-open', '--route', '/steps')
+  const checked = inExpoGo('check', '--rules', 'touch-target')
+  const found = labels(checked.data?.results?.[0]?.findings)
+  const openedPassed =
+    opened.ok &&
+    opened.data.route === '/steps' &&
+    opened.data.warnings.length === 0 &&
+    checked.exit === 1 &&
+    found.includes('Late button')
+  if (!openedPassed) keepScreen('steps-open.png')
+  checkGate(
+    'expo-open /steps, then check: the 24 pt button that shows last is found',
+    openedPassed,
+    `${opened.ok ? `route ${opened.data.route}, warnings: ${opened.data.warnings.join(' | ') || 'none'}` : JSON.stringify(opened.error)}; check exit ${checked.exit}; findings: ${found.join(', ') || 'none'}`,
+  )
+
+  const swept = inExpoGo(
+    'sweep',
+    '--url',
+    `exp://127.0.0.1:${PORT}/--/slop`,
+    '--url',
+    `exp://127.0.0.1:${PORT}/--/steps`,
+    '--rules',
+    'touch-target',
+    '--out',
+    path.join(out, 'sweep-steps'),
+  )
+  const steps = (swept.data?.failures ?? []).find(({ number }) => number === 2)
+  const late = labels(steps?.findings)
+  checkGate(
+    'sweep of /slop, then /steps: the 24 pt button that shows last fails touch-target',
+    swept.exit === 1 && !steps?.error && late.includes('Late button'),
+    `exit ${swept.exit}; link 2: ${steps?.error ? JSON.stringify(steps.error) : late.join(', ') || 'no finding'}`,
+  )
+}
+
 function checkExpoReload() {
   const before = appState()
   const reloaded = expoCommand('expo-reload')
