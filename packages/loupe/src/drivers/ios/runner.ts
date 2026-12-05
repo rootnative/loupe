@@ -126,6 +126,13 @@ function startedNote(
   }
 }
 
+/** xcodebuild ended before the runner answered: one more start can work. */
+class RunnerEndedEarly extends LoupeError {
+  constructor(message: string) {
+    super('tool_failed', message)
+  }
+}
+
 async function start(
   context: CommandContext,
   target: IosTarget,
@@ -196,8 +203,7 @@ async function start(
     }
     const exit = run.exitCode()
     if (exit !== undefined) {
-      throw new LoupeError(
-        'tool_failed',
+      throw new RunnerEndedEarly(
         `xcodebuild ended with ${exit ?? 'a signal'} before the iOS runner answered on ${target.name}. Its log is ${logFile}.`,
       )
     }
@@ -246,10 +252,25 @@ export async function ensureRunner(
 ): Promise<RunnerClient> {
   const folder = stateFolder(context)
   const recordFile = path.join(folder, `runner-${target.udid}.json`)
-  return (
-    (await running(readRecord(recordFile))) ??
-    start(context, target, folder, recordFile, options)
-  )
+  const client = await running(readRecord(recordFile))
+  if (client) return client
+  try {
+    return await start(context, target, folder, recordFile, options)
+  } catch (error) {
+    if (!(error instanceof RunnerEndedEarly)) throw error
+    // In a long session the runner can stop, and xcodebuild can then end
+    // at once with 65 while the old run still ends: the next start works.
+    try {
+      return await start(context, target, folder, recordFile, options)
+    } catch (again) {
+      if (!(again instanceof RunnerEndedEarly)) throw again
+      throw new LoupeError(
+        'tool_failed',
+        `${again.message} loupe started it two times.`,
+        { cause: again },
+      )
+    }
+  }
 }
 
 /** Runs `use` with a connection to the runner, and closes the connection. */

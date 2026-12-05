@@ -171,7 +171,15 @@ function clientOf(socket: Socket, token?: string): RunnerClient {
     }
   })
   socket.on('error', () => fail('The connection to the iOS runner failed.'))
-  socket.on('close', () => fail('The iOS runner closed the connection.'))
+  socket.on('close', () => {
+    const current = settle()
+    current?.reject(
+      new LoupeError(
+        'tool_failed',
+        `The iOS runner stopped while it did "${current.cmd}". The next call starts it again. A touch or a key of this call can have run or not: read the screen before you go on.`,
+      ),
+    )
+  })
 
   return {
     request(message, { timeout = REQUEST_TIMEOUT_MS } = {}) {

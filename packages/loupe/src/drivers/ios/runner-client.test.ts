@@ -205,7 +205,8 @@ describe('connectRunner', () => {
     const closing = await connected((_request, socket) => socket.destroy())
     await expect(closing.request({ cmd: 'home' })).rejects.toMatchObject({
       code: 'tool_failed',
-      message: 'The iOS runner closed the connection.',
+      message:
+        'The iOS runner stopped while it did "home". The next call starts it again. A touch or a key of this call can have run or not: read the screen before you go on.',
     })
 
     const broken = await connected((_request, socket) =>

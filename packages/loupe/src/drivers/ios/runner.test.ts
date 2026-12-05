@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -53,11 +54,15 @@ interface Started {
  * does, and takes only requests with its token.
  */
 function fakeXcodebuild(
-  behave: 'runner' | 'exits' | 'silent' | 'missing' = 'runner',
+  how: 'runner' | 'exits' | 'exits-once' | 'silent' | 'missing' = 'runner',
 ) {
   const starts: Started[] = []
   const spawnDetached: SpawnDetached = async (file, args, options) => {
-    if (behave === 'missing') throw missingTool(file)
+    if (how === 'missing') throw missingTool(file)
+    // `exits-once`: the first start ends at once, as after a runner that
+    // stopped in a long session; the next one runs.
+    const behave =
+      how === 'exits-once' ? (starts.length === 0 ? 'exits' : 'runner') : how
     const started: Started = {
       args: [file, ...args],
       options,
@@ -95,7 +100,7 @@ function fakeXcodebuild(
     }
     return {
       pid: 4000 + starts.length,
-      exitCode: () => (behave === 'exits' ? 70 : undefined),
+      exitCode: () => (behave === 'exits' ? 65 : undefined),
       kill: () => {
         started.killed = true
       },
@@ -244,8 +249,18 @@ describe('ensureRunner', () => {
       ensureRunner(context, TARGET, { ...FAST, root }),
     ).rejects.toMatchObject({
       code: 'tool_failed',
-      message: `xcodebuild ended with 70 before the iOS runner answered on iPhone 16 Pro. Its log is ${path.join(state, `runner-${TARGET.udid}.log`)}.`,
+      message: `xcodebuild ended with 65 before the iOS runner answered on iPhone 16 Pro. Its log is ${path.join(state, `runner-${TARGET.udid}.log`)}. loupe started it two times.`,
     })
+  })
+
+  it('starts the runner once more when xcodebuild ends at once the first time', async () => {
+    const { context, starts, recordFile } = setup('exits-once')
+
+    const client = await ensureRunner(context, TARGET, { ...FAST, root })
+    client.close()
+
+    expect(starts).toHaveLength(2)
+    expect(existsSync(recordFile)).toBe(true)
   })
 
   it('stops xcodebuild and gives timeout when the runner never answers', async () => {
