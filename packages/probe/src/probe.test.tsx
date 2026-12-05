@@ -103,11 +103,6 @@ describe('LoupeProbe', () => {
 
     attach({ style: { setProperty } })
 
-    expect(setProperty).toHaveBeenCalledWith(
-      'position',
-      'absolute',
-      'important',
-    )
     expect(setProperty).toHaveBeenCalledWith('width', '1px', 'important')
     expect(setProperty).toHaveBeenCalledWith('height', '1px', 'important')
     expect(setProperty).toHaveBeenCalledWith('min-height', '0px', 'important')
@@ -115,6 +110,18 @@ describe('LoupeProbe', () => {
     for (const call of setProperty.mock.calls) {
       expect(call[2]).toBe('important')
     }
+  })
+
+  it("stays at the corner of the browser's view when the document scrolls", () => {
+    const [view] = render(<LoupeProbe />)
+    const setProperty = vi.fn()
+    const attach = view?.ref as (node: unknown) => void
+
+    attach({ style: { setProperty } })
+
+    expect(setProperty).toHaveBeenCalledWith('position', 'fixed', 'important')
+    expect(setProperty).toHaveBeenCalledWith('top', '0px', 'important')
+    expect(setProperty).toHaveBeenCalledWith('left', '0px', 'important')
   })
 
   it('leaves a native view and a detached ref alone', () => {

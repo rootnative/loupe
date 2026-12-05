@@ -117,8 +117,10 @@ Screen readers skip the view: TalkBack and VoiceOver don't read it.
 The probe also works in the web build of the app, on react-native-web and
 on `@rootnative/web`. Give it the route as in the app. On a page, its
 window is the page, and loupe finds the page on the screen from the
-probe's own place. It renders only on the web dev server: an export is a
-release build.
+probe's own place. So on the web, the probe stays at the top-left corner
+of the browser's view, also when the document scrolls. Render it outside
+a view with a `transform`: the browser puts it at the corner of that view.
+It renders only on the web dev server: an export is a release build.
 
 ## Release builds
 

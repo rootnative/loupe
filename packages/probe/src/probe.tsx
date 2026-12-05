@@ -18,10 +18,16 @@ import { encodeProbeReport } from './report'
  */
 const COMMIT_READ_MS = 200
 
-/** The probe's box on the web, as CSS declarations. */
+/**
+ * The probe's box on the web, as CSS declarations. loupe takes the probe's
+ * place as the page's top-left corner. `fixed` keeps it at the corner of
+ * the browser's view when the document scrolls; `absolute` put it at the
+ * top of the document, which a scroll moves off the screen.
+ */
 const WEB_BOX = [
-  ['position', 'absolute'],
+  ['position', 'fixed'],
   ['top', '0px'],
+  ['left', '0px'],
   ['width', '1px'],
   ['height', '1px'],
   ['min-width', '0px'],

@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- **The probe stays at the top-left corner of the browser's view when the document scrolls.** On a page that scrolls its document, not a view inside it, the probe sat at the top of the document, and a scroll moved it off the screen. loupe takes the probe's place as the page's corner, so after a scroll it saw a page a few points tall, and `check` passed a screen that it didn't check. Now, on the web, the probe has `position: fixed` at the corner of the view. A page that scrolls inside a view, and native apps, don't change.
+
 ## [0.0.0-alpha.9] - 2026-12-05
 
 The probe keeps its 1 × 1 size on a web page whose stylesheet styles views by depth. On iOS, a native modal hides the probe of the app's root, so you can render one more probe in the modal's screen: loupe reads the last probe of the tree, and the README says how.
