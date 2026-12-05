@@ -18,6 +18,44 @@ import { encodeProbeReport } from './report'
  */
 const COMMIT_READ_MS = 200
 
+/** The probe's box on the web, as CSS declarations. */
+const WEB_BOX = [
+  ['position', 'absolute'],
+  ['top', '0px'],
+  ['width', '1px'],
+  ['height', '1px'],
+  ['min-width', '0px'],
+  ['min-height', '0px'],
+  ['max-width', 'none'],
+  ['max-height', 'none'],
+  ['margin', '0px'],
+  ['padding', '0px'],
+  ['border-width', '0px'],
+] as const
+
+interface WebElement {
+  style: { setProperty(name: string, value: string, priority: string): void }
+}
+
+function isWebElement(node: unknown): node is WebElement {
+  const style = (node as Partial<WebElement> | null)?.style
+  return typeof style?.setProperty === 'function'
+}
+
+/**
+ * A stylesheet rule of the app can reach the probe's element on the web,
+ * for example a rule by depth under `#root`, and an id selector beats the
+ * runtime's classes. Then the 1 × 1 view can grow to a blank box. An inline
+ * declaration with `!important` beats each rule of a stylesheet. On native,
+ * the node has no `style`, and this does nothing.
+ */
+function keepWebBox(node: unknown): void {
+  if (!isWebElement(node)) return
+  for (const [name, value] of WEB_BOX) {
+    node.style.setProperty(name, value, 'important')
+  }
+}
+
 export interface LoupeProbeProps {
   /** The current route, for example the path that your router gives. */
   route?: string
@@ -85,6 +123,7 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
   // gives the label, and a screen reader skips the view.
   return (
     <View
+      ref={keepWebBox}
       accessibilityLabel={label}
       importantForAccessibility="no"
       collapsable={false}
