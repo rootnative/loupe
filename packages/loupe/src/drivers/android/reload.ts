@@ -2,7 +2,7 @@ import { LoupeError } from '../../core/errors'
 import { appLink, pickScheme, routeOfLink } from '../../core/link'
 import { type ProbeReport } from '../../core/probe'
 import { type Reloaded, waitForShownApp } from '../../core/reload'
-import { DEFAULT_WAIT_INTERVAL } from '../../core/wait'
+import { DEFAULT_WAIT_INTERVAL, settleScreen } from '../../core/wait'
 import { forceStopAndroid } from './app-switch'
 import { type AndroidTarget } from './devices'
 import { reverseAndroid } from './expo'
@@ -154,6 +154,11 @@ export async function reloadAndroid(
       interval: DEFAULT_WAIT_INTERVAL,
       signal: target.signal,
     },
+  )
+  warnings.push(
+    ...(await settleScreen((options) =>
+      waitStillAndroid(target, app, options),
+    )),
   )
   return {
     app,

@@ -6,6 +6,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **`expo-open`, `expo-reload` and `reload` wait until the screen stays the same.** They ended when the app's probe showed the route, often before the screen's entry animation ended, so a `check` right after them saw half of the screen and passed it. Now each one also waits until the screen stays the same for 1 s, for up to 10 s. When the screen doesn't keep still, or loupe can't take a screenshot, it gives a warning, not an error.
+
 - **`sweep` doesn't check a screen in a pause of its entry animation.** A sweep took a screen as ready when two screenshots 250 ms apart were the same. An entry animation that stops for a moment between its steps, or that starts after a delay, gave two such screenshots, so the sweep checked half of the screen, and it passed with few elements. Now a sweep waits until the screen stays the same for 1 s, or for half of `waitTimeout` when that is shorter. `wait` and the waits of the actions don't change.
 
 - **A call to adb's server that times out says that the server can hang, and how to move on.** When the adb server stops answering, each adb call waits, and `kill -9` may not stop it. loupe only said that adb didn't finish. Now a call to the server itself, such as `adb devices`, names the port, the command that gives the server's PID, and the way to a second server: `ANDROID_ADB_SERVER_PORT`, which loupe passes to adb, in your shell for the CLI or in the env of the MCP server. A call for one device keeps its message, because a busy device is slow too. The README says how to use another port.

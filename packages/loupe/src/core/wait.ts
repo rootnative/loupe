@@ -29,6 +29,36 @@ export function screenStillFor(timeout: number): number {
   return Math.min(SCREEN_STILL_MS, timeout / 2)
 }
 
+/**
+ * After an app shows a screen: waits until the screen stays the same for
+ * `SCREEN_STILL_MS`, for up to `DEFAULT_WAIT_TIMEOUT`, so a check right
+ * after it doesn't see half of an entry animation. It never fails the
+ * command: it gives a warning when the screen doesn't keep still, or when
+ * loupe can't take a screenshot. A cancel still stops it.
+ */
+export async function settleScreen(
+  still: (options: WaitOptions) => Promise<StillResult>,
+): Promise<string[]> {
+  try {
+    const result = await still({
+      timeout: DEFAULT_WAIT_TIMEOUT,
+      interval: DEFAULT_WAIT_INTERVAL,
+      stillFor: SCREEN_STILL_MS,
+    })
+    if (result.still) return []
+    return [
+      `The app showed the screen, but it didn't stay the same for ${SCREEN_STILL_MS / 1000} s in ${round2(result.ms / 1000)} s: an animation or a loading indicator can still run. Run "wait" with "still" before a check, or take a screenshot to see the screen.`,
+    ]
+  } catch (error) {
+    if (!(error instanceof LoupeError) || error.code === 'cancelled') {
+      throw error
+    }
+    return [
+      `The app showed the screen, but loupe couldn't see whether it keeps still: ${error.message}`,
+    ]
+  }
+}
+
 export const timeoutField = z
   .number()
   .int()

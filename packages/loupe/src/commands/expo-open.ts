@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { type CommandContext } from '../core/context'
 import { deviceField } from '../core/device'
+import { settleScreen } from '../core/wait'
 import { type AndroidTarget } from '../drivers/android/devices'
 import {
   forceStopExpoGo,
@@ -10,6 +11,7 @@ import {
   reverseAndroid,
   showInExpoGo,
 } from '../drivers/android/expo'
+import { waitStillAndroid } from '../drivers/android/wait'
 import {
   probeInExpoGoIos,
   readExpoGoVersionIos,
@@ -17,8 +19,9 @@ import {
   terminateExpoGoIos,
 } from '../drivers/ios/expo'
 import { withRunner } from '../drivers/ios/runner'
+import { waitStillIos } from '../drivers/ios/wait'
 import { type IosTarget, selectDevice } from '../drivers/select'
-import { expoLink, sdkWarning } from '../expo/expo-go'
+import { EXPO_GO, EXPO_GO_IOS, expoLink, sdkWarning } from '../expo/expo-go'
 import { DEFAULT_PORT, portField, warmExpo } from '../expo/metro'
 
 // The first open took 13–15 s with the onboarding sheet and the menu, and
@@ -154,8 +157,13 @@ async function showAppAndroid(
     direction,
     timeout,
   })
-  context.progress?.({ progress: STEPS, total: STEPS })
   warnings.push(...restartWarnings(shown))
+  warnings.push(
+    ...(await settleScreen((options) =>
+      waitStillAndroid(target, EXPO_GO, options),
+    )),
+  )
+  context.progress?.({ progress: STEPS, total: STEPS })
 
   const { launchState } = shown.opened
   // A probe in the wanted direction shows the new config, so the app's
@@ -227,8 +235,13 @@ async function showAppIos(
       probe: before !== undefined,
       appName: warmed.app.name,
     })
-    context.progress?.({ progress: STEPS, total: STEPS })
     warnings.push(...restartWarnings(shown))
+    warnings.push(
+      ...(await settleScreen((options) =>
+        waitStillIos(runner, target, EXPO_GO_IOS, options),
+      )),
+    )
+    context.progress?.({ progress: STEPS, total: STEPS })
     return {
       link,
       app: warmed.app,

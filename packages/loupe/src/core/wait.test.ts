@@ -7,6 +7,7 @@ import {
   notStill,
   sameRegion,
   screenStillFor,
+  settleScreen,
   takeScreenBefore,
   untilElapsed,
   waitForChange,
@@ -134,6 +135,51 @@ describe('screenStillFor', () => {
   it('gives 1 s, or half of a shorter timeout', () => {
     expect(screenStillFor(10_000)).toBe(1000)
     expect(screenStillFor(500)).toBe(250)
+  })
+})
+
+describe('settleScreen', () => {
+  it('asks for 1 s of still, and gives no warning when the screen keeps still', async () => {
+    const asked: unknown[] = []
+
+    expect(
+      await settleScreen(async (options) => {
+        asked.push(options)
+        return { still: true, frames: 5, ms: 1000 }
+      }),
+    ).toEqual([])
+    expect(asked).toEqual([
+      expect.objectContaining({ timeout: 10_000, stillFor: 1000 }),
+    ])
+  })
+
+  it('gives a warning, not an error, when the screen moves or loupe cannot see it', async () => {
+    expect(
+      await settleScreen(async () => ({
+        still: false,
+        frames: 40,
+        ms: 10_000,
+      })),
+    ).toEqual([
+      expect.stringMatching(
+        /^The app showed the screen, but it didn't stay the same for 1 s in 10 s/,
+      ),
+    ])
+    expect(
+      await settleScreen(async () => {
+        throw new LoupeError('tool_failed', 'screencap exited with code 1.')
+      }),
+    ).toEqual([
+      "The app showed the screen, but loupe couldn't see whether it keeps still: screencap exited with code 1.",
+    ])
+  })
+
+  it('stops on a cancel', async () => {
+    await expect(
+      settleScreen(async () => {
+        throw new LoupeError('cancelled', 'The call was cancelled.')
+      }),
+    ).rejects.toMatchObject({ code: 'cancelled' })
   })
 })
 
