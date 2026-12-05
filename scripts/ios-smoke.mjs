@@ -1427,7 +1427,20 @@ try {
   // 46650394364 and 46693630424), and nothing showed whether the space came
   // before `type` or from it.
   const beforeType = field?.text ?? ''
-  const typed = loupe('type', 'hello', '--device', udid, '--app', SAFARI)
+  const typeHello = () =>
+    loupe('type', 'hello', '--device', udid, '--app', SAFARI)
+  let typed = typeHello()
+  // XCUITest can lose the keys of a `type` (run 47509592366): loupe then
+  // gives `timeout`, and says to tap the field and type again. The smoke
+  // does that once, as an agent would, and the detail says so.
+  const lost = !typed.ok && typed.error?.code === 'timeout'
+  if (lost) {
+    console.log(
+      `note: type gave timeout, so the smoke taps the address and types again: ${typed.error.message}`,
+    )
+    loupe('tap', '--label', 'Address', '--device', udid, '--app', SAFARI)
+    typed = typeHello()
+  }
   const afterType = addressText()
   check(
     'type puts its text into the field with the focus',
@@ -1435,7 +1448,7 @@ try {
       typed.data.characters === 5 &&
       afterType === `${beforeType}hello`,
     typed.ok
-      ? `the field held ${JSON.stringify(beforeType)}, then ${JSON.stringify(afterType)}`
+      ? `the field held ${JSON.stringify(beforeType)}, then ${JSON.stringify(afterType)}${lost ? ', after one tap and type again' : ''}`
       : JSON.stringify(typed.error),
   )
   const deleted = loupe('key', 'delete', '--device', udid, '--app', SAFARI)
