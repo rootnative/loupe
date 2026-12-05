@@ -247,6 +247,11 @@ Android that needs a debug build.
 - On an iOS simulator, the first command starts loupe's runner, which can
   take minutes. Its result then gives `runnerStartMs`. The command's own
   times and limits, such as `ms` and `--timeout`, leave that time out.
+  To pay that time before a test, in the background, run one cheap call
+  first, such as a screenshot of the home screen:
+  `loupe screenshot home.png --device <udid> --app com.apple.springboard`.
+  The runner then stays for the next calls, and stops after 10 minutes
+  with no call.
 - On a slow or busy Mac, an iOS command can take minutes, and the
   progress lines show that it still runs. When a link moves the app late,
   `expo-open` opens it again (`opens` and `reopens` in its result), and

@@ -41,7 +41,10 @@ It doesn't drive an iPhone.
    loupe waits up to 10 minutes for it, and sends a progress note each
    10 s meanwhile (over MCP, and on the CLI with `--progress`). The result
    then gives `runnerStartMs`: the command's `ms` and its `timeout` leave
-   that time out. `insets` on iOS reads only the
+   that time out. To pay the start before a test, run one cheap call
+   first, such as `screenshot` with `app` `com.apple.springboard`, while
+   you do other work; the runner then stays for the next calls, and stops after 10
+   minutes with no call. `insets` on iOS reads only the
    app's probe. In the iOS tree, a static text has its words in `text`,
    `id` is the testID, and a touchable view with no role (a plain
    `Pressable`) isn't `clickable`. On iOS, `dismiss` closes an alert only
