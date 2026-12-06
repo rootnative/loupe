@@ -284,13 +284,14 @@ function keepSimulatorLog(name, from) {
   }
 }
 
+/** The text of the keyboard's slide-to-type intro, which shows a Continue. */
+const isKeyboardIntro = (node) => node.text?.startsWith('Speed up your typing')
+
 /** The keys, the slide-to-type intro and the suggestion bar of a keyboard. */
 function keyboardState(nodes) {
   const all = flat(nodes)
   const keys = all.filter((node) => node.type === 'key').length
-  const intro = all.some((node) =>
-    node.text?.startsWith('Speed up your typing'),
-  )
+  const intro = all.some(isKeyboardIntro)
   const bar = all
     .filter((node) => node.type === 'menuItem')
     .map((node) => node.label)
@@ -1513,12 +1514,20 @@ try {
   // The intro of Safari Suggestions ("Safari search now shows personalized
   // suggestions…") can still come over the field, if Safari stops reading
   // SAFARI_INTRO_SHOWN. Its Continue closes it, and the address needs a tap
-  // again. The note says that the key didn't work.
+  // again. The note says that the key didn't work. The keyboard's
+  // slide-to-type intro has a Continue too, in the keyboard's window: in
+  // the 4 runs whose artifact shows it (47521755049 among them), that was
+  // the Continue found here. The smoke leaves the intro, so the keyboard's
+  // note before `type` shows it.
   const popover =
     editing.ok &&
-    flat(editing.data.nodes).some(
-      (node) => node.type === 'button' && node.label === 'Continue',
-    )
+    editing.data.nodes
+      .filter((window) => !flat([window]).some(isKeyboardIntro))
+      .some((window) =>
+        flat([window]).some(
+          (node) => node.type === 'button' && node.label === 'Continue',
+        ),
+      )
   if (popover) {
     loupe('tap', '--label', 'Continue', '--device', udid, '--app', SAFARI)
     loupe('tap', '--label', 'Address', '--device', udid, '--app', SAFARI)
@@ -1556,13 +1565,13 @@ try {
   // 46650394364 and 46693630424), and nothing showed whether the space came
   // before `type` or from it.
   const beforeType = field?.text ?? ''
-  // In the 3 runs where `type` lost its keys (47509592366, 47558397195,
-  // 47560206747), the keyboard showed only its keys: no slide-to-type intro
-  // and no suggestion bar. In each of the 27 runs that passed, it showed
-  // the intro (and in run 47521755049 the suggestion bar). The note gives
-  // the state of each run. The screenshots and the log go into the artifact
-  // of a failed run, so a run that fails at another step also gives a log
-  // of a keyboard that works.
+  // In the 4 runs where `type` lost its keys (47186932687 attempt 1,
+  // 47509592366, 47558397195, 47560206747), the keyboard showed only its
+  // keys: no slide-to-type intro and no suggestion bar. In each of the 30
+  // runs that passed, it showed the intro (and in run 47521755049 the
+  // suggestion bar). The note gives the state of each run. The screenshots
+  // and the log go into the artifact of a failed run, so a run that fails
+  // at another step also gives a log of a keyboard that works.
   if (editing.ok) {
     console.log(
       `note: the keyboard before type: ${keyboardState(editing.data.nodes)}`,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type UiNode } from '../../core/ui'
+import { type Rect } from '../../core/units'
 import { recordedIosText } from '../../testing/fixtures'
 import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
@@ -88,6 +89,103 @@ describe('iosTreeOf', () => {
 
     expect(nodes[0]?.frame).toEqual({ x: 0, y: 0, width: 874, height: 402 })
   })
+
+  it("turns the keyboard's nodes, which XCUITest gives in portrait, on a screen in landscape", () => {
+    // Safari in landscape-left on iOS 18.5 (CI run 47558397195): the window
+    // of the keyboard has the frame of the screen, but its nodes are in
+    // portrait.
+    const safari = (keyboard: Rect) => ({
+      type: 'application',
+      children: [
+        {
+          type: 'window',
+          frame: { x: 0, y: 0, width: 874, height: 402 },
+          children: [
+            {
+              type: 'textField',
+              label: 'Address',
+              frame: { x: 217, y: 7, width: 439, height: 36 },
+            },
+          ],
+        },
+        {
+          type: 'window',
+          frame: { x: 0, y: 0, width: 874, height: 402 },
+          children: [
+            {
+              type: 'other',
+              frame: { x: 0, y: 0, width: 402, height: 874 },
+              children: [
+                {
+                  type: 'button',
+                  label: 'Emoji',
+                  frame: { x: -4, y: 8, width: 68, height: 68 },
+                },
+                { type: 'keyboard', frame: keyboard },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    const landscape = { width: 874, height: 402 }
+    const frames = (nodes: readonly UiNode[]) =>
+      flat(nodes).map(({ type, frame }) => [type, frame])
+
+    expect(
+      frames(
+        iosTreeOf(safari({ x: 2, y: 75, width: 179, height: 724 }), TARGET, {
+          orientation: 'landscape-left',
+          size: landscape,
+        }).nodes,
+      ),
+    ).toEqual([
+      ['window', { x: 0, y: 0, width: 874, height: 402 }],
+      ['textField', { x: 217, y: 7, width: 439, height: 36 }],
+      ['window', { x: 0, y: 0, width: 874, height: 402 }],
+      ['other', { x: 0, y: 0, width: 874, height: 402 }],
+      // The bottom left corner, as an iPhone shows it in landscape.
+      ['button', { x: 8, y: 338, width: 68, height: 68 }],
+      ['keyboard', { x: 75, y: 221, width: 724, height: 179 }],
+    ])
+
+    // In landscape-right, the keyboard is along the right edge of the
+    // device, which comes to the bottom.
+    const right = iosTreeOf(
+      safari({ x: 221, y: 75, width: 179, height: 724 }),
+      TARGET,
+      { orientation: 'landscape-right', size: landscape },
+    )
+    expect(
+      find(right.nodes, (node) => node.type === 'keyboard')?.frame,
+    ).toEqual({ x: 75, y: 221, width: 724, height: 179 })
+
+    // With no screen, the frames are as the runner gave them.
+    const raw = iosTreeOf(
+      safari({ x: 2, y: 75, width: 179, height: 724 }),
+      TARGET,
+    )
+    expect(find(raw.nodes, (node) => node.type === 'keyboard')?.frame).toEqual({
+      x: 2,
+      y: 75,
+      width: 179,
+      height: 724,
+    })
+  })
+
+  it.each([
+    ['portrait', 'portrait.tree.json', { width: 402, height: 874 }],
+    ['landscape-left', 'landscapeLeft.tree.json', { width: 874, height: 402 }],
+  ] as const)(
+    'leaves a recorded app screen in %s as the runner gave it',
+    (orientation, file, size) => {
+      const tree = recordedTree(`screens/centred-defect/${file}`)
+
+      expect(iosTreeOf(tree, TARGET, { orientation, size }).nodes).toEqual(
+        iosTreeOf(tree, TARGET).nodes,
+      )
+    },
+  )
 
   it('gives an alert in a window of its own, with its buttons', () => {
     const { nodes } = iosTreeOf(recordedTree('touch/alert.tree.json'), TARGET)

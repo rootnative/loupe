@@ -10,6 +10,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **On iOS in landscape, the keyboard's nodes have the frames where the keyboard shows.** XCUITest gives the nodes of the keyboard's window in portrait, though the screen is in landscape (seen on iOS 18.5). So `ui` put the keys and the keyboard's own buttons off the screen, and `tap --label` on one of them said that it wasn't on the screen. Now loupe turns that window's nodes into the screen's coordinates. `check` and `tap` now see the keyboard in landscape as they do in portrait.
+
 - **On iOS, a message about a missing probe names the native modal case.** The `inset` warning of `check`, the warning of `measure`, and the error of `insets` said only "Render <LoupeProbe /> in the app". But on a route that the app shows as a native modal, the app has a probe, and the modal hides it from the tree. So an agent looked for a missing probe. Now these messages also say that the screen can be a native modal (modal, transparentModal or formSheet), and to render one more probe in the modal's screen. A web page and a screen with a probe get no such line.
 
 - **`touch-target` no longer reports a link in a sentence.** WCAG 2.5.8 exempts a target in a sentence from the size rule, but loupe reported such a link as too small, for example a source link at the end of a paragraph. An agent could then make the link a 44 pt button, and break the sentence. Now an element gets a warning, not a finding, when a text holds its frame and holds its name with more words. A target on its own still gets a finding.

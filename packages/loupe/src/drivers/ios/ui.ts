@@ -59,7 +59,62 @@ const text = (value: unknown): string | undefined =>
 
 const flag = (value: boolean): true | undefined => (value ? true : undefined)
 
-function frameOf(raw: Record<string, unknown>, target: IosTarget): Rect {
+/** Turns a frame of the runner's tree into the screen's coordinates. */
+type Turn = (frame: Rect) => Rect
+
+const UPRIGHT: Turn = (frame) => frame
+
+/** The screen when loupe read the tree. */
+type Screen = Pick<DisplayState, 'orientation' | 'size'>
+
+/**
+ * Where the frames of one part of the tree come from. With `screen`, a
+ * child of a window can start a subtree in portrait (`portraitTurn`).
+ */
+interface Space {
+  turn: Turn
+  screen?: Screen
+}
+
+/**
+ * In landscape, XCUITest gives the nodes of the keyboard's window in
+ * portrait, though the window itself has the frame of the screen (iOS
+ * 18.5, CI run 47558397195). The first child of that window has the
+ * portrait screen as its frame. Gives the turn of such a node and its
+ * subtree, or undefined for any other node.
+ */
+function portraitTurn(
+  frame: Rect,
+  { orientation, size }: Screen,
+): Turn | undefined {
+  if (orientation !== 'landscape-left' && orientation !== 'landscape-right') {
+    return undefined
+  }
+  const portrait = { x: 0, y: 0, width: size.height, height: size.width }
+  if (!sameFrame(frame, portrait)) return undefined
+  // landscape-left has the top edge of the device on the left: its left
+  // edge comes to the bottom. landscape-right is the same, turned half a
+  // turn.
+  return orientation === 'landscape-left'
+    ? ({ x, y, width, height }) => ({
+        x: y,
+        y: size.height - x - width,
+        width: height,
+        height: width,
+      })
+    : ({ x, y, width, height }) => ({
+        x: size.width - y - height,
+        y: x,
+        width: height,
+        height: width,
+      })
+}
+
+function frameOf(
+  raw: Record<string, unknown>,
+  target: IosTarget,
+  turn: Turn = UPRIGHT,
+): Rect {
   const frame = raw.frame as Record<string, unknown> | undefined
   const { x, y, width, height } = frame ?? {}
   if (
@@ -73,7 +128,7 @@ function frameOf(raw: Record<string, unknown>, target: IosTarget): Rect {
       `The iOS runner on ${target.name} gave a node with no frame.`,
     )
   }
-  return { x, y, width, height }
+  return turn({ x, y, width, height })
 }
 
 function sameFrame(a: Rect, b: Rect): boolean {
@@ -110,6 +165,7 @@ function toNode(
   raw: Record<string, unknown>,
   target: IosTarget,
   probes: ProbeNode[],
+  space: Space,
 ): UiNode {
   const type = typeof raw.type === 'string' ? raw.type : ''
   const label = text(raw.label) ?? text(raw.title)
@@ -127,7 +183,7 @@ function toNode(
     label: type === 'staticText' ? undefined : label,
     id: text(raw.identifier),
     hint: placeholder,
-    frame: frameOf(raw, target),
+    frame: frameOf(raw, target, space.turn),
     clickable: flag(TOUCHABLE.has(type)),
     checkable: flag(SWITCHES.has(type)),
     checked: flag(SWITCHES.has(type) && value === '1'),
@@ -136,12 +192,16 @@ function toNode(
     password: flag(type === 'secureTextField'),
     disabled: flag(raw.disabled === true),
   }
-  if (node.scrollable && atVerticalEnd(raw, node, target)) {
+  if (node.scrollable && atVerticalEnd(raw, node, target, space.turn)) {
     node.scrolledToEnd = true
   }
-  const children = toNodes(raw.children, target, probes).filter(
-    (child) => !isEcho(child, node),
-  )
+  const children = toNodes(
+    raw.children,
+    target,
+    probes,
+    space,
+    type === 'window',
+  ).filter((child) => !isEcho(child, node))
   return children.length > 0 ? { ...node, children } : node
 }
 
@@ -157,6 +217,7 @@ function atVerticalEnd(
   raw: Record<string, unknown>,
   view: UiNode,
   target: IosTarget,
+  turn: Turn,
 ): boolean {
   const children = Array.isArray(raw.children) ? raw.children : []
   return children.some((child: Record<string, unknown>) => {
@@ -164,7 +225,7 @@ function atVerticalEnd(
     const bar: UiNode = {
       type: typeof child.type === 'string' ? child.type : '',
       label: text(child.label),
-      frame: frameOf(child, target),
+      frame: frameOf(child, target, turn),
     }
     return (
       bar.frame.height > bar.frame.width && isScrollIndicator(bar, 'ios', view)
@@ -172,18 +233,30 @@ function atVerticalEnd(
   })
 }
 
-/** The nodes, with no probe node: each probe node goes into `probes`. */
+/**
+ * The nodes, with no probe node: each probe node goes into `probes`.
+ * `inWindow`: the nodes are children of a window, so one of them can start
+ * a subtree in portrait.
+ */
 function toNodes(
   raws: unknown,
   target: IosTarget,
   probes: ProbeNode[],
+  space: Space,
+  inWindow = false,
 ): UiNode[] {
   if (!Array.isArray(raws)) return []
   const nodes: UiNode[] = []
   for (const raw of raws as Record<string, unknown>[]) {
+    const turned =
+      inWindow && space.screen
+        ? portraitTurn(frameOf(raw, target, space.turn), space.screen)
+        : undefined
+    const own = turned ? { turn: turned } : space
     const label = typeof raw.label === 'string' ? raw.label : undefined
-    if (isProbeLabel(label)) probes.push({ label, frame: frameOf(raw, target) })
-    else nodes.push(toNode(raw, target, probes))
+    if (isProbeLabel(label)) {
+      probes.push({ label, frame: frameOf(raw, target, own.turn) })
+    } else nodes.push(toNode(raw, target, probes, own))
   }
   return nodes
 }
@@ -191,10 +264,14 @@ function toNodes(
 /**
  * The windows of the app in the runner's `tree` answer. The root is the
  * application; an alert and the share sheet are in windows of the app.
+ * `screen` is the screen when loupe read the tree: with it, the nodes that
+ * XCUITest gives in portrait on a screen in landscape get the screen's
+ * coordinates.
  */
 export function iosTreeOf(
   tree: unknown,
   target: IosTarget,
+  screen?: Screen,
 ): { nodes: UiNode[]; probe?: ProbeReading } {
   if (typeof tree !== 'object' || tree === null) {
     throw new LoupeError(
@@ -207,6 +284,10 @@ export function iosTreeOf(
     (tree as Record<string, unknown>).children,
     target,
     probes,
+    {
+      turn: UPRIGHT,
+      screen,
+    },
   )
   return { nodes, probe: readProbe(probes) }
 }
@@ -227,7 +308,7 @@ export async function readIosUi(
     app,
     () => runner.request({ cmd: 'tree', app }),
   )
-  return { display, app, ...iosTreeOf(answer.tree, target) }
+  return { display, app, ...iosTreeOf(answer.tree, target, display) }
 }
 
 /** `ui` on a simulator: `app` first, then the runner. */
