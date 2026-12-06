@@ -393,8 +393,13 @@ describe('untilElapsed', () => {
   })
 
   it('returns at once when the time has already passed', async () => {
-    const start = Date.now()
-    await untilElapsed(start - 1000, 500)
-    expect(Date.now() - start).toBeLessThan(50)
+    // Not a time limit: a busy machine can stall a test past any limit. A
+    // return with no sleep comes before the next callback of setImmediate.
+    const returned = untilElapsed(Date.now() - 1000, 500).then(() => 'returned')
+    const next = new Promise<string>((resolve) =>
+      setImmediate(() => resolve('setImmediate')),
+    )
+
+    expect(await Promise.race([returned, next])).toBe('returned')
   })
 })
