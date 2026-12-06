@@ -1552,19 +1552,19 @@ try {
       : JSON.stringify(address.error),
   )
   /** What Safari's address field holds now. */
-  const addressText = () => {
-    const read = loupe('ui', '--device', udid, '--app', SAFARI)
-    return read.ok
+  const addressOf = (read) =>
+    read.ok
       ? flat(read.data.nodes).find(
           (node) => node.type === 'textField' && node.label === 'Address',
         )?.text
       : undefined
-  }
+  const addressText = () =>
+    addressOf(loupe('ui', '--device', udid, '--app', SAFARI))
   // The checks compare with the text that the field held before `type`, and
   // the detail gives it. After Safari's intro, the field held " hello" (runs
   // 46650394364 and 46693630424), and nothing showed whether the space came
   // before `type` or from it.
-  const beforeType = field?.text ?? ''
+  let beforeType = field?.text ?? ''
   // In the 4 runs where `type` lost its keys (47186932687 attempt 1,
   // 47509592366, 47558397195, 47560206747), the keyboard showed only its
   // keys: no slide-to-type intro and no suggestion bar. In each of the 30
@@ -1580,19 +1580,59 @@ try {
   keepScreen('type-before.png')
   const typeHello = () =>
     loupe('type', 'hello', '--device', udid, '--app', SAFARI)
+  const lostKeys = (result) => !result.ok && result.error?.code === 'timeout'
+  const afterRecovery = (name) => (name ? `, after ${name}` : '')
+  // When XCUITest loses the keys of a `type`, loupe gives `timeout`. A tap
+  // on the field and a second `type` lost them too (runs 47558397195 and
+  // 47560206747): the field kept its focus, and the keyboard its state. So
+  // the smoke tries two recoveries, each with a tap on the field and a
+  // second `type` after it. Safari goes to the background and back, which
+  // hides the keyboard and shows it again; then Safari, which holds the
+  // keyboard, starts again. The notes name each recovery, and the detail
+  // names the last one.
+  const recoveries = [
+    {
+      name: 'Safari to the background and back',
+      recover: async () => {
+        loupe('background', '--for', '1500', '--device', udid, '--app', SAFARI)
+      },
+    },
+    {
+      name: 'a new start of Safari',
+      recover: async () => {
+        spawnSync('xcrun', ['simctl', 'terminate', udid, SAFARI])
+        spawnSync('xcrun', ['simctl', 'launch', udid, SAFARI])
+        await untilInFront(record, SAFARI)
+        await sleep(2000)
+      },
+    },
+  ]
   let typed = typeHello()
-  // XCUITest can lose the keys of a `type` (run 47509592366): loupe then
-  // gives `timeout`, and says to tap the field and type again. The smoke
-  // does that once, as an agent would, and the detail says so.
-  const lost = !typed.ok && typed.error?.code === 'timeout'
-  if (lost) {
+  let recovered
+  for (const [index, { name, recover }] of recoveries.entries()) {
+    // Only lost keys start the recoveries. After one, a try can also fail
+    // in another way, for example when Safari doesn't come back to the
+    // front, and the next recovery runs.
+    if (typed.ok || (index === 0 && !lostKeys(typed))) break
     console.log(
-      `note: type gave timeout, so the smoke taps the address and types again: ${typed.error.message}`,
+      `note: type gave ${typed.error?.code}, so the smoke tries ${name}: ${typed.error?.message}`,
     )
-    keepScreen('type-lost.png')
+    keepScreen(`type-lost-${index + 1}.png`)
+    await recover()
     loupe('tap', '--label', 'Address', '--device', udid, '--app', SAFARI)
+    const again = loupe('ui', '--device', udid, '--app', SAFARI)
+    if (again.ok) {
+      console.log(
+        `note: the keyboard after ${name}: ${keyboardState(again.data.nodes)}`,
+      )
+    }
+    // A new start can leave other text in the field.
+    beforeType = addressOf(again) ?? ''
     typed = typeHello()
-    if (!typed.ok) keepScreen('type-lost-again.png')
+    recovered = name
+  }
+  if (!typed.ok && recovered) {
+    keepScreen(`type-lost-${recoveries.length + 1}.png`)
   }
   const afterType = addressText()
   keepSimulatorLog('type-keyboard.log', keyboardFrom)
@@ -1600,15 +1640,15 @@ try {
     typed.ok &&
     typed.data.characters === 5 &&
     afterType === `${beforeType}hello`
-  // Safari can lose the keys of both tries (run 47558397195), and loupe
-  // says so. That stopped the run, and the rest of it didn't run: a gate
-  // check notes it, and the run fails at its end.
+  // Safari can lose the keys of each try, and loupe says so. That stopped
+  // the run before, and the rest of it didn't run: a gate check notes it,
+  // and the run fails at its end.
   checkGate(
     'type puts its text into the field with the focus',
     typedHello,
     typed.ok
-      ? `the field held ${JSON.stringify(beforeType)}, then ${JSON.stringify(afterType)}${lost ? ', after one tap and type again' : ''}`
-      : JSON.stringify(typed.error),
+      ? `the field held ${JSON.stringify(beforeType)}, then ${JSON.stringify(afterType)}${afterRecovery(recovered)}`
+      : `${JSON.stringify(typed.error)}${afterRecovery(recovered)}`,
   )
   if (typedHello) {
     const deleted = loupe('key', 'delete', '--device', udid, '--app', SAFARI)
