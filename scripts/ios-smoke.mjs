@@ -236,6 +236,67 @@ function keepScreen(name) {
   )
 }
 
+/** The processes and subsystems of a keyboard, for `keepSimulatorLog`. */
+const KEYBOARD_LOG = [
+  'process == "MobileSafari"',
+  'process == "kbd"',
+  'process == "SpringBoard"',
+  'process == "testmanagerd"',
+  'process BEGINSWITH "LoupeRunner"',
+  'subsystem CONTAINS[c] "textinput"',
+  'subsystem CONTAINS[c] "keyboard"',
+].join(' OR ')
+
+/**
+ * Keeps the simulator's log of the keyboard since `from` (ms). A log that
+ * can't be read gives a note, not a failed check.
+ */
+function keepSimulatorLog(name, from) {
+  const seconds = Math.ceil((Date.now() - from) / 1000) + 2
+  const read = spawnSync(
+    'xcrun',
+    [
+      'simctl',
+      'spawn',
+      udid,
+      'log',
+      'show',
+      '--style',
+      'compact',
+      '--info',
+      '--debug',
+      // A number with no unit is seconds.
+      '--last',
+      String(seconds),
+      '--predicate',
+      KEYBOARD_LOG,
+    ],
+    { encoding: 'utf8', timeout: 120_000, maxBuffer: 256 * 1024 * 1024 },
+  )
+  writeFileSync(
+    path.join(out, name),
+    `${read.stdout ?? ''}${read.stderr ?? ''}`,
+  )
+  if (read.status !== 0) {
+    console.log(
+      `note: the simulator log in ${name} is incomplete: exit ${read.status}`,
+    )
+  }
+}
+
+/** The keys, the slide-to-type intro and the suggestion bar of a keyboard. */
+function keyboardState(nodes) {
+  const all = flat(nodes)
+  const keys = all.filter((node) => node.type === 'key').length
+  const intro = all.some((node) =>
+    node.text?.startsWith('Speed up your typing'),
+  )
+  const bar = all
+    .filter((node) => node.type === 'menuItem')
+    .map((node) => node.label)
+  return `${keys} keys, intro ${intro ? 'yes' : 'no'}, suggestion bar ${bar.length > 0 ? bar.join(', ') : 'none'}`
+}
+
 /** `check`, with a screenshot kept first when it fails. */
 function checkShown(what, passed, detail, shot) {
   if (!passed) keepScreen(shot)
@@ -1437,6 +1498,8 @@ try {
       : JSON.stringify(safariUi.error),
   )
 
+  // The tap brings up the keyboard, so its log starts here.
+  const keyboardFrom = Date.now()
   const address = loupe(
     'tap',
     '--label',
@@ -1493,6 +1556,19 @@ try {
   // 46650394364 and 46693630424), and nothing showed whether the space came
   // before `type` or from it.
   const beforeType = field?.text ?? ''
+  // In the 3 runs where `type` lost its keys (47509592366, 47558397195,
+  // 47560206747), the keyboard showed only its keys: no slide-to-type intro
+  // and no suggestion bar. In each of the 27 runs that passed, it showed
+  // the intro (and in run 47521755049 the suggestion bar). The note gives
+  // the state of each run. The screenshots and the log go into the artifact
+  // of a failed run, so a run that fails at another step also gives a log
+  // of a keyboard that works.
+  if (editing.ok) {
+    console.log(
+      `note: the keyboard before type: ${keyboardState(editing.data.nodes)}`,
+    )
+  }
+  keepScreen('type-before.png')
   const typeHello = () =>
     loupe('type', 'hello', '--device', udid, '--app', SAFARI)
   let typed = typeHello()
@@ -1504,10 +1580,13 @@ try {
     console.log(
       `note: type gave timeout, so the smoke taps the address and types again: ${typed.error.message}`,
     )
+    keepScreen('type-lost.png')
     loupe('tap', '--label', 'Address', '--device', udid, '--app', SAFARI)
     typed = typeHello()
+    if (!typed.ok) keepScreen('type-lost-again.png')
   }
   const afterType = addressText()
+  keepSimulatorLog('type-keyboard.log', keyboardFrom)
   const typedHello =
     typed.ok &&
     typed.data.characters === 5 &&
