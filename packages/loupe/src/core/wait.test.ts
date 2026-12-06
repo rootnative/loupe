@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { LoupeError } from './errors'
 import { type Image } from './png'
 import {
@@ -82,20 +82,34 @@ describe('waitForStill', () => {
     // Two equal screenshots, then a step of the animation, then still.
     const names = ['a', 'a', 'b', 'b', 'b', 'b', 'b', 'b', 'b', 'b']
     const images = { a: gray([1, 1]), b: gray([2, 2]) }
+    // Each screenshot takes 10 ms on a fake clock. On the real clock, a busy
+    // machine can stretch the pause past 25 ms, and the wait stops in it.
+    let now = 0
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    onTestFinished(() => clock.mockRestore())
+    const timed = () => {
+      const frames = source(names, images)
+      return {
+        ...frames,
+        take: () => {
+          now += 10
+          return frames.take()
+        },
+      }
+    }
 
-    expect(
-      await waitForStill(source(names, images), { ...NOW, interval: 10 }),
-    ).toMatchObject({ still: true, frames: 2 })
-
-    const result = await waitForStill(source(names, images), {
-      ...NOW,
-      interval: 10,
-      stillFor: 25,
+    expect(await waitForStill(timed(), NOW)).toMatchObject({
+      still: true,
+      frames: 2,
     })
-    expect(result.still).toBe(true)
-    // Past the pause (2 screenshots), the change (the 3rd), then still.
-    expect(result.frames).toBeGreaterThanOrEqual(4)
-    expect(result.ms).toBeGreaterThanOrEqual(25)
+
+    // Past the pause (2 screenshots) and the change (the 3rd), then 3 more:
+    // 30 ms of still.
+    expect(await waitForStill(timed(), { ...NOW, stillFor: 25 })).toEqual({
+      still: true,
+      frames: 6,
+      ms: 60,
+    })
   })
 
   it('takes two screenshots at least, and stops at the timeout', async () => {
