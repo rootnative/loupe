@@ -57,18 +57,26 @@ describe('typeIos', () => {
     ])
   })
 
-  it('fails with timeout when the text never reached the field', async () => {
+  it('fails with timeout when the text never reached the field, and names the recoveries', async () => {
     const { runner } = fakeRunner({
       display: DISPLAY,
       focus: { focus: true, value: 'Search or enter website name' },
     })
 
-    await expect(
-      typeIos(runner, TARGET, SAFARI, 'hello'),
-    ).rejects.toMatchObject({
+    const error = await typeIos(runner, TARGET, SAFARI, 'hello').catch(
+      (caught: unknown) => caught,
+    )
+
+    expect(error).toMatchObject({
       code: 'timeout',
       message: expect.stringMatching(
         /^loupe typed 5 characters, but the field of com\.apple\.mobilesafari with the keyboard focus on iPhone 16 Pro still held the same text 1000 ms later/,
+      ),
+    })
+    // The background and back first, then a new start.
+    expect(error).toMatchObject({
+      message: expect.stringContaining(
+        "the keys didn't reach it. Send the app to the background and back with `loupe background --for 1500 --app com.apple.mobilesafari`, tap the field, then type again. If the keys still don't reach it, start the app again with `loupe reload --app com.apple.mobilesafari`",
       ),
     })
   })

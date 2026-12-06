@@ -10,6 +10,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **On iOS, when the keys of `type` get lost, the message names steps that give the keyboard a new start.** The message said to tap the field and type again. But the field keeps the focus and the keyboard stays as it was, so the keys got lost again. Now it says to send the app to the background and back with `loupe background --for 1500`, tap the field, and type again. If the keys still don't reach the field, it says to start the app again with `loupe reload`.
+
 - **On iOS in landscape, the keyboard's nodes have the frames where the keyboard shows.** XCUITest gives the nodes of the keyboard's window in portrait, though the screen is in landscape (seen on iOS 18.5). So `ui` put the keys and the keyboard's own buttons off the screen, and `tap --label` on one of them said that it wasn't on the screen. Now loupe turns that window's nodes into the screen's coordinates. `check` and `tap` now see the keyboard in landscape as they do in portrait.
 
 - **On iOS, a message about a missing probe names the native modal case.** The `inset` warning of `check`, the warning of `measure`, and the error of `insets` said only "Render <LoupeProbe /> in the app". But on a route that the app shows as a native modal, the app has a probe, and the modal hides it from the tree. So an agent looked for a missing probe. Now these messages also say that the screen can be a native modal (modal, transparentModal or formSheet), and to render one more probe in the modal's screen. A web page and a screen with a probe get no such line.

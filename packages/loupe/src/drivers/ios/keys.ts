@@ -109,9 +109,12 @@ async function untilTyped(
     const after = await focusValue(runner, app)
     if (after?.value !== before) return
     if (Date.now() >= end) {
+      // A second tap leaves the field with the focus, and the keyboard as it
+      // was: in CI it lost the keys again. The keyboard shows again after
+      // the app comes back, and a new start of the app gives a new one.
       throw new LoupeError(
         'timeout',
-        `loupe typed ${characters} characters, but the field of ${app} with the keyboard focus on ${target.name} still held the same text ${TYPED_READ_MS} ms later: the keys didn't reach it. Tap the field again, then type again. A field at its maximum length takes no more text.`,
+        `loupe typed ${characters} characters, but the field of ${app} with the keyboard focus on ${target.name} still held the same text ${TYPED_READ_MS} ms later: the keys didn't reach it. Send the app to the background and back with \`loupe background --for 1500 --app ${app}\`, tap the field, then type again. If the keys still don't reach it, start the app again with \`loupe reload --app ${app}\`, go back to the field, and type again. A field at its maximum length takes no more text.`,
       )
     }
     await sleep(TYPED_READ_INTERVAL_MS)
