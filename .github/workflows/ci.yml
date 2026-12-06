@@ -226,8 +226,8 @@ jobs:
           node-version-file: .nvmrc
           cache: "pnpm"
 
-      # A new simulator boots while the job installs and builds, so the
-      # smoke run doesn't wait for the boot. The script needs no package.
+      # A new simulator boots while the job installs, so the smoke run
+      # doesn't wait for the boot. The script needs no package.
       - name: Start the simulator
         if: needs.changes.outputs.code == 'true'
         run: |
@@ -236,6 +236,13 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # The boot takes about 2 min of the runner's 3 cores. Tests that
+      # started 1 min into it took up to 3 times as long, and timed out.
+      - name: Wait for the simulator
+        if: needs.changes.outputs.code == 'true'
+        timeout-minutes: 5
+        run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b
 
       - name: Test
         if: needs.changes.outputs.code == 'true'

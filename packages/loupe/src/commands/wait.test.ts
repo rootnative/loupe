@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { run } from '../cli/run'
 import { decodePng, encodePng } from '../core/png'
 import { runCommand } from '../core/run-command'
@@ -6,11 +6,6 @@ import { TRANSIENT_RETRIES } from '../drivers/android/ui'
 import { byCommand, type FakeRun, fakeContext } from '../testing/fake-exec'
 import { recorded } from '../testing/fixtures'
 import { registry } from './index'
-
-// The still and change waits here decode screencap PNGs. On a busy machine,
-// such as a slow CI runner, a test can pass the default 5 s (CI
-// 47520609400: 3 of these timed out on macOS).
-vi.setConfig({ testTimeout: 15_000 })
 
 const ADB = 'adb -s emulator-5554'
 const SETTINGS = recorded('api-36/none/rotation-1/settings.png')
