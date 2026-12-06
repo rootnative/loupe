@@ -252,7 +252,8 @@ const KEYBOARD_LOG = [
  * can't be read gives a note, not a failed check.
  */
 function keepSimulatorLog(name, from) {
-  const seconds = Math.ceil((Date.now() - from) / 1000) + 2
+  const started = Date.now()
+  const seconds = Math.ceil((started - from) / 1000) + 2
   const read = spawnSync(
     'xcrun',
     [
@@ -276,6 +277,10 @@ function keepSimulatorLog(name, from) {
   writeFileSync(
     path.join(out, name),
     `${read.stdout ?? ''}${read.stderr ?? ''}`,
+  )
+  const lines = (read.stdout ?? '').split('\n').length - 1
+  console.log(
+    `note: the simulator log in ${name}: ${lines} lines of ${seconds} s, read in ${Date.now() - started} ms`,
   )
   if (read.status !== 0) {
     console.log(
@@ -1568,10 +1573,10 @@ try {
   // In the 4 runs where `type` lost its keys (47186932687 attempt 1,
   // 47509592366, 47558397195, 47560206747), the keyboard showed only its
   // keys: no slide-to-type intro and no suggestion bar. In each of the 30
-  // runs that passed, it showed the intro (and in run 47521755049 the
-  // suggestion bar). The note gives the state of each run. The screenshots
-  // and the log go into the artifact of a failed run, so a run that fails
-  // at another step also gives a log of a keyboard that works.
+  // runs that passed, it showed the intro. The note gives the state of each
+  // run, and the screenshots go into the artifact of a failed run.
+  const introBefore =
+    editing.ok && flat(editing.data.nodes).some(isKeyboardIntro)
   if (editing.ok) {
     console.log(
       `note: the keyboard before type: ${keyboardState(editing.data.nodes)}`,
@@ -1635,7 +1640,12 @@ try {
     keepScreen(`type-lost-${recoveries.length + 1}.png`)
   }
   const afterType = addressText()
-  keepSimulatorLog('type-keyboard.log', keyboardFrom)
+  // With the log read on each run, this step took 40 s longer (run
+  // 47638241287). So the smoke reads it only for a keyboard with no intro,
+  // or after lost keys.
+  if (recovered || !introBefore) {
+    keepSimulatorLog('type-keyboard.log', keyboardFrom)
+  }
   const typedHello =
     typed.ok &&
     typed.data.characters === 5 &&
