@@ -16,7 +16,7 @@ export const expoWarmCommand = defineCommand({
       .max(600_000)
       .optional()
       .describe(
-        `How long to wait for the bundle at most, in ms. ${DEFAULT_BUNDLE_TIMEOUT} by default: a cold bundle of a large app can take minutes.`,
+        `How long to wait at most, in ms, for the manifest, then for the bundle. ${DEFAULT_BUNDLE_TIMEOUT} by default: a cold bundle of a large app can take minutes.`,
       ),
   }),
   output: z.object({

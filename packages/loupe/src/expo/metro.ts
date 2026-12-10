@@ -174,11 +174,16 @@ export async function readMetroStatus(
   }
 }
 
-/** Reads the app from the manifest that Metro gives Expo Go on `platform`. */
+/**
+ * Reads the app from the manifest that Metro gives Expo Go on `platform`,
+ * in `timeout` ms at most. The first manifest of a cold server with an
+ * empty cache took more than 10 s (LT76).
+ */
 export async function readExpoApp(
   context: CommandContext,
   port: number,
   platform: Platform = 'android',
+  timeout = REQUEST_TIMEOUT,
 ): Promise<ExpoApp> {
   const manifest = await askMetro(
     context,
@@ -186,7 +191,7 @@ export async function readExpoApp(
       port,
       path: '/',
       what: 'the manifest',
-      timeout: REQUEST_TIMEOUT,
+      timeout,
       headers: manifestHeaders(platform),
     },
     async (response) => {
@@ -316,8 +321,8 @@ export interface WarmOptions {
 /**
  * Asks Metro for its status, the manifest and the launch bundle, as Expo
  * Go does on its first open. Then Metro has the bundle ready, and Expo Go
- * doesn't wait for a cold one. These are the first 3 of `total` progress
- * steps.
+ * doesn't wait for a cold one. `timeout` is the limit for the manifest,
+ * then for the bundle. These are the first 3 of `total` progress steps.
  */
 export async function warmExpo(
   context: CommandContext,
@@ -330,7 +335,7 @@ export async function warmExpo(
 ) {
   await readMetroStatus(context, port)
   context.progress?.({ progress: 1, total, message: 'Metro runs.' })
-  const app = await readExpoApp(context, port, platform)
+  const app = await readExpoApp(context, port, platform, timeout)
   context.progress?.({
     progress: 2,
     total,
@@ -352,9 +357,10 @@ async function expoAppOrNone(
   context: CommandContext,
   port: number,
   platform: Platform,
+  timeout: number,
 ): Promise<ExpoApp | undefined> {
   try {
-    return await readExpoApp(context, port, platform)
+    return await readExpoApp(context, port, platform, timeout)
   } catch (error) {
     if (error instanceof LoupeError && error.code === 'unsupported') {
       return undefined
@@ -376,6 +382,7 @@ export interface MetroWarmOptions {
  * server of the Expo CLI: Expo Go or a development build), the launch
  * bundle that it names, as `warmExpo` does. With none (React Native CLI's
  * Metro answers `/` with a page), `/<entry>.bundle` of the platform.
+ * `timeout` is the limit for the manifest, then for the bundle.
  */
 export async function warmMetro(
   context: CommandContext,
@@ -384,7 +391,7 @@ export async function warmMetro(
   const total = 3
   await readMetroStatus(context, port)
   context.progress?.({ progress: 1, total, message: 'Metro runs.' })
-  const app = await expoAppOrNone(context, port, platform)
+  const app = await expoAppOrNone(context, port, platform, timeout)
   context.progress?.({
     progress: 2,
     total,

@@ -198,6 +198,35 @@ describe('expo-warm', () => {
     })
   })
 
+  it('waits for the manifest up to the timeout of the input, not a fixed 10 s (LT76)', async () => {
+    // A cold Metro with an empty cache gave its first manifest after more
+    // than 10 s. Here the manifest never comes, so the input's limit ends it.
+    const { context } = contextWith({
+      ...metroRoutes(),
+      '/': (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason),
+          )
+        }),
+    })
+
+    const result = await runCommand(
+      registry,
+      'expo-warm',
+      { timeout: 1000 },
+      context,
+    )
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'timeout',
+        message: "Metro on port 8081 didn't give the manifest in 1 s.",
+      },
+    })
+  })
+
   it('stops with cancelled when the caller cancels during the bundle', async () => {
     const controller = new AbortController()
     const { context } = contextWith(
