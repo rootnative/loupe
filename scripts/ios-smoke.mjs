@@ -19,7 +19,8 @@
 // `drag --shot` and `pinch` give `unsupported`; `background` and
 // `foreground` switch Settings, and `open-url` opens a page in Safari;
 // `dismiss` closes its share sheet; `check` runs the rules on Safari with no
-// probe; `measure` reads a row and an element there; `sweep` checks Safari
+// probe, with no finding on Safari's own bars; `measure` reads a row and an
+// element there; `sweep` checks Safari
 // in two orientations; `theme` sets dark and light; `rotate` turns Safari to
 // landscape-right and back, gives `orientation_locked` for the home screen
 // and turns the device back, and needs `app`; `sweep --direction` needs
@@ -2133,7 +2134,33 @@ try {
     key.ok === false && key.error.code === 'unsupported',
     key.error?.code,
   )
+  // With no probe on the page, loupe can't find Safari's page, but the
+  // rules take only the nodes in its web views (LT59). The tree before the
+  // check gives the nodes outside them: Safari's own bars.
+  const tree = loupe('ui', '--device', udid, '--app', SAFARI)
+  const outsidePage = (nodes) =>
+    nodes.flatMap((node) =>
+      node.type === 'webView'
+        ? []
+        : [node, ...outsidePage(node.children ?? [])],
+    )
+  const keyOf = ({ type, label, id, frame }) =>
+    JSON.stringify([type, label, id, frame])
+  const bars = new Set(tree.ok ? outsidePage(tree.data.nodes).map(keyOf) : [])
   const checked = loupe('check', '--device', udid, '--app', SAFARI)
+  const onBars = checked.ok
+    ? checked.data.results.flatMap(({ rule, findings }) =>
+        findings
+          .filter(({ element }) => bars.has(keyOf(element)))
+          .map(({ element }) => `${rule} on ${element.id ?? element.label}`),
+      )
+    : []
+  check(
+    "check gives no finding on Safari's own bars, with no probe on the page",
+    tree.ok && bars.size > 0 && checked.ok && onBars.length === 0,
+    onBars.join('; ') ||
+      `${bars.size} nodes outside the page${tree.ok ? '' : `; ui: ${JSON.stringify(tree.error)}`}`,
+  )
   const inset = checked.ok
     ? checked.data.results.find(({ rule }) => rule === 'inset')
     : undefined

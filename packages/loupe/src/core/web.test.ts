@@ -425,18 +425,84 @@ describe('checkedPageOf', () => {
   it('gives the page and its own nodes', () => {
     const checked = checkedPageOf(chrome({ probe: probe() }), [])
 
-    expect(checked?.page.y).toBe(WEB_VIEW.y)
+    expect(checked?.page?.y).toBe(WEB_VIEW.y)
     expect(checked?.nodes).toHaveLength(1)
   })
 
-  it('gives undefined for an app, and with no page', () => {
+  it('gives undefined for an app', () => {
+    expect(
+      checkedPageOf({ ...chrome({}), app: 'host.exp.exponent' }, []),
+    ).toBeUndefined()
+  })
+
+  it("gives no node of the browser's own when the tree has no page", () => {
     const warnings: string[] = []
 
-    expect(
-      checkedPageOf({ ...chrome({}), app: 'host.exp.exponent' }, warnings),
-    ).toBeUndefined()
-    expect(checkedPageOf(chrome({ page: false }), warnings)).toBeUndefined()
+    expect(checkedPageOf(chrome({ page: false }), warnings)).toEqual({
+      nodes: [],
+    })
     expect(warnings).toHaveLength(1)
+  })
+
+  it("says so when it finds the page's frame but no page in the tree", () => {
+    const warnings: string[] = []
+    const screen = chrome({ probe: probe() })
+    const noPage = {
+      ...screen,
+      nodes: [node('android.widget.FrameLayout', WEB_VIEW)],
+    }
+
+    expect(checkedPageOf(noPage, warnings)).toEqual({
+      page: expect.objectContaining({ y: WEB_VIEW.y }),
+      nodes: [],
+    })
+    expect(warnings).toEqual([
+      expect.stringContaining('the rules checked nothing'),
+    ])
+  })
+
+  // Safari's tree with no probe on the page (recorder round 12): each web
+  // view has the frame of the whole screen, so loupe can't find the page,
+  // and its bars are small buttons outside the web views.
+  it("gives a Safari page with no probe its own nodes, with no Safari's bar", () => {
+    const whole = { x: 0, y: 0, width: 402, height: 874 }
+    const link = {
+      type: 'link',
+      label: 'Learn more…',
+      clickable: true as const,
+      frame: { x: 24, y: 300, width: 99, height: 20 },
+    }
+    const share = {
+      type: 'button',
+      label: 'Share',
+      id: 'ShareButton',
+      clickable: true as const,
+      frame: { x: 189, y: 820, width: 24, height: 36 },
+    }
+    const warnings: string[] = []
+    const checked = checkedPageOf(
+      {
+        display: {
+          ...PORTRAIT,
+          size: { width: 402, height: 874 },
+          scale: 3,
+          unit: 'pt',
+        },
+        app: 'com.apple.mobilesafari',
+        nodes: [
+          node('window', whole, [
+            node(SAFARI_PAGE, whole, [node(SAFARI_PAGE, whole, [link])]),
+            node('other', whole, [share]),
+          ]),
+        ],
+      },
+      warnings,
+    )
+
+    expect(checked).toEqual({ nodes: [link] })
+    expect(warnings).toEqual([
+      expect.stringContaining("loupe can't find the page on the screen"),
+    ])
   })
 })
 
@@ -475,7 +541,7 @@ describe('checkedPageOf of a page whose document scrolls', () => {
 
   function overflowOf(screen: WebScreen) {
     const checked = checkedPageOf(screen, [])
-    if (!checked) throw new Error('no page')
+    if (!checked?.page) throw new Error('no page')
     return checkOverflow({
       platform: 'android',
       display: screen.display,

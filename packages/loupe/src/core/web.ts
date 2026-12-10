@@ -389,27 +389,32 @@ function inPageScroll(
 
 /** A web page as the rules see it: its frame, and its own nodes. */
 export interface CheckedPage {
-  page: Rect
+  /** Left out when loupe can't find the page: the rules take the screen. */
+  page?: Rect
   nodes: UiNode[]
 }
 
 /**
- * The page of a web target for the rules. Undefined for an app, and when
- * loupe can't find the page or its nodes; then `warnings` says why, and
- * the rules take the whole screen.
+ * The page of a web target for the rules; undefined for an app. The rules
+ * never take the browser's own nodes: they aren't the page, and its small
+ * buttons gave findings that an agent read as defects of the app. With no
+ * page frame (Safari with no probe), the rules take the page's nodes over
+ * the whole screen. With no node of the page in the tree, they get none,
+ * and the check gives no pass. `warnings` says why.
  */
 export function checkedPageOf(
   screen: WebScreen,
   warnings: string[],
 ): CheckedPage | undefined {
   const web = webPageOf(screen, warnings)
-  if (!web?.page) return undefined
+  if (!web) return undefined
   const nodes = pageNodes(screen.nodes, web.browser)
+  if (!web.page) return { nodes: nodes ?? [] }
   if (!nodes) {
     warnings.push(
-      "loupe found the page's frame, but not the page in the tree, so the rules take the whole screen, the browser's bars too.",
+      "loupe found the page's frame, but not the page in the tree, so the rules checked nothing: the browser's bars aren't the page. Wait for a text of the page, then check again.",
     )
-    return undefined
+    return { page: web.page, nodes: [] }
   }
   return {
     page: web.page,
