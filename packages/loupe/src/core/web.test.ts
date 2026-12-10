@@ -6,7 +6,9 @@ import { type ProbeReading } from './probe'
 import { type UiNode } from './ui'
 import { rectBottom } from './units'
 import { type ElementResult } from './wait'
+import { LoupeError } from './errors'
 import {
+  aimOnPage,
   browserOf,
   CHROME_PAGE,
   checkedPageOf,
@@ -370,6 +372,105 @@ describe('selectorNodes', () => {
     expect(selectorNodes(screen, { by: 'label', value: 'Missing' })).toEqual({
       nodes: screen.nodes,
     })
+  })
+})
+
+// Safari in portrait with no probe on the page (recorder round 13): its own
+// bar starts at 748 pt, under a page that ends at 740 pt.
+describe('aimOnPage', () => {
+  const whole = { x: 0, y: 0, width: 402, height: 874 }
+  const own = (
+    type: string,
+    label: string,
+    [x, y, width, height]: [number, number, number, number],
+  ): UiNode => ({ type, label, frame: { x, y, width, height } })
+  const BARS = [
+    own('button', 'Page Menu', [28, 748, 50.33, 45]),
+    own('textField', 'Address', [166.67, 760.33, 69, 20.33]),
+    own('toolbar', 'Toolbar', [0, 796, 402, 44]),
+    own('button', 'Tabs', [342, 796, 60, 44]),
+  ]
+  const card = (y: number): UiNode => ({
+    type: 'link',
+    label: 'Card',
+    clickable: true,
+    frame: { x: 16, y, width: 160, height: 45 },
+  })
+  function safari(page: UiNode[]): WebScreen {
+    return {
+      display: {
+        ...PORTRAIT,
+        size: { width: 402, height: 874 },
+        scale: 3,
+        unit: 'pt',
+      },
+      app: 'com.apple.mobilesafari',
+      nodes: [
+        node('window', whole, [
+          node(SAFARI_PAGE, whole, page),
+          node('other', whole, BARS),
+        ]),
+      ],
+    }
+  }
+  const aim = (screen: WebScreen, label = 'Card') => {
+    const found = findElement(
+      screen.nodes,
+      { by: 'label', value: label },
+      screen.display.size,
+    )
+    return { found, aimed: () => aimOnPage(screen, found, undefined) }
+  }
+
+  it('keeps the point of an element that a touch reaches', () => {
+    expect(aim(safari([card(300)])).aimed().point).toEqual({
+      x: 96,
+      y: 322.5,
+    })
+  })
+
+  it("aims at the part of an element above Safari's bar", () => {
+    expect(aim(safari([card(720)])).aimed().point).toEqual({ x: 96, y: 734 })
+  })
+
+  it("refuses an element under Safari's bar", () => {
+    const { aimed } = aim(safari([card(748)]))
+
+    expect(aimed).toThrow(LoupeError)
+    expect(() => aimed()).toThrow(
+      'label "Card" is on the screen, but Safari\'s own bars cover it, so a touch there reaches Safari, not the page. Scroll it into view with scroll-to, then try again.',
+    )
+  })
+
+  it("keeps the point of the browser's own element, and in an app", () => {
+    const screen = safari([])
+    const { found } = aim(screen, 'Tabs')
+
+    expect(aimOnPage(screen, found, 'safari')).toBe(found)
+    expect(
+      aimOnPage({ ...screen, app: 'com.example.app' }, found, undefined),
+    ).toBe(found)
+  })
+
+  it('aims inside the page frame that Chrome and the probe give', () => {
+    const cut = {
+      type: 'android.widget.Button',
+      label: 'Card',
+      clickable: true as const,
+      frame: { x: 16, y: WEB_VIEW.y - 20, width: 160, height: 60 },
+    }
+    const screen = {
+      ...chrome({ probe: probe() }),
+      nodes: [
+        node('android.widget.FrameLayout', WEB_VIEW, [
+          node(CHROME_PAGE, WEB_VIEW, [cut]),
+        ]),
+      ],
+    }
+
+    const { point } = aim(screen).aimed()
+    expect(point.x).toBe(96)
+    expect(point.y).toBeCloseTo(WEB_VIEW.y + 20)
   })
 })
 

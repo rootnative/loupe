@@ -354,7 +354,7 @@ to do. The codes:
 | `tool_failed` | adb or Metro failed. Read the message: for a bundle, it gives Metro's error. |
 | `app_not_in_front` | Another app or a dialog is in front. Run `dismiss` for a dialog or a sheet, or `foreground` for the app. |
 | `not_idle` | The screen didn't keep still long enough to read it. Run `wait` with `still`, then try again. An animation that never stops, or a long one, keeps a screen from loupe: take a screenshot, wait until it ends, or open another route. On iOS, a Mac that is too busy can also give no screenshot in time: loupe tries once more, then gives this code. Wait until the Mac is less busy. |
-| `element_not_found` | Run `ui`, find the element, and give its exact text, label, hint (the placeholder of an empty field), or id. |
+| `element_not_found` | Run `ui`, find the element, and give its exact text, label, hint (the placeholder of an empty field), or id. When the message says that the element is off the screen or under the browser's bars, run `scroll-to` first. |
 | `element_ambiguous` | More than one element matches. Give its `id`. |
 | `orientation_locked` | The app sets its own orientation. Check the orientations it allows. |
 | `timeout` | The screen didn't get there in time. The message says whether the action ran. When adb itself timed out, the message says how to move to a second adb server: tell the user, because the MCP server needs their reconnect. |

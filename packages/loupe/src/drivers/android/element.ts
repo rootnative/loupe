@@ -1,12 +1,13 @@
 import { type Aim, findElement, type TouchTarget } from '../../core/element'
-import { selectorNodes } from '../../core/web'
+import { aimOnPage, selectorNodes } from '../../core/web'
 import { type AndroidTarget } from './devices'
 import { readAndroidUi } from './ui'
 
 /**
  * The point to touch: the one in the input, or the centre of the element
- * that the `ui` tree shows for the selector, on a web page the page's own
- * first (`selectorNodes`). Reading the tree runs the foreground guard (see
+ * that the `ui` tree shows for the selector. On a web page, the page's own
+ * element first (`selectorNodes`), and only its part where a touch reaches
+ * the page (`aimOnPage`). Reading the tree runs the foreground guard (see
  * `readAndroidUi`).
  */
 export async function aimAndroid(
@@ -16,6 +17,7 @@ export async function aimAndroid(
 ): Promise<Aim> {
   if (touchTarget.point) return { point: touchTarget.point }
   const ui = await readAndroidUi(target, app)
-  const { nodes } = selectorNodes(ui, touchTarget.selector)
-  return findElement(nodes, touchTarget.selector, ui.display.size)
+  const { nodes, browser } = selectorNodes(ui, touchTarget.selector)
+  const found = findElement(nodes, touchTarget.selector, ui.display.size)
+  return aimOnPage(ui, found, browser)
 }

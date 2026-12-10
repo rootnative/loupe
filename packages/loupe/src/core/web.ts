@@ -4,17 +4,19 @@ import {
   describeElement,
   type Element,
   elementsOnScreen,
+  type FoundElement,
   type Selector,
 } from './element'
 import { LoupeError } from './errors'
 import { NO_INSETS } from './insets'
 import { type PageLink, type ProbeReading, type ProbeReport } from './probe'
-import { rectSchema, type UiNode } from './ui'
+import { isScrollIndicator, rectSchema, type UiNode } from './ui'
 import {
   type Insets,
   intersection,
   type Rect,
   rectBottom,
+  rectCentre,
   rectRight,
   round2,
   type Size,
@@ -351,6 +353,81 @@ export function selectorNodes(
   return elementsOnScreen(screen.nodes, selector, size).length > 0
     ? { nodes: screen.nodes, browser }
     : { nodes: screen.nodes }
+}
+
+/**
+ * The elements of the browser itself: outside its page, with text, a label
+ * or a touch, and not a scroll bar.
+ */
+function* browserElements(
+  nodes: readonly UiNode[],
+  browser: Browser,
+  parent?: UiNode,
+): Generator<UiNode> {
+  const platform = browser === 'safari' ? 'ios' : 'android'
+  for (const node of nodes) {
+    if (isPageNode(node, browser)) continue
+    const { width, height } = node.frame
+    const seen = Boolean(node.text || node.label || node.clickable)
+    if (
+      seen &&
+      width > 0 &&
+      height > 0 &&
+      !isScrollIndicator(node, platform, parent)
+    ) {
+      yield node
+    }
+    yield* browserElements(node.children ?? [], browser, node)
+  }
+}
+
+/**
+ * The part of the screen where a touch reaches the page: the page's frame.
+ * With none (Safari with no probe), the screen with no band of the
+ * browser's own bars: the band at the bottom starts at the highest element
+ * of the browser in the lower half, and the band at the top ends at the
+ * lowest one in the upper half (recorder round 13: Safari's bar from 748 pt,
+ * under a page that ends at 740 pt).
+ */
+function touchArea(screen: WebScreen, browser: Browser): Rect {
+  const page = webPageOf(screen, [])?.page
+  if (page) return page
+  const { width, height } = screen.display.size
+  let top = 0
+  let bottom = height
+  for (const { frame } of browserElements(screen.nodes, browser)) {
+    if (frame.y + frame.height / 2 < height / 2) {
+      top = Math.max(top, rectBottom(frame))
+    } else {
+      bottom = Math.min(bottom, frame.y)
+    }
+  }
+  return { x: 0, y: top, width, height: Math.max(0, bottom - top) }
+}
+
+/**
+ * The point to touch an element of a web page: the centre of its part where
+ * a touch reaches the page (`touchArea`). An element of the browser itself
+ * (`own`) keeps its point. With no part there, it throws: a touch would
+ * reach the browser's bar (Safari's address field took the tap of a card
+ * under it).
+ */
+export function aimOnPage(
+  screen: WebScreen,
+  found: FoundElement,
+  own: Browser | undefined,
+): FoundElement {
+  const browser = browserOf(screen.app)
+  if (browser === undefined || own !== undefined) return found
+  const part = intersection(found.element.frame, touchArea(screen, browser))
+  if (part && part.width > 0 && part.height > 0) {
+    return { ...found, point: rectCentre(part) }
+  }
+  const name = BROWSER_NAMES[browser]
+  throw new LoupeError(
+    'element_not_found',
+    `${describeElement(found.element)} is on the screen, but ${name}'s own bars cover it, so a touch there reaches ${name}, not the page. Scroll it into view with scroll-to, then try again.`,
+  )
 }
 
 /**
