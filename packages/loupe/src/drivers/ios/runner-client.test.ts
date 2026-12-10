@@ -191,7 +191,7 @@ describe('connectRunner', () => {
   })
 
   it('fails with app_not_in_front, marked as stopped, when the app ends during the read', async () => {
-    // Expo Go crashed after a link (LT78).
+    // Expo Go crashed after a link.
     const client = await connected((request, socket) => {
       send(socket, {
         id: request.id,

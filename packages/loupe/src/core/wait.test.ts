@@ -231,7 +231,7 @@ describe('waitForElement', () => {
     ).rejects.toMatchObject({ code: 'tool_failed' })
   })
 
-  describe('an app that stops (LT78)', () => {
+  describe('an app that stops', () => {
     const stopped = new LoupeError(
       'app_not_in_front',
       "host.exp.Exponent isn't in front of iPhone 16 Pro: its state is notRunning. Open it, then try again.",

@@ -181,7 +181,7 @@ describe('captureIos', () => {
   })
 })
 
-describe('captureIos with an image 1 px short (LT74)', () => {
+describe('captureIos with an image 1 px short', () => {
   // The iPhone 16 simulator gave 1178 px for its 1179 px wide screen. A
   // small screen stands for it here: 33 × 50 pt at 3 px per pt is 99 × 150
   // px, and the image is 98 px wide. Each column has its own red.

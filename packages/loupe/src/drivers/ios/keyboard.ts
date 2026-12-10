@@ -13,7 +13,7 @@ function flat(nodes: readonly UiNode[]): UiNode[] {
 
 /**
  * The warning when a field has the keyboard focus but no keyboard shows on
- * the screen (LT72). With "Connect Hardware Keyboard" on, the simulator
+ * the screen. With "Connect Hardware Keyboard" on, the simulator
  * keeps its keyboard below the screen: iOS 18.6 gave a `keyboard` node at
  * (0, 946, 402, 233) on a screen 874 pt tall. loupe reads the tree only
  * when a field has the focus. A read that fails gives no warning.

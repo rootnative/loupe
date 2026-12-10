@@ -41,7 +41,7 @@ export class LoupeError extends Error {
   /**
    * True when the app under test doesn't run: XCUITest lost its connection
    * to it, or its state is `notRunning`. A wait that read the app's screen
-   * before doesn't go past it: the app can have crashed (LT78).
+   * before doesn't go past it: the app can have crashed.
    */
   readonly stopped: boolean
 

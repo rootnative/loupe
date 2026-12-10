@@ -47,10 +47,10 @@ function printedBy(text: string): string {
 /**
  * Checks the answer of `am start -W`, after the "no app takes it" case.
  * "Status: timeout" isn't a failure: Android took the intent, but the
- * activity didn't end its start within Android's wait, as on a busy device
- * (LT68). For it, this gives a warning. Each other answer with no "Status:
- * ok" throws, with its "Error:" line, else with its status and what it
- * printed.
+ * activity didn't end its start within Android's wait, as on a busy
+ * device. For it, this gives a warning. Each other answer with no
+ * "Status: ok" throws, with its "Error:" line, else with its status and
+ * what it printed.
  */
 export function checkAmStart(
   target: AndroidTarget,

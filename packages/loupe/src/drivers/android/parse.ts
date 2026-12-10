@@ -137,7 +137,7 @@ function displayBlock(text: string, displayId: number): string | undefined {
 /**
  * A window as `dumpsys window` names it: `Window{<hash> u<user> <title>}`.
  * Some devices add the window's surface after it: a Nokia C32 (Android 13)
- * gives `Window{…}-[Surface(name=*Title#105423)/@0xd7313b7]` (LT70).
+ * gives `Window{…}-[Surface(name=*Title#105423)/@0xd7313b7]`.
  */
 const WINDOW_NAME = String.raw`Window\{(\S+) u\d+ (.+)\}(?:-\[.*\])?`
 

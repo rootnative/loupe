@@ -215,7 +215,7 @@ describe('describeElement', () => {
   })
 })
 
-describe('screenAboveKeyboard (LT73)', () => {
+describe('screenAboveKeyboard', () => {
   const PHONE = { width: 402, height: 874 }
   const bar = {
     type: 'other',
@@ -248,7 +248,7 @@ describe('screenAboveKeyboard (LT73)', () => {
 
   it('gives the whole screen with no keyboard, or one below the screen', () => {
     expect(screenAboveKeyboard([window()], PHONE)).toEqual(PHONE)
-    // LT72: "Connect Hardware Keyboard" on, iOS 18.6.
+    // "Connect Hardware Keyboard" on, iOS 18.6.
     expect(screenAboveKeyboard([window(keys(946))], PHONE)).toEqual(PHONE)
   })
 })

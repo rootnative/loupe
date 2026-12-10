@@ -263,7 +263,7 @@ describe('parseWindowDisplays', () => {
     ].join('\n')
 
   it('reads the focus with the surface after the window, as a Nokia C32 gives it', () => {
-    // LT70: the line of the phone (Android 13), in the record of the point.
+    // The line that the phone gave (Android 13).
     const line =
       'mCurrentFocus=Window{7fe7dde u0 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity}-[Surface(name=*Title#105423)/@0xd7313b7]'
 
@@ -502,7 +502,7 @@ describe('parseWindowList', () => {
   })
 
   it('reads a window with the surface after it in its header', () => {
-    // LT70: written by hand. The Nokia C32 gives its focus in this form,
+    // Written by hand. The Nokia C32 gives its focus in this form,
     // and Android names a window the same way in both dumps; no dump of
     // its windows was kept.
     const text = [

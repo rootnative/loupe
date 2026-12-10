@@ -455,7 +455,7 @@ describe('the wait options of the actions', () => {
     expect(calls.some((call) => call.args.includes('input_method'))).toBe(false)
   })
 
-  describe('the soft keyboard after tap --wait-still (LT71)', () => {
+  describe('the soft keyboard after tap --wait-still', () => {
     // The smoke run's keyboard on API 36 (CI 47553623379), and the same
     // dump with the keys hidden, as an emulator with a hardware keyboard
     // gave it.

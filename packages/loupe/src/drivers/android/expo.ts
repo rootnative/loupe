@@ -227,7 +227,7 @@ export async function showInExpoGo(
         } else if (!ui.probe?.report && !hasAppContent(ui.nodes, 'android')) {
           // Expo Go's blank screen while the app's JavaScript loads: an open
           // now would start the load again. A slow emulator took more than
-          // the 20 s between opens, 5 times in a row (LT77).
+          // the 20 s between opens, 5 times in a row.
           loading = true
           last = 'a screen with no text, label or touch yet'
         } else if (!ui.probe?.report && (expectProbe || sawProbe)) {

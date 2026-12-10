@@ -251,7 +251,7 @@ describe('whileInFront while no window has the focus', () => {
   })
 })
 
-describe('whileInFront, with a focus line in another form (LT70)', () => {
+describe('whileInFront, with a focus line in another form', () => {
   const unknown = 'mCurrentFocus=WindowState{7fe7dde u0 com.android.settings}'
 
   it('takes on a phone that gives the surface after the window', async () => {

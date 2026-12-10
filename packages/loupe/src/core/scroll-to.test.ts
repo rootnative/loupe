@@ -50,7 +50,7 @@ describe('scrollTo', () => {
   })
 })
 
-describe('scrollTo with the keyboard on the screen (LT73)', () => {
+describe('scrollTo with the keyboard on the screen', () => {
   const SCREEN = { x: 0, y: 0, width: 402, height: 874 }
   const DISPLAY = {
     orientation: 'portrait' as const,

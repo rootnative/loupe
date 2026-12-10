@@ -199,7 +199,7 @@ const keyboardTree = () =>
     }
   ).tree
 
-describe('aimIos with the keyboard on the screen (LT73)', () => {
+describe('aimIos with the keyboard on the screen', () => {
   const aimAt = async (id: string) => {
     const { runner } = fakeRunner({
       display: PORTRAIT,

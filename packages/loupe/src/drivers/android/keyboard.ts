@@ -5,7 +5,7 @@ import { parseSoftKeyboard } from './parse'
 
 /**
  * The warning when Android asked the soft keyboard to show, but the
- * keyboard shows no keys (LT71). An emulator that started with
+ * keyboard shows no keys. An emulator that started with
  * `-no-window` listed a hardware keyboard in `dumpsys input`, and Gboard
  * showed no keys until `show_ime_with_hard_keyboard` was 1. A read that
  * fails gives no warning.

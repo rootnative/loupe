@@ -116,7 +116,7 @@ const SNAPSHOT_TIMED_OUT = /Timed out snapshotting/
 /**
  * XCUITest's error when the app's process ends while the runner reads it:
  * "Failed to get matching snapshot: Lost connection to the application
- * (pid …)". Expo Go gave it when it crashed after a link (LT78).
+ * (pid …)". Expo Go gave it when it crashed after a link.
  */
 const LOST_APP = /Lost connection to the application/
 

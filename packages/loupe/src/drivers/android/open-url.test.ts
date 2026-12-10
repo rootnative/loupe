@@ -131,7 +131,7 @@ describe('openUrlAndroid', () => {
   })
 
   it('gives the status and the output when am start gives no "Status: ok"', async () => {
-    // A busy API 34 emulator, 2026-12-06 (LT68): am start printed this line
+    // A busy API 34 emulator, 2026-12-06: am start printed this line
     // and no status, and loupe said only "with exit code 0".
     const { target } = emulator(36, {
       [`${VIEW} 'https://example.com' ${SENDER}`]: {

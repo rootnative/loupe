@@ -401,7 +401,7 @@ describe('dismissAndroid', () => {
     expect(sent()).toEqual([])
   })
 
-  it("says that it can't read a focus line in another form (LT70)", async () => {
+  it("says that it can't read a focus line in another form", async () => {
     const line = 'mCurrentFocus=WindowState{5e7a11 u0 NotificationShade}'
     const { target, sent } = emulator(36, [dumps.main.replace(FOCUS, line)])
 
@@ -539,7 +539,7 @@ describe('dismissAndroid', () => {
     expect(sent()).toEqual(['input tap 540 1358'])
   })
 
-  describe('a queue of "isn\'t responding" dialogs (LT69)', () => {
+  describe('a queue of "isn\'t responding" dialogs', () => {
     // A busy API 34 emulator, 2026-12-06: after a tap on Wait, the next
     // dialog took the focus while loupe read the app's tree.
     const api34 = round8(34)

@@ -177,7 +177,7 @@ export async function readMetroStatus(
 /**
  * Reads the app from the manifest that Metro gives Expo Go on `platform`,
  * in `timeout` ms at most. The first manifest of a cold server with an
- * empty cache took more than 10 s (LT76).
+ * empty cache took more than 10 s.
  */
 export async function readExpoApp(
   context: CommandContext,

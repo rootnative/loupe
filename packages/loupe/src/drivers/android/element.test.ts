@@ -40,7 +40,7 @@ const permissionAt = (bounds: string) => (dump: string) =>
 
 const PERMISSION = { selector: { by: 'id', value: 'open-permission' } } as const
 
-describe('aimAndroid with the keyboard up (LT73 step 2)', () => {
+describe('aimAndroid with the keyboard up', () => {
   it('aims at an element above the keyboard as before', async () => {
     const aim = await aimAndroid(await emulator(), PERMISSION, EXPO_GO)
 

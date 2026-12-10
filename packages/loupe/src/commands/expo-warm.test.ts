@@ -198,7 +198,7 @@ describe('expo-warm', () => {
     })
   })
 
-  it('waits for the manifest up to the timeout of the input, not a fixed 10 s (LT76)', async () => {
+  it('waits for the manifest up to the timeout of the input, not a fixed 10 s', async () => {
     // A cold Metro with an empty cache gave its first manifest after more
     // than 10 s. Here the manifest never comes, so the input's limit ends it.
     const { context } = contextWith({

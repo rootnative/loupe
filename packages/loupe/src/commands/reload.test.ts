@@ -110,7 +110,7 @@ describe('reload', () => {
   })
 
   it("takes a start past Android's wait as started, and waits for the app", async () => {
-    // Modelled on what am start prints after Android's wait ran out (LT68).
+    // Modelled on what am start prints after Android's wait ran out.
     const late = (call: FakeCall) =>
       call.args.includes('am') && call.args.includes('start')
         ? {

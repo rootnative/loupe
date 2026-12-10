@@ -244,8 +244,8 @@ const INPUT_ASSISTANT = 'SystemInputAssistantView'
  * suggestions over them as `SystemInputAssistantView`: round 11 gave the bar
  * from 538 pt and the keys from 583 pt, on a screen 874 pt tall. Each of
  * them hides the app. Android's tree has no keyboard: its frame comes from
- * the window manager (`keyboard`). The whole screen when no keyboard shows
- * (LT73).
+ * the window manager (`keyboard`). The whole screen when no keyboard
+ * shows.
  */
 export function screenAboveKeyboard(
   nodes: readonly UiNode[],

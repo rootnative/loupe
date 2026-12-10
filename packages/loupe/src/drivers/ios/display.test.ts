@@ -151,7 +151,7 @@ describe('readIosDisplay', () => {
     },
   )
 
-  it("marks an app that doesn't run as stopped (LT78)", async () => {
+  it("marks an app that doesn't run as stopped", async () => {
     const { runner } = displayRunner({
       ...recordedDisplay('5-home-landscapeLeft', SAFARI),
       state: 'notRunning',

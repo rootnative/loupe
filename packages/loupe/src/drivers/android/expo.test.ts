@@ -95,11 +95,11 @@ describe('showInExpoGo', () => {
   })
 })
 
-describe('showInExpoGo while the app loads (LT77)', () => {
+describe('showInExpoGo while the app loads', () => {
   // Expo Go's white screen while a cold load of the app's JavaScript runs:
   // no progress bar, no text, no label, no touch. Written by hand in the
-  // form of the recorded dumps; the device check of the record kept only a
-  // screenshot of it.
+  // form of the recorded dumps; the device check kept only a screenshot
+  // of it.
   const blank = {
     stdout:
       `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">` +

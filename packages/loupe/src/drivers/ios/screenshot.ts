@@ -36,7 +36,7 @@ export async function requestScreenshot(runner: RunnerClient): Promise<Buffer> {
 /**
  * How far a screenshot can differ from the screen's size on each axis, in
  * px. The iPhone 16 simulator (393 pt at 3 px per pt, so 1179 px) gave
- * 1178 px wide images on an Intel Mac (LT74). A screenshot in the other
+ * 1178 px wide images on an Intel Mac. A screenshot in the other
  * pixel order differs by far more.
  */
 const NEAR_PX = 1

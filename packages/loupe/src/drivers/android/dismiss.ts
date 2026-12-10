@@ -196,7 +196,7 @@ async function topOverlay(
  * a full-screen node with a label and a touch. A screen that never keeps
  * still can't be read, so loupe sends no key and says why. When another
  * window takes the focus during the read, such as the next "isn't
- * responding" dialog, loupe reads the screen again (LT69).
+ * responding" dialog, loupe reads the screen again.
  */
 async function appFront(target: AndroidTarget, app: string): Promise<Front> {
   try {
