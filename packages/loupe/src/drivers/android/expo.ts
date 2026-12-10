@@ -141,11 +141,13 @@ export async function probeRouteInExpoGo(
 /**
  * Opens the link in Expo Go and waits until the app shows. On the way it
  * closes Expo Go's onboarding sheet and developer menu, and opens the link
- * again when the app isn't there 20 s after an open. With the probe, the
- * app shows when the probe does, on the route. With no probe, it shows when
- * the screen has text, a label or a touch, keeps still, and a read after
- * that still finds no Expo Go screen. An "isn't responding" dialog
- * in front gives `app_not_in_front`, which points to `loupe dismiss`.
+ * again when the app isn't there 20 s after an open: not while Expo Go
+ * shows its loading screen or a blank one, which a new open would start
+ * again. With the probe, the app shows when the probe does, on the route.
+ * With no probe, it shows when the screen has text, a label or a touch,
+ * keeps still, and a read after that still finds no Expo Go screen. An
+ * "isn't responding" dialog in front gives `app_not_in_front`, which
+ * points to `loupe dismiss`.
  */
 export async function showInExpoGo(
   target: AndroidTarget,
@@ -177,12 +179,16 @@ export async function showInExpoGo(
   let routeOpens = 0
   let restartedFrom: string | undefined
 
+  // The last read found Expo Go's loading screen, or a blank one.
+  let loading = false
+
   while (Date.now() - start < timeout) {
     throwIfCancelled(target.signal)
     let inExperience = false
     let appShows = false
     otherRoute = undefined
     moving = false
+    loading = false
 
     try {
       const { focus } = await readWindowDisplay(target)
@@ -216,13 +222,18 @@ export async function showInExpoGo(
           closed.push(screen)
           last = `Expo Go's ${screen === 'onboarding' ? 'onboarding sheet' : 'developer menu'}`
         } else if (screen === 'loading') {
+          loading = true
           last = "Expo Go's loading screen"
+        } else if (!ui.probe?.report && !hasAppContent(ui.nodes, 'android')) {
+          // Expo Go's blank screen while the app's JavaScript loads: an open
+          // now would start the load again. A slow emulator took more than
+          // the 20 s between opens, 5 times in a row (LT77).
+          loading = true
+          last = 'a screen with no text, label or touch yet'
         } else if (!ui.probe?.report && (expectProbe || sawProbe)) {
           // A splash screen of the app can come before the app's probe.
           appShows = true
           last = 'the app with no probe yet'
-        } else if (!ui.probe?.report && !hasAppContent(ui.nodes, 'android')) {
-          last = 'a screen with no text, label or touch yet'
         } else if (!ui.probe?.report) {
           appShows = true
           const remaining = Math.max(0, timeout - (Date.now() - start))
@@ -304,9 +315,12 @@ export async function showInExpoGo(
       `Expo Go shows a screen after loupe opened ${link}, but it didn't keep still in ${Math.round(timeout / 1000)} s, and the app has no probe, so loupe can't tell that the app has shown. An animation that never stops, or a long one, can cause this. Take a screenshot to see the screen, wait until the animation ends, or open a route with no such animation.`,
     )
   }
+  const stillLoading = loading
+    ? ' The app can still be loading its JavaScript: on a slow machine, a cold load can take minutes. Give a longer timeout.'
+    : ''
   throw new LoupeError(
     'timeout',
-    `Expo Go didn't show the app in ${Math.round(timeout / 1000)} s after loupe opened ${link} (${opens === 1 ? 'once' : `${opens} times`}). The last read: ${last}.${otherRouteAdvice(otherRoute, route, restartedFrom)}`,
+    `Expo Go didn't show the app in ${Math.round(timeout / 1000)} s after loupe opened ${link} (${opens === 1 ? 'once' : `${opens} times`}). The last read: ${last}.${stillLoading}${otherRouteAdvice(otherRoute, route, restartedFrom)}`,
   )
 }
 

@@ -234,7 +234,7 @@ describe('expo-open', () => {
       error: {
         code: 'timeout',
         message:
-          "Expo Go didn't show the app in 1 s after loupe opened exp://127.0.0.1:8081 (once). The last read: Expo Go's loading screen.",
+          "Expo Go didn't show the app in 1 s after loupe opened exp://127.0.0.1:8081 (once). The last read: Expo Go's loading screen. The app can still be loading its JavaScript: on a slow machine, a cold load can take minutes. Give a longer timeout.",
       },
     })
   })

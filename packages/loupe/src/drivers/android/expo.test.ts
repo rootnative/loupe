@@ -95,6 +95,96 @@ describe('showInExpoGo', () => {
   })
 })
 
+describe('showInExpoGo while the app loads (LT77)', () => {
+  // Expo Go's white screen while a cold load of the app's JavaScript runs:
+  // no progress bar, no text, no label, no touch. Written by hand in the
+  // form of the recorded dumps; the device check of the record kept only a
+  // screenshot of it.
+  const blank = {
+    stdout:
+      `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">` +
+      `<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="host.exp.exponent" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]" drawing-order="0" hint="" />` +
+      `</hierarchy>UI hierchary dumped to: /dev/tty`,
+  }
+  const shown = recorded('api-36/expo/open/shown.ui-tty.txt')
+
+  function emulator(dumps: unknown[]) {
+    const table = byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [`${ADB} shell dumpsys window displays`]: recorded(DISPLAYS),
+      [`${ADB} exec-out uiautomator dump /dev/tty`]: dumps as never,
+    })
+    const { context, calls } = fakeContext((call) =>
+      call.args.includes('am')
+        ? recorded('api-36/extra/am-start-https.txt')
+        : table(call),
+    )
+    const opens = () => calls.filter((call) => call.args.includes('am'))
+    return { target: () => selectAndroidDevice(context), opens }
+  }
+
+  it('waits through the blank screen with no new open, when the app had a probe', async () => {
+    const { target, opens } = emulator([blank, blank, blank, shown])
+
+    const result = await showInExpoGo(await target(), {
+      link: 'exp://127.0.0.1:8081/--/appstate',
+      route: '/appstate',
+      timeout: 10_000,
+      openAgain: 0,
+      probe: true,
+    })
+
+    expect(result).toMatchObject({ opens: 1, reopens: [] })
+    expect(result.probe?.route).toBe('/appstate')
+    expect(opens()).toHaveLength(1)
+  })
+
+  it('says that the app can still be loading when the time runs out', async () => {
+    const { target, opens } = emulator([blank])
+
+    await expect(
+      showInExpoGo(await target(), {
+        link: 'exp://127.0.0.1:8081/--/appstate',
+        route: '/appstate',
+        timeout: 1200,
+        openAgain: 0,
+        probe: true,
+      }),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message:
+        "Expo Go didn't show the app in 1 s after loupe opened exp://127.0.0.1:8081/--/appstate (once). The last read: a screen with no text, label or touch yet. The app can still be loading its JavaScript: on a slow machine, a cold load can take minutes. Give a longer timeout.",
+    })
+    expect(opens()).toHaveLength(1)
+  })
+
+  it('still opens again for a screen of the app with no probe', async () => {
+    // A screen with content and no probe, where the app had one: an error
+    // screen, for example, which a new open can clear.
+    const noProbe = {
+      stdout: String(shown.stdout).replace(
+        "content-desc='loupe:",
+        "content-desc='splash:",
+      ),
+    }
+    const { target } = emulator([noProbe, shown])
+
+    const result = await showInExpoGo(await target(), {
+      link: 'exp://127.0.0.1:8081/--/appstate',
+      route: '/appstate',
+      timeout: 10_000,
+      openAgain: 0,
+      probe: true,
+    })
+
+    expect(result).toMatchObject({
+      opens: 2,
+      reopens: ['the app with no probe yet'],
+    })
+  })
+})
+
 describe('showInExpoGo on a busy emulator', () => {
   it('goes on past one adb call over its limit, and past a tree that uiautomator fails to give', async () => {
     const displays = `${ADB} shell dumpsys window displays`
