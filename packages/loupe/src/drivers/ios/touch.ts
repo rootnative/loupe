@@ -8,6 +8,7 @@ import {
 import { pixelsOnScreen, type Touch } from '../../core/touch'
 import { type Point } from '../../core/units'
 import { type WaitInput, type Waited } from '../../core/wait'
+import { selectorNodes } from '../../core/web'
 import { type IosTarget } from '../select'
 import { readIosDisplay, requireIosApp } from './display'
 import { withRunner } from './runner'
@@ -21,8 +22,8 @@ import { screenBeforeActionIos, waitAfterActionIos } from './wait'
 
 /**
  * The point to touch: the one in the input, or the centre of the element
- * that the tree shows for the selector. Reading the tree checks that the
- * app is in front.
+ * that the tree shows for the selector, on a web page the page's own first
+ * (`selectorNodes`). Reading the tree checks that the app is in front.
  */
 export async function aimIos(
   runner: RunnerClient,
@@ -32,7 +33,8 @@ export async function aimIos(
 ): Promise<Aim> {
   if (touchTarget.point) return { point: touchTarget.point }
   const ui = await readIosUi(runner, target, app)
-  return findElement(ui.nodes, touchTarget.selector, ui.display.size)
+  const { nodes } = selectorNodes(ui, touchTarget.selector)
+  return findElement(nodes, touchTarget.selector, ui.display.size)
 }
 
 /**

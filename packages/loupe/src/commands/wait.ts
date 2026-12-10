@@ -45,7 +45,12 @@ function elementWaited(selector: Selector, result: ElementResult): Waited {
     const what = `${selector.by} ${JSON.stringify(selector.value)}`
     throw new LoupeError('timeout', sentence(noElement(what, result)))
   }
-  return { ms: result.ms, reads: result.reads, element: result.element }
+  return {
+    ms: result.ms,
+    reads: result.reads,
+    element: result.element,
+    ...(result.warnings?.length ? { warnings: result.warnings } : {}),
+  }
 }
 
 export const waitCommand = defineCommand({
@@ -124,10 +129,13 @@ export const waitCommand = defineCommand({
         : stillWaited(await waitStillIos(runner, target, inFront, options)),
     )
   },
-  format: ({ ms, frames, reads, element }) => {
+  format: ({ ms, frames, reads, element, warnings = [] }) => {
     const seconds = `${round2(ms / 1000)} s`
-    return element
+    const summary = element
       ? `${describeElement(element)} is on the screen, after ${seconds} (${reads} reads).`
       : `The screen keeps still, after ${seconds} (${frames} screenshots).`
+    return [summary, ...warnings.map((warning) => `Warning: ${warning}`)].join(
+      '\n',
+    )
   },
 })

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { checkOverflow } from './check'
 import { type DisplayState } from './display'
+import { findElement } from './element'
 import { type ProbeReading } from './probe'
 import { type UiNode } from './ui'
 import { rectBottom } from './units'
+import { type ElementResult } from './wait'
 import {
   browserOf,
   CHROME_PAGE,
@@ -14,8 +16,10 @@ import {
   pageNodes,
   pageSafeArea,
   SAFARI_PAGE,
+  selectorNodes,
   webPageOf,
   type WebScreen,
+  withBrowserWarning,
 } from './web'
 
 const SCALE = 2.625
@@ -303,6 +307,96 @@ describe('pageLinks', () => {
     ).toBeUndefined()
     expect(pageLinks(chrome({ probe: probe() }))).toBeUndefined()
     expect(pageLinks(chrome({}))).toBeUndefined()
+  })
+})
+
+// Safari's tree: the page in its web views, and its toolbar outside them,
+// with a Share of its own (recorder round 12).
+describe('selectorNodes', () => {
+  const whole = { x: 0, y: 0, width: 402, height: 874 }
+  const button = (label: string, y: number, id?: string): UiNode => ({
+    type: 'button',
+    label,
+    ...(id ? { id } : {}),
+    clickable: true,
+    frame: { x: 24, y, width: 120, height: 44 },
+  })
+  const safariShare = button('Share', 820, 'ShareButton')
+  function safari(page: UiNode[]): WebScreen {
+    return {
+      display: {
+        ...PORTRAIT,
+        size: { width: 402, height: 874 },
+        scale: 3,
+        unit: 'pt',
+      },
+      app: 'com.apple.mobilesafari',
+      nodes: [
+        node('window', whole, [
+          node(SAFARI_PAGE, whole, page),
+          node('other', whole, [safariShare, button('Address', 780)]),
+        ]),
+      ],
+    }
+  }
+  const share = { by: 'label', value: 'Share' } as const
+
+  it("takes the page's element when the browser has one with its name", () => {
+    const pageShare = button('Share', 300)
+
+    const found = selectorNodes(safari([pageShare]), share)
+
+    expect(found).not.toHaveProperty('browser')
+    expect(
+      findElement(found.nodes, share, { width: 402, height: 874 }).element,
+    ).toMatchObject({ frame: { y: 300 } })
+  })
+
+  it("takes the browser's own when the page has none, and says so", () => {
+    const found = selectorNodes(safari([button('Save', 300)]), share)
+
+    expect(found.browser).toBe('safari')
+    expect(
+      findElement(found.nodes, share, { width: 402, height: 874 }).element,
+    ).toMatchObject({ id: 'ShareButton' })
+  })
+
+  it('keeps the whole tree of an app, and of a name that nothing has', () => {
+    const screen = safari([])
+
+    expect(selectorNodes({ ...screen, app: 'com.example.app' }, share)).toEqual(
+      { nodes: screen.nodes },
+    )
+    expect(selectorNodes(screen, { by: 'label', value: 'Missing' })).toEqual({
+      nodes: screen.nodes,
+    })
+  })
+})
+
+describe('withBrowserWarning', () => {
+  const element = {
+    type: 'button',
+    label: 'Share',
+    frame: { x: 189, y: 820, width: 24, height: 36 },
+  }
+
+  it("warns that a found element is the browser's own", () => {
+    expect(withBrowserWarning({ element, ms: 5, reads: 1 }, 'safari')).toEqual({
+      element,
+      ms: 5,
+      reads: 1,
+      warnings: [
+        'label "Share" is Safari\'s own, outside the page: the page can still be loading, or have no such element. To wait for the page, wait for a text of it.',
+      ],
+    })
+  })
+
+  it("gives no warning for the page's element, nor with no element", () => {
+    const found = { element, ms: 5, reads: 1 }
+    const none: ElementResult = { ms: 5, reads: 3 }
+
+    expect(withBrowserWarning(found, undefined)).toBe(found)
+    expect(withBrowserWarning(none, 'safari')).toBe(none)
   })
 })
 

@@ -90,6 +90,10 @@ and with `@rootnative/web`.
   as its text. With the probe of this version on the page, `touch-target`
   takes the link's box from the probe. With no probe, or an older one, a
   finding on a link in Safari gets a warning that says so.
+- **The page's element first.** A text, label or id that the page and the
+  browser both have, such as "Share", names the page's element in `tap` and
+  the waits. A name that only the browser has names the browser's own, and
+  a wait for it gives a warning: the page can still be loading.
 - **`localhost` works on both.** On Android, `open-url` gives the port of a
   `localhost` link to the device (`adb reverse`).
 - **Known limits.** In Safari, `overflow` doesn't find an element that the

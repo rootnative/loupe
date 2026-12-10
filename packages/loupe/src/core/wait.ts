@@ -319,6 +319,8 @@ export interface ElementResult {
   ms: number
   /** The last error that the wait went past, for the message. */
   lastError?: LoupeError
+  /** What can make the element wrong, such as a button of the browser. */
+  warnings?: string[]
 }
 
 /** The errors that mean "not there yet": the wait goes on past them. */
@@ -439,11 +441,13 @@ export async function waitAfter(
     }
     waited.element = found.element
     waited.reads = found.reads
+    if (found.warnings?.length) waited.warnings = [...found.warnings]
   }
   if (waitStill) {
     const change = await waiters.before?.changed()
     if (change && !change.changed) {
       waited.warnings = [
+        ...(waited.warnings ?? []),
         `The screen didn't change in ${change.ms} ms after the ${action}. A busy app can act on it later, and a check now can see the screen before it. When the ${action} must change the screen, wait with waitText, waitLabel or waitId for what it shows.`,
       ]
     }

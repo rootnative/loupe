@@ -3,6 +3,7 @@ import { run } from '../cli/run'
 import { decodePng, encodePng } from '../core/png'
 import { runCommand } from '../core/run-command'
 import { TRANSIENT_RETRIES } from '../drivers/android/ui'
+import { chromeDisplays, pageServiceRuns } from '../testing/chrome'
 import { byCommand, type FakeRun, fakeContext } from '../testing/fake-exec'
 import { recorded } from '../testing/fixtures'
 import { registry } from './index'
@@ -203,6 +204,60 @@ describe('wait --text', () => {
       error: { code: 'invalid_input' },
     })
     expect(calls.some((call) => call.args.includes('screencap'))).toBe(false)
+  })
+})
+
+// The probe app's web build in Chrome on API 36 (recorder round 13): the
+// page, and Chrome's own address bar above it.
+describe('wait on a web page', () => {
+  const CHROME = 'com.android.chrome'
+  const page = () =>
+    fakeContext(
+      byCommand({
+        'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+        [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+        [`${ADB} shell dumpsys window displays`]: chromeDisplays(),
+        [`${ADB} exec-out uiautomator dump /dev/tty`]: recorded(
+          'api-36/web/rnw/second/centred-defect.ui.xml',
+        ),
+        ...pageServiceRuns(),
+      }),
+    ).context
+
+  it('finds an element of the page with no warning', async () => {
+    const result = await runCommand(
+      registry,
+      'wait',
+      { text: 'Centred title', app: CHROME, ...FAST },
+      page(),
+    )
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: { element: { text: 'Centred title' } },
+    })
+    expect(result).not.toHaveProperty('data.warnings')
+  })
+
+  it("warns when the element is the browser's own", async () => {
+    expect(
+      await runCommand(
+        registry,
+        'wait',
+        { id: 'com.android.chrome:id/url_bar', app: CHROME, ...FAST },
+        page(),
+      ),
+    ).toMatchObject({
+      ok: true,
+      data: {
+        element: { id: 'com.android.chrome:id/url_bar' },
+        warnings: [
+          expect.stringMatching(
+            /^"localhost:8081\/centred\/defect" is Chrome's own, outside the page: the page can still be loading/,
+          ),
+        ],
+      },
+    })
   })
 })
 

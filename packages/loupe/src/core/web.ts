@@ -1,5 +1,11 @@
 import { z } from 'zod'
 import { type DisplayState } from './display'
+import {
+  describeElement,
+  type Element,
+  elementsOnScreen,
+  type Selector,
+} from './element'
 import { LoupeError } from './errors'
 import { NO_INSETS } from './insets'
 import { type PageLink, type ProbeReading, type ProbeReport } from './probe'
@@ -310,6 +316,59 @@ export function pageNodes(
     })
   const page = outside(nodes)
   return found ? page : undefined
+}
+
+/** Where a selector looks on a web target. */
+export interface SelectorNodes {
+  nodes: readonly UiNode[]
+  /** The browser, when the element that the selector names is its own. */
+  browser?: Browser
+}
+
+const BROWSER_NAMES: Record<Browser, string> = {
+  chrome: 'Chrome',
+  safari: 'Safari',
+}
+
+/**
+ * The nodes in which a selector names an element: on a web target, the
+ * page's own nodes when one of them matches, because a name such as "Share"
+ * can also be a button of the browser. Else the whole tree, so a step can
+ * still use the browser's address field or share sheet; then `browser` says
+ * that the element is the browser's own.
+ */
+export function selectorNodes(
+  screen: WebScreen,
+  selector: Selector,
+): SelectorNodes {
+  const browser = browserOf(screen.app)
+  if (browser === undefined) return { nodes: screen.nodes }
+  const { size } = screen.display
+  const page = pageNodes(screen.nodes, browser)
+  if (page && elementsOnScreen(page, selector, size).length > 0) {
+    return { nodes: page }
+  }
+  return elementsOnScreen(screen.nodes, selector, size).length > 0
+    ? { nodes: screen.nodes, browser }
+    : { nodes: screen.nodes }
+}
+
+/**
+ * A wait that found an element of the browser, not of the page, gets a
+ * warning: a "Share" of Safari's toolbar passed a wait for the page's Share
+ * before the page showed.
+ */
+export function withBrowserWarning<
+  T extends { element?: Element; warnings?: string[] },
+>(result: T, browser: Browser | undefined): T {
+  if (browser === undefined || !result.element) return result
+  return {
+    ...result,
+    warnings: [
+      ...(result.warnings ?? []),
+      `${describeElement(result.element)} is ${BROWSER_NAMES[browser]}'s own, outside the page: the page can still be loading, or have no such element. To wait for the page, wait for a text of it.`,
+    ],
+  }
 }
 
 /**

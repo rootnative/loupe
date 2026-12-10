@@ -14,6 +14,7 @@ import {
   waitForStill,
   type WaitOptions,
 } from '../../core/wait'
+import { type Browser, selectorNodes, withBrowserWarning } from '../../core/web'
 import { type AndroidTarget } from './devices'
 import { readSystemInsets, type SystemInsets } from './insets'
 import { captureAndroid } from './screenshot'
@@ -76,19 +77,23 @@ export function waitStillAndroid(
 }
 
 /** Reads the tree until an element that `selector` names is on the screen. */
-export function waitForElementAndroid(
+export async function waitForElementAndroid(
   target: AndroidTarget,
   app: string | undefined,
   selector: Selector,
   options: WaitOptions,
 ): Promise<ElementResult> {
-  return waitForElement(
+  let browser: Browser | undefined
+  const result = await waitForElement(
     async () => {
       const ui = await readAndroidUi(target, app)
-      return elementsOnScreen(ui.nodes, selector, ui.display.size)[0]
+      const found = selectorNodes(ui, selector)
+      browser = found.browser
+      return elementsOnScreen(found.nodes, selector, ui.display.size)[0]
     },
     { ...options, signal: target.signal },
   )
+  return withBrowserWarning(result, browser)
 }
 
 /** The wait after an action on Android (see `waitAfter`). */
