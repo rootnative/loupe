@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+## [0.0.0-alpha.10] - 2026-12-10
+
+On a web page, the probe stays at the corner of the browser's view when the document scrolls, and it reports the box of each link that is larger than its text. So loupe keeps the right page frame after a scroll, and measures a button that is a link by its box. The probe also says when a see-through modal is in front.
+
 ### Added
 
 - **On a web page, the probe reports the box of each link that is larger than its text.** Safari's tree gives a link the frame of its text, not of its box. So a button that renders as a link, such as `<Link asChild>` around a button, looks as small as its text, and loupe's touch-target rule reported it. The report now has `links`: the `aria-label` or the text of each such link, and the width and height of its box, 200 at most, with `linksCut: true` when there are more. A link whose box is its text, such as a link in a sentence, stays out, so the label stays small on a page with many links. Native apps don't change.
@@ -74,7 +78,8 @@ No change since 0.0.0-alpha.1.
 - **`<LoupeProbe />`**. Render it once, inside your `SafeAreaProvider`. In development it gives loupe the safe-area insets, the window size, the scale, the layout direction, the colour scheme, and the `route` that you pass. It renders nothing in a release build.
 - Peer dependencies: `react` 18 or later, `react-native` 0.73 or later, and `react-native-safe-area-context` 4 or later.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.9...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.10...HEAD
+[0.0.0-alpha.10]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.10
 [0.0.0-alpha.9]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.9
 [0.0.0-alpha.8]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.8
 [0.0.0-alpha.7]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.7

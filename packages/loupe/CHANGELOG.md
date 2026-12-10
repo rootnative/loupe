@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+## [0.0.0-alpha.10] - 2026-12-10
+
+loupe gives fewer wrong answers on web pages, and holds up on a busy device. In Safari and Chrome, a page whose document scrolls keeps its frame, `touch-target` and `centred` lose false findings, and a touch by name no longer lands on the browser's own bars. The on-screen keyboard counts: `scroll-to` and a touch by name stop at it, and a `tap` with a wait warns when no keyboard shows. On a busy device, a failed read, an app that starts late, a queue of "isn't responding" dialogs and an app that stops give a retry or a clear message, not a wrong answer. On Android, `check` warns on a screen under a see-through modal.
+
 ### Added
 
 - **On Android, `check` and `sweep` warn on a screen with a see-through modal in front.** A `transparentModal` keeps the screen below it in the tree, so the rules check that screen too, also where an opaque modal covers it, and a finding can be on an element that the user can't see. Now, when the probe says that a see-through modal is in front, the check gives a warning that says so, and that an opaque modal fits the `modal` presentation. On iOS a native modal hides the screen below from the tree, so there's no warning there. It needs the probe of this version.
@@ -304,7 +308,8 @@ loupe drives an Android emulator or device, measures each screen of your app in 
 - **The device:** `devices`, `open-url`, `rotate`, `theme`, `background`, `foreground`, and `dismiss`. `dismiss` closes a system sheet, a dialog, the keyboard, or an overlay of your app.
 - **The probe:** when your app renders `<LoupeProbe />` from `@rootnative/loupe-probe`, `insets` and the rules use the app's own safe area.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.9...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.0-alpha.10...HEAD
+[0.0.0-alpha.10]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.10
 [0.0.0-alpha.9]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.9
 [0.0.0-alpha.8]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.8
 [0.0.0-alpha.7]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.0-alpha.7
