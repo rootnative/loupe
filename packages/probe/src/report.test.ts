@@ -67,6 +67,28 @@ describe('encodeProbeReport', () => {
     })
   })
 
+  it("carries each view's frame and the probe's origin, with only their own fields", () => {
+    const frame = { x: 16, y: 120, width: 84, height: 32 }
+    const slop = { top: 8, right: 8, bottom: 8, left: 8 }
+    const larger = { ...frame, z: 1 }
+    const origin = { x: 0, y: 0, width: 1 }
+
+    expect(
+      decode(
+        encodeProbeReport({
+          ...report,
+          hitSlops: [{ label: 'Send', slop, frame: larger }],
+          origin,
+        }),
+      ),
+    ).toEqual({
+      v: PROBE_FORMAT,
+      ...report,
+      hitSlops: [{ label: 'Send', slop, frame }],
+      origin: { x: 0, y: 0 },
+    })
+  })
+
   it('says that the hitSlops stopped at the limit only when they did', () => {
     const hitSlops = [
       { label: 'Chip', slop: { top: 8, right: 8, bottom: 8, left: 8 } },

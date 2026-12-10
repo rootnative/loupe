@@ -1,4 +1,9 @@
-import { type ProbeHitSlop, type ProbeInsets } from './report'
+import {
+  PROBE_PREFIX,
+  type ProbeFrame,
+  type ProbeHitSlop,
+  type ProbeInsets,
+} from './report'
 
 /** The fields of a React fiber that the walk reads. */
 interface Fiber {
@@ -6,8 +11,82 @@ interface Fiber {
   /** For a host view, its native name, such as `RCTView`. */
   type?: unknown
   memoizedProps: unknown
+  /**
+   * For a host view: on the web, its DOM element; in the New Architecture,
+   * an object whose `node` is the view's node in Fabric's tree.
+   */
+  stateNode?: unknown
   child: Fiber | null
   sibling: Fiber | null
+}
+
+/** The part of Fabric's native module, a global in the New Architecture, that the probe uses. */
+export interface FabricUIManager {
+  measureInWindow(
+    node: unknown,
+    callback: (x: number, y: number, width: number, height: number) => void,
+  ): void
+}
+
+interface DomElement {
+  getBoundingClientRect(): {
+    left: number
+    top: number
+    width: number
+    height: number
+  }
+}
+
+function isDomElement(node: object): node is DomElement {
+  return (
+    typeof (node as Partial<DomElement>).getBoundingClientRect === 'function'
+  )
+}
+
+const round2 = (value: number) => Math.round(value * 100) / 100
+
+/**
+ * A host view's frame in the window, in pt or dp; on the web, in CSS px of
+ * the browser's view. Only where a read gives it in the same call: on the
+ * web, and in the New Architecture, where Fabric measures the newest
+ * layout of the node and calls back at once. The old architecture calls
+ * back later, so there the frame is undefined, as for a view of no size.
+ */
+export function frameOf(
+  fiber: Fiber,
+  manager: FabricUIManager | undefined,
+): ProbeFrame | undefined {
+  const node = fiber.stateNode
+  if (typeof node !== 'object' || node === null) return undefined
+  let frame: ProbeFrame | undefined
+  if (isDomElement(node)) {
+    const { left, top, width, height } = node.getBoundingClientRect()
+    frame = { x: left, y: top, width, height }
+  } else if (manager && 'node' in node) {
+    manager.measureInWindow(node.node, (x, y, width, height) => {
+      frame = { x, y, width, height }
+    })
+  }
+  if (!frame || !(frame.width > 0 && frame.height > 0)) return undefined
+  return {
+    x: round2(frame.x),
+    y: round2(frame.y),
+    width: round2(frame.width),
+    height: round2(frame.height),
+  }
+}
+
+/** True for a frame with no part in a window of `size`. */
+function isOutside(
+  frame: ProbeFrame,
+  size: { width: number; height: number },
+): boolean {
+  return (
+    frame.x + frame.width <= 0 ||
+    frame.y + frame.height <= 0 ||
+    frame.x >= size.width ||
+    frame.y >= size.height
+  )
 }
 
 /** The React DevTools hook that React Native installs in development. */
@@ -147,8 +226,14 @@ function textIn(view: Fiber): string | undefined {
   return stringOf(parts.join(' ').replace(/\s+/g, ' ').trim())
 }
 
-/** The hitSlop of one host view, with the names that loupe matches. */
-function hitSlopOf(view: Fiber): ProbeHitSlop | undefined {
+/**
+ * The hitSlop of one host view, with the names that loupe matches, and its
+ * frame when the probe can measure it.
+ */
+function hitSlopOf(
+  view: Fiber,
+  manager: FabricUIManager | undefined,
+): ProbeHitSlop | undefined {
   const props = propsOf(view)
   const slop = slopOf(props.hitSlop)
   if (!slop) return undefined
@@ -157,7 +242,16 @@ function hitSlopOf(view: Fiber): ProbeHitSlop | undefined {
     stringOf(props.accessibilityLabel) ?? stringOf(props['aria-label'])
   const text = textIn(view)
   if (!id && !label && !text) return undefined
-  return { id, label, text, slop }
+  const frame = frameOf(view, manager)
+  return { id, label, text, slop, ...(frame && { frame }) }
+}
+
+/** The probe's own view, by the prefix of its label. */
+function isProbe(view: Fiber): boolean {
+  return (
+    stringOf(propsOf(view).accessibilityLabel)?.startsWith(PROBE_PREFIX) ===
+    true
+  )
 }
 
 export interface HitSlopReading {
@@ -169,38 +263,66 @@ export interface HitSlopReading {
    * `transparentModal`. Left out otherwise.
    */
   seeThrough?: true
+  /**
+   * The probe's own place in the window, in the unit of the frames. Left
+   * out when the probe can't measure itself.
+   */
+  origin?: { x: number; y: number }
+}
+
+export interface HitSlopOptions {
+  /** The app's window: a view whose frame has no part in it is left out. */
+  window?: { width: number; height: number }
+  /** Default: the global `nativeFabricUIManager` of the New Architecture. */
+  manager?: FabricUIManager
 }
 
 /**
  * The hitSlop of each host view in the app's React tree that loupe can
  * match to an element of the UI tree: by its testID, its label, or the text
- * inside it. Undefined when React Native has no DevTools hook (not in
- * development) or the walk fails: a development helper must never crash the
- * app. A stack keeps the screens of its history mounted, and their views can
- * have the names of the views in front, so the walk skips each screen of
- * react-native-screens that doesn't show.
+ * inside it, and by its frame where the probe can measure it, so two views
+ * with one name at two places both count. Undefined when React Native has
+ * no DevTools hook (not in development) or the walk fails: a development
+ * helper must never crash the app. A stack keeps the screens of its history
+ * mounted, and their views can have the names of the views in front, so the
+ * walk skips each screen of react-native-screens that doesn't show. A view
+ * outside the window, such as a row of a long list, is left out.
  */
 export function readHitSlops(
   hook: DevToolsHook | undefined = (
     globalThis as { __REACT_DEVTOOLS_GLOBAL_HOOK__?: DevToolsHook }
   ).__REACT_DEVTOOLS_GLOBAL_HOOK__,
+  {
+    window,
+    manager = (globalThis as { nativeFabricUIManager?: FabricUIManager })
+      .nativeFabricUIManager,
+  }: HitSlopOptions = {},
 ): HitSlopReading | undefined {
   try {
     if (!hook?.renderers || !hook.getFiberRoots) return undefined
     const found = new Map<string, ProbeHitSlop>()
     let seeThrough: true | undefined
+    let origin: { x: number; y: number } | undefined
     const reading = (cut: boolean): HitSlopReading => ({
       hitSlops: [...found.values()],
       cut,
       ...(seeThrough && { seeThrough }),
+      ...(origin && { origin }),
     })
     for (const rendererId of hook.renderers.keys()) {
       for (const root of hook.getFiberRoots(rendererId)) {
         for (const fiber of walk(root.current, shownChildren)) {
           if (fiber.tag !== HOST_COMPONENT) continue
           if (isSeeThroughInFront(fiber)) seeThrough = true
-          const hitSlop = hitSlopOf(fiber)
+          if (!origin && isProbe(fiber)) {
+            const frame = frameOf(fiber, manager)
+            if (frame) origin = { x: frame.x, y: frame.y }
+          }
+          const hitSlop = hitSlopOf(fiber, manager)
           if (!hitSlop) continue
+          if (hitSlop.frame && window && isOutside(hitSlop.frame, window)) {
+            continue
+          }
           const key = JSON.stringify(hitSlop)
           if (!found.has(key) && found.size >= MAX_HIT_SLOPS) {
             return reading(true)

@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- **The frame of each view with a `hitSlop`.** Views with one name and different `hitSlop`s, such as a "Send" button in three sizes, gave loupe no way to tell them apart, so its touch-target rule gave a warning, not a finding. Now the probe reports each view's `frame` in the window, and its own `origin`, so loupe can take the view whose frame is the element's. A view outside the window, such as a row of a long list, is left out. The probe measures a view only where a read gives its frame at once: in the New Architecture and on the web. In the old architecture the report has no frames, as before. Older versions of loupe ignore the new fields.
+
 ## [0.0.0-alpha.10] - 2026-12-10
 
 On a web page, the probe stays at the corner of the browser's view when the document scrolls, and it reports the box of each link that is larger than its text. So loupe keeps the right page frame after a scroll, and measures a button that is a link by its box. The probe also says when a see-through modal is in front.

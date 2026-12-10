@@ -5,6 +5,7 @@ interface TestFiber {
   tag: number
   type?: unknown
   memoizedProps: unknown
+  stateNode?: unknown
   child: TestFiber | null
   sibling: TestFiber | null
 }
@@ -222,6 +223,100 @@ describe('readHitSlops', () => {
     expect(
       labelsOf(stack([button('First'), component([button('Second')])])),
     ).toEqual(['First', 'Second'])
+  })
+
+  it('gives each view its frame, so two views with one name at two places both count', () => {
+    const send = (y: number, hitSlop: number) => ({
+      ...button('Send', hitSlop),
+      stateNode: { node: { y } },
+    })
+    const probe = {
+      ...view({ accessibilityLabel: 'loupe:{"v":1}' }),
+      stateNode: { node: { y: 0 } },
+    }
+    const root = component([probe, send(120, 8), send(180, 4), send(240, 4)])
+    // Fabric calls back in the same call: a view 32 high at its `y`, and
+    // the probe 1 × 1 at the corner of the window.
+    const manager = {
+      measureInWindow: (
+        node: unknown,
+        callback: (x: number, y: number, width: number, height: number) => void,
+      ) => {
+        const { y } = node as { y: number }
+        if (y === 0) callback(0, 0, 1, 1)
+        else callback(16, y, 84.333, 32)
+      },
+    }
+
+    expect(readHitSlops(hookOf(root), { manager })).toEqual({
+      hitSlops: [
+        {
+          label: 'Send',
+          slop: all(8),
+          frame: { x: 16, y: 120, width: 84.33, height: 32 },
+        },
+        {
+          label: 'Send',
+          slop: all(4),
+          frame: { x: 16, y: 180, width: 84.33, height: 32 },
+        },
+        {
+          label: 'Send',
+          slop: all(4),
+          frame: { x: 16, y: 240, width: 84.33, height: 32 },
+        },
+      ],
+      cut: false,
+      origin: { x: 0, y: 0 },
+    })
+  })
+
+  it('leaves out a view outside the window, and keeps one with no frame', () => {
+    const at = (label: string, y: number) => ({
+      ...button(label),
+      stateNode: {
+        getBoundingClientRect: () => ({
+          left: 0,
+          top: y,
+          width: 100,
+          height: 40,
+        }),
+      },
+    })
+    const root = component([
+      at('Shown', 600),
+      at('Below', 900),
+      button('No frame'),
+    ])
+
+    expect(
+      readHitSlops(hookOf(root), {
+        window: { width: 400, height: 874 },
+      })?.hitSlops.map(({ label }) => label),
+    ).toEqual(['Shown', 'No frame'])
+  })
+
+  it("gives no frame where the measure doesn't call back at once, as in the old architecture", () => {
+    const root = component([
+      { ...button('Later'), stateNode: { node: {} } },
+      { ...button('Empty'), stateNode: { node: {} } },
+    ])
+    let calls = 0
+    const manager = {
+      measureInWindow: (
+        _node: unknown,
+        callback: (x: number, y: number, width: number, height: number) => void,
+      ) => {
+        calls += 1
+        // A Fabric surface with no layout yet gives a frame of no size.
+        if (calls === 2) callback(0, 0, 0, 0)
+      },
+    }
+
+    expect(readHitSlops(hookOf(root), { manager })?.hitSlops).toEqual([
+      { label: 'Later', slop: all(4) },
+      { label: 'Empty', slop: all(4) },
+    ])
   })
 
   it('gives none with no DevTools hook, and none when the walk fails', () => {

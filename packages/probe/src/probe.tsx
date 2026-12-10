@@ -97,10 +97,15 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
   const colorScheme = useColorScheme()
   const [views, setViews] = useState<ViewsReading>({})
   const read = useRef<string>(undefined)
+  const shownWindow = useRef({ width, height })
+  shownWindow.current = { width, height }
 
   // The probe renders again only when the views give another answer.
   const refresh = useCallback(() => {
-    const next = { hitSlops: readHitSlops(), links: readLinks() }
+    const next = {
+      hitSlops: readHitSlops(undefined, { window: shownWindow.current }),
+      links: readLinks(),
+    }
     const text = JSON.stringify(next)
     if (text === read.current) return
     read.current = text
@@ -127,6 +132,7 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
         : undefined),
     route,
     hitSlops: views.hitSlops?.hitSlops,
+    origin: views.hitSlops?.origin,
     hitSlopsCut: views.hitSlops?.cut,
     links: views.links?.links,
     linksCut: views.links?.cut,

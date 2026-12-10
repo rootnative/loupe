@@ -9,8 +9,9 @@ import {
 import { LoupeError } from '../../core/errors'
 import { NO_INSETS } from '../../core/insets'
 import { type Image } from '../../core/png'
+import { hitSlopsOnScreen } from '../../core/probe'
 import { decodeCapture } from '../../core/screenshot'
-import { checkedPageOf, pageLinks } from '../../core/web'
+import { checkedPageOf, pageLinks, pageZoom } from '../../core/web'
 import { type IosTarget } from '../select'
 import { insetsOfIosUi, withModalHint } from './insets'
 import { type RunnerClient } from './runner-client'
@@ -98,7 +99,7 @@ export async function checkIosUi(
     nodes: page?.nodes ?? ui.nodes,
     area: page?.page,
     direction: ui.probe?.report?.direction,
-    hitSlops: ui.probe?.report?.hitSlops,
+    hitSlops: hitSlopsOnScreen(ui.probe, pageZoom(ui)),
     hitSlopsCut: ui.probe?.report?.hitSlopsCut,
     links: pageLinks(ui),
     linksCut: ui.probe?.report?.linksCut,

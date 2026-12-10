@@ -511,10 +511,30 @@ interface SlopMatch {
 }
 
 /**
+ * A view of the probe whose frame on the screen is this close to the
+ * element's frame, on each edge, is the element, in dp (pt on iOS):
+ * Android's frames are whole px, and the probe's node is 1 px.
+ */
+const SAME_FRAME = 2
+
+function isSameFrame(a: Rect, b: Rect): boolean {
+  return (
+    Math.abs(a.x - b.x) <= SAME_FRAME &&
+    Math.abs(a.y - b.y) <= SAME_FRAME &&
+    Math.abs(a.width - b.width) <= SAME_FRAME &&
+    Math.abs(a.height - b.height) <= SAME_FRAME
+  )
+}
+
+/**
  * The hitSlop that the probe gives for the element: by its testID, else its
  * label, else the text in it. A match by a name that is more exact wins, so
  * a button with its own label doesn't take the hitSlop of other buttons
- * with its text.
+ * with its text. Of the views with that name, the ones whose frame on the
+ * screen is the element's win (three "Send" buttons with three hitSlops).
+ * With none there, such as a view that measures larger than the element
+ * that the UI tree gives, or a probe that gives no frames, each view with
+ * that name counts.
  */
 function hitSlopOf(
   node: UiNode,
@@ -524,14 +544,18 @@ function hitSlopOf(
   const names = [node.label, node.text, textInside(node)]
     .map(withoutGlyphs)
     .filter(Boolean)
-  const matches = [
+  const named = [
     hitSlops.filter(({ id }) => id !== undefined && id === node.id),
     hitSlops.filter(({ label }) => label !== undefined && label === node.label),
     hitSlops.filter(
       ({ text }) => text !== undefined && names.includes(withoutGlyphs(text)),
     ),
   ].find((tier) => tier.length > 0)
-  if (!matches) return undefined
+  if (!named) return undefined
+  const here = named.filter(
+    ({ frame }) => frame !== undefined && isSameFrame(frame, node.frame),
+  )
+  const matches = here.length > 0 ? here : named
   const sides = (pick: (...values: number[]) => number): Insets => ({
     top: pick(...matches.map(({ slop }) => slop.top)),
     right: pick(...matches.map(({ slop }) => slop.right)),

@@ -542,6 +542,12 @@ describe('checkTouchTarget with the hitSlop that the probe gives', () => {
     bottom: size,
     left: size,
   })
+  const rect = (x: number, y: number, width: number, height: number) => ({
+    x,
+    y,
+    width,
+    height,
+  })
   // A chip of 32 dp, whose press node has no label, only its text inside,
   // and a remove button of 24 dp.
   const chip = node([100, 100, 90, 32], {
@@ -661,6 +667,48 @@ describe('checkTouchTarget with the hitSlop that the probe gives', () => {
       touchHeight: 32,
     })
     expect(result).not.toHaveProperty('warnings')
+  })
+
+  it("takes the hitSlop of the view whose frame is the element's, of views with one name", () => {
+    // A split button in three sizes, each "Send" with its own hitSlop: the
+    // probe gives each view's frame, so each button gets its own.
+    const send = (y: number) =>
+      node([16, y, 82.55, 32], { label: 'Send', clickable: true })
+    const slops = [
+      { label: 'Send', slop: all(8), frame: rect(16, 120, 82.55, 32) },
+      { label: 'Send', slop: all(4), frame: rect(16.4, 180, 82.55, 32) },
+      { label: 'Send', slop: all(4), frame: rect(16, 240, 82.55, 32) },
+    ]
+    const result = checkTouchTarget({
+      ...screen([root([send(120), send(180), send(240)])]),
+      hitSlops: slops,
+    })
+
+    expect(result).not.toHaveProperty('warnings')
+    expect(result.findings.map(({ details }) => details)).toEqual([
+      expect.objectContaining({ touchHeight: 40 }),
+      expect.objectContaining({ touchHeight: 40 }),
+    ])
+    expect(result.findings.map(({ element }) => element.frame.y)).toEqual([
+      180, 240,
+    ])
+  })
+
+  it("takes each view with the name when no frame is the element's", () => {
+    // The view measures larger than the element in the UI tree, or the
+    // probe's place on the screen is off: loupe can't tell, as before.
+    const result = checkTouchTarget({
+      ...screen([root([remove])]),
+      hitSlops: [
+        { label: 'Remove tag', slop: all(12), frame: rect(300, 400, 24, 24) },
+        { label: 'Remove tag', slop: all(4), frame: rect(300, 500, 24, 24) },
+      ],
+    })
+
+    expect(result.findings).toEqual([])
+    expect(result.warnings).toEqual([
+      expect.stringContaining('2 views of the probe match its name'),
+    ])
   })
 
   it('takes a match by testID over a label, and a label over text', () => {

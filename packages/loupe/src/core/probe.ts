@@ -11,6 +11,13 @@ import { type Rect, round2, type Unit } from './units'
 export const PROBE_PREFIX = 'loupe:'
 export const PROBE_FORMAT = 1
 
+const frameSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  width: z.number(),
+  height: z.number(),
+})
+
 export const hitSlopSchema = z.object({
   id: z.string().optional().describe('The testID of the view.'),
   label: z.string().optional().describe('The accessibility label of the view.'),
@@ -19,6 +26,11 @@ export const hitSlopSchema = z.object({
     .optional()
     .describe('The text inside the view, joined with a space.'),
   slop: insetsSchema.describe('The hitSlop of each side, in dp (pt on iOS).'),
+  frame: frameSchema
+    .optional()
+    .describe(
+      "The view's frame in the app's window, in dp (pt on iOS; CSS px on a web page). Left out when the probe can't measure it, and by an older probe.",
+    ),
 })
 
 export type HitSlop = z.infer<typeof hitSlopSchema>
@@ -56,6 +68,12 @@ export const probeReportSchema = z.object({
     .optional()
     .describe(
       "The views of the app with a hitSlop, which the UI tree doesn't show. Left out when the probe can't read them, and by an older probe.",
+    ),
+  origin: z
+    .object({ x: z.number(), y: z.number() })
+    .optional()
+    .describe(
+      "The probe's own place in the app's window, in the unit of each hitSlop's frame. Left out when the probe can't measure itself, and by an older probe.",
     ),
   hitSlopsCut: z
     .boolean()
@@ -100,6 +118,37 @@ export interface ProbeReading {
    */
   frame: Rect
   warnings: string[]
+}
+
+/**
+ * The probe's hitSlops with each frame on the screen, in dp (pt on iOS).
+ * The probe's node is at `origin` in the app's window, and loupe finds that
+ * node on the screen, so each frame moves by the same step. `zoom` is dp
+ * (pt) per unit of a frame: 1 in an app, the page's zoom on a web page.
+ * With no origin, the frames stay out: loupe can't place them.
+ */
+export function hitSlopsOnScreen(
+  probe: ProbeReading | undefined,
+  zoom = 1,
+): HitSlop[] | undefined {
+  const report = probe?.report
+  const hitSlops = report?.hitSlops
+  if (!probe || !report || !hitSlops) return undefined
+  const { origin } = report
+  const corner = probe.frame
+  return hitSlops.map(({ frame, ...hitSlop }) =>
+    frame && origin
+      ? {
+          ...hitSlop,
+          frame: {
+            x: corner.x + (frame.x - origin.x) * zoom,
+            y: corner.y + (frame.y - origin.y) * zoom,
+            width: frame.width * zoom,
+            height: frame.height * zoom,
+          },
+        }
+      : hitSlop,
+  )
 }
 
 /** A route as the probe gives it: `settings/` and `/settings?tab=1` give `/settings`. */

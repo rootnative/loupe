@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { recordedIosText } from '../testing/fixtures'
 import {
   describeProbe,
+  hitSlopsOnScreen,
   isProbeLabel,
   normalRoute,
   type ProbeNode,
@@ -182,6 +183,54 @@ describe('readProbe', () => {
       frame: FRAME,
       warnings: [expect.stringContaining(words)],
     })
+  })
+})
+
+describe('hitSlopsOnScreen', () => {
+  const slop = { top: 8, right: 8, bottom: 8, left: 8 }
+  const reading = (origin?: { x: number; y: number }) => ({
+    report: {
+      ...REPORT,
+      hitSlops: [
+        {
+          label: 'Send',
+          slop,
+          frame: { x: 16, y: 120, width: 84, height: 32 },
+        },
+        { label: 'Back', slop },
+      ],
+      origin,
+    },
+    // The probe's node on the screen, 24 dp below the window's corner.
+    frame: { x: 0, y: 24, width: 0.38, height: 0.38 },
+    warnings: [],
+  })
+
+  it("moves each frame from the app's window to the screen by the probe's own step", () => {
+    expect(hitSlopsOnScreen(reading({ x: 0, y: 0 }))).toEqual([
+      { label: 'Send', slop, frame: { x: 16, y: 144, width: 84, height: 32 } },
+      { label: 'Back', slop },
+    ])
+  })
+
+  it('scales the frames of a zoomed page', () => {
+    expect(hitSlopsOnScreen(reading({ x: 0, y: 0 }), 0.5)?.[0]?.frame).toEqual({
+      x: 8,
+      y: 84,
+      width: 42,
+      height: 16,
+    })
+  })
+
+  it('leaves the frames out with no origin, and gives none with no hitSlops', () => {
+    expect(hitSlopsOnScreen(reading())).toEqual([
+      { label: 'Send', slop },
+      { label: 'Back', slop },
+    ])
+    expect(hitSlopsOnScreen(undefined)).toBeUndefined()
+    expect(
+      hitSlopsOnScreen({ report: REPORT, frame: FRAME, warnings: [] }),
+    ).toBeUndefined()
   })
 })
 

@@ -3,6 +3,7 @@ export {
   encodeProbeReport,
   PROBE_FORMAT,
   PROBE_PREFIX,
+  type ProbeFrame,
   type ProbeHitSlop,
   type ProbeInsets,
   type ProbeLink,

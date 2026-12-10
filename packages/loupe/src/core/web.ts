@@ -143,6 +143,14 @@ function zoomOf(report: ProbeReport, display: DisplayState): number {
   return report.scale / display.scale
 }
 
+/** dp (pt on iOS) per unit of the probe's frames: 1 in an app (`zoomOf`). */
+export function pageZoom(screen: WebScreen): number {
+  const report = screen.probe?.report
+  return report && browserOf(screen.app) !== undefined
+    ? zoomOf(report, screen.display)
+    : 1
+}
+
 /**
  * The page of a web target, from the probe: its node sits at the page's
  * top-left, and its window is the page in CSS px.

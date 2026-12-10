@@ -16,6 +16,17 @@ export interface ProbeInsets {
 }
 
 /**
+ * A view's place in the app's window, in pt on iOS and in dp on Android;
+ * on the web, in CSS px of the browser's view.
+ */
+export interface ProbeFrame {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/**
  * The hitSlop of one view, with the names that loupe matches to an element
  * of the UI tree. The UI tree doesn't show hitSlop.
  */
@@ -27,6 +38,11 @@ export interface ProbeHitSlop {
   /** The text inside the view: iOS gives it as the label of a view with none. */
   text?: string
   slop: ProbeInsets
+  /**
+   * The view's frame, so loupe can tell apart views with the same name.
+   * Left out when the probe can't measure it at once.
+   */
+  frame?: ProbeFrame
 }
 
 /**
@@ -61,6 +77,12 @@ export interface ProbeReport {
   /** The views with a hitSlop. Left out when the probe can't read them. */
   hitSlops?: ProbeHitSlop[]
   /**
+   * The probe's own place in the window, in the unit of each hitSlop's
+   * `frame`: loupe finds the probe on the screen, and moves each frame by
+   * the same step. Left out when the probe can't measure itself.
+   */
+  origin?: { x: number; y: number }
+  /**
    * True when `hitSlops` stopped at its limit, so a view with a hitSlop can
    * be missing. Left out otherwise.
    */
@@ -89,6 +111,7 @@ export function encodeProbeReport(report: ProbeReport): string {
     colorScheme,
     route,
     hitSlops,
+    origin,
     hitSlopsCut,
     links,
     linksCut,
@@ -112,7 +135,7 @@ export function encodeProbeReport(report: ProbeReport): string {
       direction,
       colorScheme,
       route,
-      hitSlops: hitSlops?.map(({ id, label, text, slop }) => ({
+      hitSlops: hitSlops?.map(({ id, label, text, slop, frame }) => ({
         id,
         label,
         text,
@@ -122,7 +145,14 @@ export function encodeProbeReport(report: ProbeReport): string {
           bottom: slop.bottom,
           left: slop.left,
         },
+        frame: frame && {
+          x: frame.x,
+          y: frame.y,
+          width: frame.width,
+          height: frame.height,
+        },
       })),
+      origin: origin && { x: origin.x, y: origin.y },
       hitSlopsCut: hitSlopsCut === true ? true : undefined,
       links: links?.map(({ label, text, width, height }) => ({
         label,
