@@ -68,7 +68,8 @@ and with `@rootnative/web`.
 
 - **The dev server only.** The probe renders only in a development build,
   so use the web dev server, not an export. With no probe, loupe finds the
-  page only in Chrome, and it can't wait for the route of a link.
+  page in Chrome, and in Safari when the page doesn't scroll its document,
+  but it can't wait for the route of a link.
 - **The page is the screen.** With a browser in front, `ui` gives the page
   on the screen (`web`), `check` and `sweep` look only at the page's own
   elements and measure against the page, and a screenshot holds the page

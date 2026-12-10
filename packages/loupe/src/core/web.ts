@@ -12,6 +12,7 @@ import { NO_INSETS } from './insets'
 import { type PageLink, type ProbeReading, type ProbeReport } from './probe'
 import { isScrollIndicator, rectSchema, type UiNode } from './ui'
 import {
+  containsRect,
   type Insets,
   intersection,
   type Rect,
@@ -68,10 +69,10 @@ export const webSchema = z.object({
       "The page on the screen, in dp (pt on iOS): the browser's bars and the system bars are outside it. Left out when loupe can't find it.",
     ),
   pageSource: z
-    .enum(['probe', 'web-view'])
+    .enum(['probe', 'web-view', 'web-area'])
     .optional()
     .describe(
-      "Where the page frame comes from: the page's probe (its place and its window), or Chrome's WebView node when the page shows no probe.",
+      "Where the page frame comes from: the page's probe (its place and its window), or, when the page shows no probe, Chrome's WebView node or Safari's web area (the page's own node, which holds its title).",
     ),
 })
 
@@ -218,6 +219,102 @@ function exactChromePage(page: Rect, screen: WebScreen): Rect | undefined {
   return undefined
 }
 
+/** The innermost of Safari's web views, which come one in another. */
+function innermostSafariPage(nodes: readonly UiNode[]): UiNode | undefined {
+  for (const node of everyNode(nodes)) {
+    if (node.type !== SAFARI_PAGE) continue
+    let page = node
+    for (;;) {
+      const inner = page.children?.find((child) => child.type === SAFARI_PAGE)
+      if (!inner) return page
+      page = inner
+    }
+  }
+  return undefined
+}
+
+function sameSize(a: Size, b: Size): boolean {
+  return (
+    Math.abs(a.width - b.width) <= CORNER_TOLERANCE &&
+    Math.abs(a.height - b.height) <= CORNER_TOLERANCE
+  )
+}
+
+/**
+ * Safari's web area: the page's own node, with the page's title as its
+ * label. It is the first node of another size under the innermost web view
+ * and its wrappers, each an only child with the web view's size, and it
+ * starts at the corner of its wrapper. While the document doesn't scroll,
+ * its frame is the page on the screen: the probe's page in each recorded
+ * tree that has both. When the document scrolls, it is the whole document,
+ * so it runs off the screen or under Safari's bars, and it isn't the page.
+ * On Safari's start page, Safari's own elements cover it.
+ */
+function safariWebArea(screen: WebScreen): Rect | undefined {
+  const page = innermostSafariPage(screen.nodes)
+  if (!page) return undefined
+  let wrapper = page
+  for (;;) {
+    const [only, ...more] = wrapper.children ?? []
+    if (!only || more.length > 0) return undefined
+    if (!sameSize(only.frame, page.frame)) {
+      return pageOfWebArea(only.frame, wrapper.frame, screen)
+    }
+    wrapper = only
+  }
+}
+
+function pageOfWebArea(
+  area: Rect,
+  wrapper: Rect,
+  screen: WebScreen,
+): Rect | undefined {
+  const { width, height } = screen.display.size
+  const atCorner =
+    Math.abs(area.x - wrapper.x) <= CORNER_TOLERANCE &&
+    Math.abs(area.y - wrapper.y) <= CORNER_TOLERANCE
+  const inside =
+    area.width > 0 &&
+    area.height > 0 &&
+    containsRect({ x: 0, y: 0, width, height }, area, CORNER_TOLERANCE)
+  if (!atCorner || !inside) return undefined
+  for (const element of browserElements(screen.nodes, 'safari')) {
+    if (intersection(element.frame, area)) return undefined
+  }
+  return onScreen(area, screen.display)
+}
+
+/**
+ * The edges of the screen that `page` reaches and where iOS can have a
+ * system inset. A screen in portrait has none at its left and right
+ * edges, where Safari's page reaches in portrait.
+ */
+function edgesReached(page: Rect, display: DisplayState): string[] {
+  const { width, height } = display.size
+  const gaps: Insets = {
+    top: page.y,
+    right: width - rectRight(page),
+    bottom: height - rectBottom(page),
+    left: page.x,
+  }
+  const sides = display.orientation.startsWith('landscape')
+    ? (['top', 'right', 'bottom', 'left'] as const)
+    : (['top', 'bottom'] as const)
+  return sides.filter((side) => gaps[side] <= 0.5 / display.scale)
+}
+
+/**
+ * The warning for a page from Safari's web area that reaches an edge of the
+ * screen: iOS gives loupe the system's inset there only through the probe.
+ */
+function webAreaEdgeWarning(edges: string[]): string {
+  const where =
+    edges.length === 1
+      ? `the ${edges[0]} edge`
+      : `the ${edges.slice(0, -1).join(', ')} and ${edges.at(-1)} edges`
+  return `With no probe to read, loupe takes the page from Safari's web area. The page reaches ${where} of the screen, and only the probe gives the system's inset there (the home indicator or the cutout), so the safe area takes none: inset can miss an element there. Render <LoupeProbe /> of @rootnative/loupe-probe near the root of the app.`
+}
+
 /**
  * What loupe knows of a web target: the browser, and the page on the
  * screen. Undefined for a screen with no browser in front.
@@ -247,8 +344,14 @@ export function webPageOf(
 
   if (browser === 'safari') {
     if (offScreen) return { browser }
+    const area = safariWebArea(screen)
+    if (area) {
+      const edges = edgesReached(area, display)
+      if (edges.length > 0) warnings.push(webAreaEdgeWarning(edges))
+      return { browser, page: area, pageSource: 'web-area' }
+    }
     warnings.push(
-      "loupe can't find the page on the screen: Safari's tree doesn't give it, and the page shows no probe. Render <LoupeProbe /> of @rootnative/loupe-probe near the root of the app.",
+      "loupe can't find the page on the screen: the page shows no probe, and Safari's web area isn't the page on the screen (it is the whole document when the document scrolls). Render <LoupeProbe /> of @rootnative/loupe-probe near the root of the app.",
     )
     return { browser }
   }
@@ -287,10 +390,11 @@ export function describeWebPage(web: WebPage, unit: string): string {
   const name = web.browser === 'chrome' ? 'Chrome' : 'Safari'
   if (!web.page) return `Web page in ${name}: page frame unknown`
   const { x, y, width, height } = web.page
-  const source =
-    web.pageSource === 'probe'
-      ? "from the page's probe"
-      : "from Chrome's WebView"
+  const source = {
+    probe: "from the page's probe",
+    'web-view': "from Chrome's WebView",
+    'web-area': "from Safari's web area",
+  }[web.pageSource ?? 'web-view']
   return `Web page in ${name}: ${round2(x)}, ${round2(y)}, ${round2(width)} × ${round2(height)} ${unit} (${source})`
 }
 
@@ -383,8 +487,8 @@ function* browserElements(
 
 /**
  * The part of the screen where a touch reaches the page: the page's frame.
- * With none (Safari with no probe), the screen with no band of the
- * browser's own bars: the band at the bottom starts at the highest element
+ * With none (Safari with no probe, on a page whose document scrolls), the
+ * screen with no band of the browser's own bars: the band at the bottom starts at the highest element
  * of the browser in the lower half, and the band at the top ends at the
  * lowest one in the upper half (recorder round 13: Safari's bar from 748 pt,
  * under a page that ends at 740 pt).
@@ -540,8 +644,8 @@ export interface CheckedPage {
  * The page of a web target for the rules; undefined for an app. The rules
  * never take the browser's own nodes: they aren't the page, and its small
  * buttons gave findings that an agent read as defects of the app. With no
- * page frame (Safari with no probe), the rules take the page's nodes over
- * the whole screen. With no node of the page in the tree, they get none,
+ * page frame (Safari with no probe, on a page whose document scrolls), the
+ * rules take the page's nodes over the whole screen. With no node of the page in the tree, they get none,
  * and the check gives no pass. `warnings` says why.
  */
 export function checkedPageOf(

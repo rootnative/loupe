@@ -286,6 +286,156 @@ describe('webPageOf', () => {
   })
 })
 
+// Safari's tree on an iPhone 16 Pro simulator, as the recorded trees give
+// it: three web views and three wrappers with the screen's size, then the
+// web area, whose label is the page's title. Where those trees also had the
+// probe, the web area of a page whose document doesn't scroll was the
+// probe's page. Safari's own bars are outside the web views.
+describe("webPageOf from Safari's web area", () => {
+  const PORTRAIT_PT: DisplayState = {
+    orientation: 'portrait',
+    size: { width: 402, height: 874 },
+    pixels: { width: 1206, height: 2622 },
+    scale: 3,
+    unit: 'pt',
+  }
+  const LANDSCAPE_PT: DisplayState = {
+    orientation: 'landscape-left',
+    size: { width: 874, height: 402 },
+    pixels: { width: 2622, height: 1206 },
+    scale: 3,
+    unit: 'pt',
+  }
+  const own = (
+    type: string,
+    label: string,
+    [x, y, width, height]: [number, number, number, number],
+  ): UiNode => ({ type, label, frame: { x, y, width, height } })
+  const BOTTOM_BARS = [
+    own('button', 'Page Menu', [28, 748, 50.33, 45]),
+    own('textField', 'Address', [166.67, 758.33, 69, 24.33]),
+    own('toolbar', 'Toolbar', [0, 796, 402, 44]),
+  ]
+  const TOP_BARS = [
+    own('button', 'Back', [82, 7, 16, 36]),
+    own('textField', 'Address', [300, 7, 274, 36]),
+  ]
+
+  function area(x: number, y: number, width: number, height: number) {
+    return {
+      type: 'other',
+      label: 'Example',
+      frame: { x, y, width, height },
+      children: [
+        {
+          type: 'other',
+          label: 'main',
+          frame: { x, y: y + 64, width, height: 200 },
+        },
+      ],
+    }
+  }
+
+  function safari(
+    webArea: UiNode,
+    display = PORTRAIT_PT,
+    bars = BOTTOM_BARS,
+  ): WebScreen {
+    const whole = { x: 0, y: 0, ...display.size }
+    const corner = { ...whole, x: webArea.frame.x, y: webArea.frame.y }
+    return {
+      display,
+      app: 'com.apple.mobilesafari',
+      nodes: [
+        node('window', whole, [
+          node(SAFARI_PAGE, whole, [
+            node(SAFARI_PAGE, whole, [
+              node(SAFARI_PAGE, whole, [
+                node('other', whole, [
+                  node('other', whole, [node('other', corner, [webArea])]),
+                ]),
+              ]),
+              own('other', 'Vertical scroll bar, 1 page', [369, 62, 30, 678]),
+            ]),
+          ]),
+          node('other', whole, bars),
+        ]),
+      ],
+    }
+  }
+
+  it('takes the web area as the page when the page shows no probe', () => {
+    const warnings: string[] = []
+
+    expect(webPageOf(safari(area(0, 62, 402, 678)), warnings)).toEqual({
+      browser: 'safari',
+      page: { x: 0, y: 62, width: 402, height: 678 },
+      pageSource: 'web-area',
+    })
+    expect(warnings).toEqual([])
+  })
+
+  it('says that the safe area has no inset at an edge that the page reaches', () => {
+    const warnings: string[] = []
+
+    expect(
+      webPageOf(
+        safari(area(62, 83, 750, 319), LANDSCAPE_PT, TOP_BARS),
+        warnings,
+      ),
+    ).toEqual({
+      browser: 'safari',
+      page: { x: 62, y: 83, width: 750, height: 319 },
+      pageSource: 'web-area',
+    })
+    expect(warnings).toEqual([
+      expect.stringContaining(
+        'The page reaches the bottom edge of the screen, and only the probe gives the system',
+      ),
+    ])
+  })
+
+  it('takes no web area of a document that scrolls: it runs off the screen', () => {
+    const warnings: string[] = []
+
+    expect(webPageOf(safari(area(0, -1294, 402, 2818)), warnings)).toEqual({
+      browser: 'safari',
+    })
+    expect(warnings).toEqual([
+      expect.stringContaining("loupe can't find the page on the screen"),
+    ])
+  })
+
+  it("takes no web area that runs under Safari's bars", () => {
+    expect(webPageOf(safari(area(0, 62, 402, 700)), [])).toEqual({
+      browser: 'safari',
+    })
+  })
+
+  it("takes no web area that Safari's own elements cover, as on its start page", () => {
+    const favourites = [own('staticText', 'Favourites', [16, 102, 136, 32])]
+
+    expect(
+      webPageOf(safari(area(0, 0, 158, 342), PORTRAIT_PT, favourites), []),
+    ).toEqual({ browser: 'safari' })
+  })
+
+  it('keeps the probe first', () => {
+    const screen: WebScreen = {
+      ...safari(area(0, 62, 402, 600)),
+      probe: {
+        ...probe(3, { width: 402, height: 678 }),
+        frame: { x: 0, y: 62, width: 1, height: 1 },
+      },
+    }
+
+    expect(webPageOf(screen, [])).toMatchObject({
+      page: { x: 0, y: 62, width: 402, height: 678 },
+      pageSource: 'probe',
+    })
+  })
+})
+
 describe('pageLinks', () => {
   const links = [{ text: 'Open in Maps', width: 224, height: 40 }]
   function withLinks(scale = SCALE): ProbeReading {
@@ -513,6 +663,16 @@ describe('describeWebPage', () => {
         'pt',
       ),
     ).toBe("Web page in Safari: 62, 83, 750 × 319 pt (from the page's probe)")
+    expect(
+      describeWebPage(
+        {
+          browser: 'safari',
+          page: { x: 0, y: 62, width: 402, height: 678 },
+          pageSource: 'web-area',
+        },
+        'pt',
+      ),
+    ).toBe("Web page in Safari: 0, 62, 402 × 678 pt (from Safari's web area)")
   })
 
   it('says when the page frame is unknown', () => {

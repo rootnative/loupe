@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Added
+
+- **In Safari, loupe finds the page with no probe.** With no probe on the page, loupe didn't know where the page was in Safari. So `ui` gave no page, the `inset` rule didn't run, and a screenshot held the whole screen. Now loupe takes the page from Safari's web area, the node of the page that holds its title, with `pageSource: "web-area"`. That node is the page on the screen only while the page doesn't scroll its document: on a page that does, it is the whole document, and loupe still finds no page. The probe stays first. With no probe, iOS gives no system inset, so when the page reaches an edge of the screen, as Safari's page reaches the home indicator in landscape, a warning says that the safe area has none there.
+
 ### Fixed
 
 - **On a web page, `scroll-to` takes the browser's bars as a cover.** An element under Safari's toolbar counted as in view, so `scroll-to` made no drag for it. A `tap` on it then failed and said to run `scroll-to`, so the two commands sent you around in a loop. Now `scroll-to` takes the part of the screen where a touch reaches the page, as a touch by name does: it drags until the element shows there, and its drags stay there. When the page stops first, the message says that the element stays under the browser's bars.

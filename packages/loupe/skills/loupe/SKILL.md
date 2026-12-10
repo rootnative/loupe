@@ -184,10 +184,14 @@ What differs from an app:
 - Chrome gives a touchable view with no role as plain text. Then
   `touch-target` doesn't see it, and `centred` can skip a title between
   such views. Tell the user to give each control an `accessibilityRole`.
-- In Safari, loupe finds the page only from the probe. With no probe on the
-  page, `inset` doesn't run and the safe area has the source `none`; the
-  other rules check only the page's own elements. Tell the user to render
-  the probe, or check the layout in Chrome.
+- In Safari with no probe on the page, loupe takes the page from Safari's
+  web area (`pageSource: "web-area"`), but not on a page that scrolls its
+  document. A warning says when the page reaches an edge of the screen:
+  there the safe area has no system inset, so `inset` can miss an element
+  at the home indicator. When loupe finds no page, `inset` doesn't run and
+  the safe area has the source `none`; the other rules check only the
+  page's own elements. Tell the user to render the probe, or check the
+  layout in Chrome.
 - A text, label or id that the page and the browser both have, such as
   "Share", names the page's element in `tap` and the waits. A name that
   only the browser has names the browser's own: a wait for it passes with
