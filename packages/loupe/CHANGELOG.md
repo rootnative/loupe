@@ -10,6 +10,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **In Safari, `touch-target` measures a button that is a link by its box, not by its text.** Safari's tree gives a link the frame of its text. So a button that renders as a link, such as `<Link asChild>` around a 40 pt button, was 18 pt tall to loupe, and `touch-target` reported it. Now loupe takes the size of the link's box from the page's probe, which sends the box of each link that is larger than its text, and the finding names both sizes. With no probe on the page, or an older one, a finding on a link in Safari gets a warning that says so. It needs the probe of this version. Chrome gives the box itself, so it doesn't change.
+
 - **In Safari, `centred` no longer reports the start-aligned title of a top app bar.** Safari gives a text the frame of its glyphs, not the frame of its box. So loupe didn't see that the title's box fills the space between the back button and the actions, and it reported a title that starts after the back button as off the centre of the bar. Now, in Safari, loupe takes the space between the text's neighbours as its box. A text at the centre of that space and off the centre of its container is still a finding. Chrome and apps give the box, so they don't change.
 
 - **On iOS, when the keys of `type` get lost, the message names steps that give the keyboard a new start.** The message said to tap the field and type again. But the field keeps the focus and the keyboard stays as it was, so the keys got lost again. Now it says to send the app to the background and back with `loupe background --for 1500`, tap the field, and type again. If the keys still don't reach the field, it says to start the app again with `loupe reload`.

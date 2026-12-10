@@ -23,6 +23,18 @@ export const hitSlopSchema = z.object({
 
 export type HitSlop = z.infer<typeof hitSlopSchema>
 
+export const pageLinkSchema = z.object({
+  label: z.string().optional().describe('The aria-label of the link.'),
+  text: z
+    .string()
+    .optional()
+    .describe('The text inside the link, joined with a space.'),
+  width: z.number().describe('The width of its box.'),
+  height: z.number().describe('The height of its box.'),
+})
+
+export type PageLink = z.infer<typeof pageLinkSchema>
+
 export const probeReportSchema = z.object({
   insets: insetsSchema
     .optional()
@@ -50,6 +62,18 @@ export const probeReportSchema = z.object({
     .optional()
     .describe(
       'True when hitSlops stopped at the limit of the probe, so a view with a hitSlop can be missing.',
+    ),
+  links: z
+    .array(pageLinkSchema)
+    .optional()
+    .describe(
+      "On a web page: each link whose box is larger than its text, with the size of its box in CSS px. Safari's tree gives a link the frame of its text. Left out of an app, and by an older probe.",
+    ),
+  linksCut: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when links stopped at the limit of the probe, so a link can be missing.',
     ),
   seeThrough: z
     .boolean()

@@ -10,7 +10,7 @@ import { LoupeError } from '../../core/errors'
 import { NO_INSETS } from '../../core/insets'
 import { type Image } from '../../core/png'
 import { decodeCapture } from '../../core/screenshot'
-import { checkedPageOf } from '../../core/web'
+import { checkedPageOf, pageLinks } from '../../core/web'
 import { type IosTarget } from '../select'
 import { insetsOfIosUi, withModalHint } from './insets'
 import { type RunnerClient } from './runner-client'
@@ -100,6 +100,8 @@ export async function checkIosUi(
     direction: ui.probe?.report?.direction,
     hitSlops: ui.probe?.report?.hitSlops,
     hitSlopsCut: ui.probe?.report?.hitSlopsCut,
+    links: pageLinks(ui),
+    linksCut: ui.probe?.report?.linksCut,
     insets: { safeArea },
     image,
   }

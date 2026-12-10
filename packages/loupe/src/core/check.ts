@@ -11,7 +11,7 @@ import { LoupeError } from './errors'
 import { type ColumnSpan, inkColumns } from './ink'
 import { EDGES, type Edge, type InsetsReading } from './insets'
 import { type Image, type PixelRect } from './png'
-import { type HitSlop } from './probe'
+import { type HitSlop, type PageLink } from './probe'
 import {
   type Axis,
   isExpoGoOverlay,
@@ -28,6 +28,7 @@ import {
   rectBottom,
   rectRight,
   round2,
+  type Size,
   type Unit,
   unitOf,
 } from './units'
@@ -66,6 +67,17 @@ export const HIT_SLOPS_CUT_WARNING =
  */
 export const NO_HIT_SLOPS_WARNING =
   "loupe has no hitSlop for this screen: the probe doesn't show on it, or can't read the app's views. A hitSlop can make an element of a finding whole, as a library's chip or icon button often has. Look in the code for one before you change the element's size."
+
+/**
+ * A `touch-target` warning for a finding on a link in Safari when the page's
+ * probe sent no link boxes: Safari's tree gives a link the frame of its text.
+ */
+export const NO_LINK_BOXES_WARNING =
+  "Safari gives a link the frame of its text, not of its box, and the page's probe sent no link boxes: the page has no probe, or an older one. A link of a finding can be a button with a larger box. Use @rootnative/loupe-probe at the version of loupe, or check the page in Chrome."
+
+/** `touch-target` gives it when the probe's `links` stopped at its limit. */
+export const LINKS_CUT_WARNING =
+  "The page's probe stopped at its limit of links. A link of a finding here can be a button with a box larger than its text, and the probe didn't send that box."
 
 /** `centred` finds an element more than this off centre, in dp. */
 export const CENTRE_TOLERANCE = 4
@@ -161,6 +173,13 @@ export interface CheckedScreen extends ScreenTree {
   hitSlops?: readonly HitSlop[]
   /** True when the probe's `hitSlops` stopped at its limit. */
   hitSlopsCut?: boolean
+  /**
+   * On a web page, the links whose box is larger than their text, from the
+   * probe, in dp. Safari's tree gives a link the frame of its text.
+   */
+  links?: readonly PageLink[]
+  /** True when the probe's `links` stopped at its limit. */
+  linksCut?: boolean
 }
 
 export interface CheckOptions {
@@ -529,6 +548,37 @@ function hitSlopOf(
   }
 }
 
+/** True for a link in Safari's tree, which has the frame of its text. */
+function isSafariLink(node: UiNode, screen: ScreenTree): boolean {
+  return node.type === 'link' && browserOf(screen.app) === 'safari'
+}
+
+/**
+ * The size of a Safari link's box, from the page's probe: by its label,
+ * else the text in it; with more than one match, the smallest on each
+ * axis. Undefined for a link whose box is its text: the probe leaves it out.
+ */
+function linkBoxOf(
+  node: UiNode,
+  links: readonly PageLink[] | undefined,
+): Size | undefined {
+  if (!links?.length) return undefined
+  const names = [node.label, node.text, textInside(node)]
+    .map(withoutGlyphs)
+    .filter(Boolean)
+  const matches = [
+    links.filter(({ label }) => label !== undefined && label === node.label),
+    links.filter(
+      ({ text }) => text !== undefined && names.includes(withoutGlyphs(text)),
+    ),
+  ].find((tier) => tier.length > 0)
+  if (!matches) return undefined
+  return {
+    width: Math.min(...matches.map(({ width }) => width)),
+    height: Math.min(...matches.map(({ height }) => height)),
+  }
+}
+
 /**
  * The axes on which a scroll view around the element can have cut its
  * frame: uiautomator clips a node to the part of its scroll view that
@@ -634,8 +684,11 @@ function inlineWarning(
  * (`HIT_SLOP_BAND`) it's a warning: a hitSlop can make it whole. When views
  * with different hitSlops match and only the largest makes it whole, it's a
  * warning too: loupe can't tell which view it is. With a finding and no
- * hitSlop from the probe for the screen, a warning says so. A size
- * up to 1 px short is rounding (`sizeRounding`).
+ * hitSlop from the probe for the screen, a warning says so. In Safari, a
+ * link takes the size of its box from the page's probe (`linkBoxOf`):
+ * Safari's tree gives it the frame of its text. A finding on a Safari link
+ * with no box gives a warning when the probe sent no boxes, or stopped at
+ * its limit. A size up to 1 px short is rounding (`sizeRounding`).
  */
 export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const placed = place(screen)
@@ -652,6 +705,7 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const differing: string[] = []
   const inline: InlineTarget[] = []
   let unmatched = false
+  let boxless = false
 
   for (const { node, scrollViews } of checked) {
     const clipped = new Set([
@@ -660,7 +714,9 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
         .map((edge) => AXIS_OF[edge]),
       ...scrollClippedAxes(node.frame, scrollViews, screen),
     ])
-    const { width, height } = node.frame
+    const safariLink = isSafariLink(node, screen)
+    const box = safariLink ? linkBoxOf(node, screen.links) : undefined
+    const { width, height } = box ?? node.frame
     const match = hitSlopOf(node, screen.hitSlops)
     const measure = (slop: Insets | undefined) => {
       const touch = {
@@ -702,9 +758,13 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
     const withSlop = match
       ? `, ${round2(touch.width)} × ${round2(touch.height)} ${unit} with its hitSlop`
       : ''
+    const ofBox = box
+      ? ` (its box; Safari gives the frame of its text, ${round2(node.frame.width)} × ${round2(node.frame.height)} ${unit})`
+      : ''
+    if (safariLink && !box) boxless = true
     findings.push({
       element: toElement(node),
-      message: `${name(node)} is ${round2(width)} × ${round2(height)} ${unit}${withSlop}; a touch target needs ${min} × ${min} ${unit}.`,
+      message: `${name(node)} is ${round2(width)} × ${round2(height)} ${unit}${ofBox}${withSlop}; a touch target needs ${min} × ${min} ${unit}.`,
       details: {
         width,
         height,
@@ -721,6 +781,8 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
     ...differing,
     ...(screen.hitSlopsCut && unmatched ? [HIT_SLOPS_CUT_WARNING] : []),
     ...(!screen.hitSlops && findings.length > 0 ? [NO_HIT_SLOPS_WARNING] : []),
+    ...(boxless && !screen.links ? [NO_LINK_BOXES_WARNING] : []),
+    ...(boxless && screen.linksCut ? [LINKS_CUT_WARNING] : []),
   ]
   return {
     rule: 'touch-target',

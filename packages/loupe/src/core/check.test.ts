@@ -9,7 +9,9 @@ import {
   describeResults,
   EMPTY_SCREEN_WARNING,
   HIT_SLOPS_CUT_WARNING,
+  LINKS_CUT_WARNING,
   NO_HIT_SLOPS_WARNING,
+  NO_LINK_BOXES_WARNING,
   isEmptyScreen,
   isOverlay,
   type RuleResult,
@@ -745,6 +747,89 @@ describe('checkTouchTarget with the hitSlop that the probe gives', () => {
     expect(matched).not.toHaveProperty('warnings')
   })
 })
+
+describe('checkTouchTarget with a link in Safari', () => {
+  const SAFARI = 'com.apple.mobilesafari'
+  // A button that renders as a link: Safari's tree gives it the frame of
+  // its text, 172 × 18 pt, though its box is larger.
+  const maps = node([90, 300, 172, 18], {
+    type: 'link',
+    label: 'Open in Maps',
+    clickable: true,
+  })
+  const box = (width: number, height: number) => [
+    { text: 'Open in Maps', width, height },
+  ]
+
+  function page(extra: Partial<CheckedScreen>, app = SAFARI): CheckedScreen {
+    return {
+      ...screen([root([maps])], app),
+      platform: 'ios',
+      hitSlops: [],
+      ...extra,
+    }
+  }
+
+  it('takes the size of its box from the probe, by its text or its label', () => {
+    for (const links of [
+      box(224.33, 48),
+      [{ label: 'Open in Maps', text: 'Maps', width: 224.33, height: 48 }],
+    ]) {
+      const result = checkTouchTarget(page({ links }))
+
+      expect(result).toMatchObject({ passed: true, checked: 1, findings: [] })
+      expect(result).not.toHaveProperty('warnings')
+    }
+  })
+
+  it('gives a 40 pt box the hitSlop warning, as an app gets', () => {
+    expect(checkTouchTarget(page({ links: box(224.33, 40) }))).toMatchObject({
+      passed: true,
+      warnings: [
+        'label "Open in Maps" is 224.33 × 40 pt; a hitSlop of 2 pt on each side makes it 228.33 × 44 pt, but the tree doesn\'t show hitSlop.',
+      ],
+    })
+  })
+
+  it('gives a finding with both sizes when its box is too small', () => {
+    expect(checkTouchTarget(page({ links: box(224.33, 30) }))).toMatchObject({
+      passed: false,
+      findings: [
+        {
+          message:
+            'label "Open in Maps" is 224.33 × 30 pt (its box; Safari gives the frame of its text, 172 × 18 pt); a touch target needs 44 × 44 pt.',
+          details: { width: 224.33, height: 30, min: 44 },
+        },
+      ],
+    })
+  })
+
+  it('keeps the finding of a link that the probe leaves out: its box is its text', () => {
+    const result = checkTouchTarget(page({ links: [] }))
+
+    expect(result.findings.map(({ message }) => message)).toEqual([
+      'label "Open in Maps" is 172 × 18 pt; a touch target needs 44 × 44 pt.',
+    ])
+    expect(result).not.toHaveProperty('warnings')
+  })
+
+  it('warns on the finding when the probe sent no link boxes, or stopped at its limit', () => {
+    expect(checkTouchTarget(page({})).warnings).toEqual([NO_LINK_BOXES_WARNING])
+    expect(
+      checkTouchTarget(page({ links: [], linksCut: true })).warnings,
+    ).toEqual([LINKS_CUT_WARNING])
+  })
+
+  it('leaves a link of an app as its tree gives it', () => {
+    const result = checkTouchTarget(
+      page({ links: box(224.33, 48) }, 'com.example.app'),
+    )
+
+    expect(result.findings).toHaveLength(1)
+    expect(result).not.toHaveProperty('warnings')
+  })
+})
+
 describe('checkOverflow', () => {
   const row = (last: number) =>
     root([

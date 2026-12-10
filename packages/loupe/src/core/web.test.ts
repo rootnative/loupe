@@ -10,6 +10,7 @@ import {
   checkedPageOf,
   describeWebPage,
   hasPageNodes,
+  pageLinks,
   pageNodes,
   pageSafeArea,
   SAFARI_PAGE,
@@ -276,6 +277,32 @@ describe('webPageOf', () => {
 
     expect(webPageOf(safari, warnings)).toEqual({ browser: 'safari' })
     expect(warnings).toEqual([expect.stringContaining('<LoupeProbe />')])
+  })
+})
+
+describe('pageLinks', () => {
+  const links = [{ text: 'Open in Maps', width: 224, height: 40 }]
+  function withLinks(scale = SCALE): ProbeReading {
+    const { report, ...rest } = probe(scale)
+    return { ...rest, report: report && { ...report, links } }
+  }
+
+  it("gives the probe's links of a page, in dp", () => {
+    expect(pageLinks(chrome({ probe: withLinks() }))).toEqual(links)
+  })
+
+  it('scales the links of a zoomed page', () => {
+    expect(pageLinks(chrome({ probe: withLinks(SCALE * 1.5) }))).toEqual([
+      { text: 'Open in Maps', width: 336, height: 60 },
+    ])
+  })
+
+  it('gives none for an app, nor for a probe with no links', () => {
+    expect(
+      pageLinks({ ...chrome({ probe: withLinks() }), app: 'com.example.app' }),
+    ).toBeUndefined()
+    expect(pageLinks(chrome({ probe: probe() }))).toBeUndefined()
+    expect(pageLinks(chrome({}))).toBeUndefined()
   })
 })
 

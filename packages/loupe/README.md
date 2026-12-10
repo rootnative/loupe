@@ -85,6 +85,11 @@ and with `@rootnative/web`.
 - **Give each control a role.** Chrome gives a `Pressable` with no
   `accessibilityRole` as plain text. Then `touch-target` doesn't see it,
   and `centred` can skip a title between such controls.
+- **A button that is a link.** Safari's tree gives a link the frame of its
+  text, not of its box, so a button that renders as a link looks as small
+  as its text. With the probe of this version on the page, `touch-target`
+  takes the link's box from the probe. With no probe, or an older one, a
+  finding on a link in Safari gets a warning that says so.
 - **`localhost` works on both.** On Android, `open-url` gives the port of a
   `localhost` link to the device (`adb reverse`).
 - **Known limits.** In Safari, `overflow` doesn't find an element that the
@@ -272,7 +277,7 @@ loading.
 | `inset` | An element with text, a label, or a touch sits under a system bar or the cutout, or outside the safe area. Inside a scroll view, the edges along its axis don't count, because content scrolls under the bars; on iOS the bottom edge counts again when the view shows the end of its content. On iOS it runs only with the probe: with none, it doesn't run, and the check fails. |
 | `overflow` | An element at a screen edge is shorter than the elements like it in its row or column: the edge cuts it. |
 | `centred` | A text with an element on each side is more than 4 dp from the centre of its container. A caption centred under or over its item doesn't count, nor does a text aligned to the start or the end of a box that fills the space between its neighbours, or an entry of a list beside another one. |
-| `touch-target` | An element that you can press is smaller than 48 × 48 dp (44 × 44 pt on iOS). With the probe, loupe adds the `hitSlop` of each view to its size. When the probe stopped at its limit of views with a `hitSlop`, or gave none for a screen with a finding, loupe also gives a warning. With no probe, from 40 dp, loupe gives a warning: a `hitSlop` can make it whole. The elements of one size share a warning line. A target in a sentence gets a warning, not a finding: WCAG 2.5.8 exempts it from the size rule. loupe takes an element as in a sentence when a text holds its frame and holds its name with more words. When views with different `hitSlop`s share the element's name and only the largest makes it whole, loupe gives a warning, not a finding. For a text field, loupe measures the input, not the box around it. |
+| `touch-target` | An element that you can press is smaller than 48 × 48 dp (44 × 44 pt on iOS). With the probe, loupe adds the `hitSlop` of each view to its size. When the probe stopped at its limit of views with a `hitSlop`, or gave none for a screen with a finding, loupe also gives a warning. With no probe, from 40 dp, loupe gives a warning: a `hitSlop` can make it whole. The elements of one size share a warning line. A target in a sentence gets a warning, not a finding: WCAG 2.5.8 exempts it from the size rule. loupe takes an element as in a sentence when a text holds its frame and holds its name with more words. When views with different `hitSlop`s share the element's name and only the largest makes it whole, loupe gives a warning, not a finding. For a text field, loupe measures the input, not the box around it. In Safari, a link takes the size of its box from the page's probe: Safari's tree gives it the frame of its text. |
 | `mirrored` | In RTL, an element sits where LTR puts it. Save the other direction with `ui --out <file>`, then run `check --mirror-of <file>`. |
 
 Each finding gives the element and its numbers in dp.

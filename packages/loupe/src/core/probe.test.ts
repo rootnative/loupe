@@ -94,6 +94,22 @@ describe('readProbe', () => {
     expect(readProbe(nodes(label))?.report?.hitSlops).toEqual(hitSlops)
   })
 
+  it('reads the box of each link of a web page', () => {
+    const links = [
+      { text: 'Open in Maps', width: 224.33, height: 40 },
+      { label: 'Settings', width: 48, height: 48 },
+    ]
+    const label = changed((report) => {
+      report.links = links
+      report.linksCut = true
+    })
+
+    expect(readProbe(nodes(label))?.report).toMatchObject({
+      links,
+      linksCut: true,
+    })
+  })
+
   it('reads a report with only the fields that the probe always sends', () => {
     const label = changed((report) => {
       delete report.insets

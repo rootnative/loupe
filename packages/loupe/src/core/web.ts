@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { type DisplayState } from './display'
 import { LoupeError } from './errors'
 import { NO_INSETS } from './insets'
-import { type ProbeReading } from './probe'
+import { type PageLink, type ProbeReading, type ProbeReport } from './probe'
 import { rectSchema, type UiNode } from './ui'
 import {
   type Insets,
@@ -126,10 +126,17 @@ function onScreen(rect: Rect, display: DisplayState): Rect | undefined {
 }
 
 /**
+ * dp (pt on iOS) per CSS px of a page. 1 CSS px is 1 dp (1 pt) when the page
+ * isn't zoomed; a zoom shows as a probe scale (`devicePixelRatio`) that
+ * isn't the screen's.
+ */
+function zoomOf(report: ProbeReport, display: DisplayState): number {
+  return report.scale / display.scale
+}
+
+/**
  * The page of a web target, from the probe: its node sits at the page's
- * top-left, and its window is the page in CSS px. 1 CSS px is 1 dp (1 pt)
- * when the page isn't zoomed; a zoom shows as a probe scale
- * (`devicePixelRatio`) that isn't the screen's.
+ * top-left, and its window is the page in CSS px.
  */
 function pageOfProbe(
   probe: ProbeReading,
@@ -138,7 +145,7 @@ function pageOfProbe(
 ): Rect | undefined {
   const { report, frame } = probe
   if (!report) return undefined
-  const zoom = report.scale / display.scale
+  const zoom = zoomOf(report, display)
   if (Math.abs(zoom - 1) > ZOOM_TOLERANCE) {
     warnings.push(
       `The page is zoomed: its devicePixelRatio is ${round2(report.scale)}, but the screen's scale is ${round2(display.scale)}. loupe scales the page's sizes by ${round2(zoom)}. Reset the zoom of the browser for numbers that match the app.`,
@@ -249,6 +256,22 @@ export function webPageOf(
           "Chrome's tree has no nodes of the page now: Chrome takes a page out of its tree while no accessibility service is on. loupe turned one on, and the page didn't come. Open the link again, then read the screen again."),
   )
   return { browser }
+}
+
+/**
+ * The links of a web target whose box is larger than their text, from the
+ * probe, with their sizes in dp (pt on iOS). Undefined for an app, and when
+ * the page's probe gives no links (no probe, or an older one).
+ */
+export function pageLinks(screen: WebScreen): PageLink[] | undefined {
+  const report = screen.probe?.report
+  if (browserOf(screen.app) === undefined || !report?.links) return undefined
+  const zoom = zoomOf(report, screen.display)
+  return report.links.map((link) => ({
+    ...link,
+    width: link.width * zoom,
+    height: link.height * zoom,
+  }))
 }
 
 /** One line for a person, with dp (pt on iOS) rounded to 2 places. */
