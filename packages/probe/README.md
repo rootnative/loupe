@@ -88,12 +88,15 @@ holds `loupe:` and a short JSON report:
 | `route` | The `route` prop, when you pass one. |
 | `hitSlops` | Each view with a `hitSlop` and a `testID`, an accessibility label or text inside it: those names, and the `hitSlop` of each side. 200 at most. Left out when React Native gives no React DevTools hook. |
 | `hitSlopsCut` | `true` when `hitSlops` stopped at 200 views, so a view with a `hitSlop` can be missing. Left out otherwise. |
+| `links` | On a web page only: each link (`<a href>`, `role="link"`) whose box is larger than its text, with an `aria-label` or text inside it: those names, and the width and height of its box in CSS px. 200 at most. Left out of a native app. |
+| `linksCut` | `true` when `links` stopped at 200 links, so a link can be missing. Left out otherwise. |
 | `seeThrough` | `true` when a stack of react-native-screens shows a see-through modal in front (`transparentModal`, `containedTransparentModal`). On Android, the screen below it stays in the tree, and loupe's `check` warns that its rules check it too. Left out otherwise. |
 
 loupe finds the label in the accessibility tree that it reads already, so
 the probe needs no network and no port. The label holds these fields and
 nothing else from your app. Don't put private data in the route. The
-`hitSlops` field holds the text of each view with a `hitSlop`.
+`hitSlops` field holds the text of each view with a `hitSlop`, and on the
+web the `links` field holds the text of each link.
 
 A stack navigator keeps each screen of its history mounted. With
 react-native-screens (React Navigation's native stack, Expo Router), the
@@ -122,6 +125,13 @@ probe's own place. So on the web, the probe stays at the top-left corner
 of the browser's view, also when the document scrolls. Render it outside
 a view with a `transform`: the browser puts it at the corner of that view.
 It renders only on the web dev server: an export is a release build.
+
+On a page, the probe also reports the box of each link whose box is larger
+than its text. Safari's tree gives a link the frame of its text, not of its
+box, so a button that renders as a link (`<Link asChild>` around a button)
+looks as small as its text there. A link in a sentence has the box of its
+text, so the report leaves it out. The probe reads the links at the same
+times as the `hitSlop`s.
 
 ## Release builds
 

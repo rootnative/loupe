@@ -80,6 +80,29 @@ describe('encodeProbeReport', () => {
     ).toEqual({ v: PROBE_FORMAT, ...report, hitSlops })
   })
 
+  it('carries the box of each link, with only its own fields', () => {
+    const link = { text: 'Open in Maps', width: 224.33, height: 40 }
+    const links = [link]
+    const larger = [{ ...link, href: 'https://example.com/?token=secret' }]
+
+    expect(decode(encodeProbeReport({ ...report, links: larger }))).toEqual({
+      v: PROBE_FORMAT,
+      ...report,
+      links,
+    })
+  })
+
+  it('says that the links stopped at the limit only when they did', () => {
+    const links = [{ label: 'Help', width: 40, height: 20 }]
+
+    expect(
+      decode(encodeProbeReport({ ...report, links, linksCut: true })),
+    ).toEqual({ v: PROBE_FORMAT, ...report, links, linksCut: true })
+    expect(
+      decode(encodeProbeReport({ ...report, links, linksCut: false })),
+    ).toEqual({ v: PROBE_FORMAT, ...report, links })
+  })
+
   it('says that a see-through modal is in front only when one is', () => {
     expect(decode(encodeProbeReport({ ...report, seeThrough: true }))).toEqual({
       v: PROBE_FORMAT,

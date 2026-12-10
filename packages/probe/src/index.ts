@@ -5,5 +5,6 @@ export {
   PROBE_PREFIX,
   type ProbeHitSlop,
   type ProbeInsets,
+  type ProbeLink,
   type ProbeReport,
 } from './report'

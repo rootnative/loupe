@@ -29,6 +29,20 @@ export interface ProbeHitSlop {
   slop: ProbeInsets
 }
 
+/**
+ * The box of one link on a web page, in CSS px, with the names that loupe
+ * matches to an element of the UI tree. Safari's tree gives a link the frame
+ * of its text, not of its box.
+ */
+export interface ProbeLink {
+  /** `aria-label`. */
+  label?: string
+  /** The text inside the link. */
+  text?: string
+  width: number
+  height: number
+}
+
 /** Sizes are in pt on iOS and in dp on Android. */
 export interface ProbeReport {
   /**
@@ -51,6 +65,13 @@ export interface ProbeReport {
    * be missing. Left out otherwise.
    */
   hitSlopsCut?: boolean
+  /** The links of a web page. Left out of a native app. */
+  links?: ProbeLink[]
+  /**
+   * True when `links` stopped at its limit, so a link can be missing. Left
+   * out otherwise.
+   */
+  linksCut?: boolean
   /**
    * True when a stack shows a see-through modal in front, such as
    * `transparentModal`: the screen below it stays mounted. Left out
@@ -69,6 +90,8 @@ export function encodeProbeReport(report: ProbeReport): string {
     route,
     hitSlops,
     hitSlopsCut,
+    links,
+    linksCut,
     seeThrough,
   } = report
 
@@ -101,6 +124,13 @@ export function encodeProbeReport(report: ProbeReport): string {
         },
       })),
       hitSlopsCut: hitSlopsCut === true ? true : undefined,
+      links: links?.map(({ label, text, width, height }) => ({
+        label,
+        text,
+        width,
+        height,
+      })),
+      linksCut: linksCut === true ? true : undefined,
       seeThrough: seeThrough === true ? true : undefined,
     })
   )

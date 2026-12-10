@@ -6,6 +6,8 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ### Added
 
+- **On a web page, the probe reports the box of each link that is larger than its text.** Safari's tree gives a link the frame of its text, not of its box. So a button that renders as a link, such as `<Link asChild>` around a button, looks as small as its text, and loupe's touch-target rule reported it. The report now has `links`: the `aria-label` or the text of each such link, and the width and height of its box, 200 at most, with `linksCut: true` when there are more. A link whose box is its text, such as a link in a sentence, stays out, so the label stays small on a page with many links. Native apps don't change.
+
 - **The probe says when a see-through modal is in front.** A stack of react-native-screens that shows a `transparentModal` or a `containedTransparentModal` in front keeps the screen below it, and on Android that screen stays in the tree. The report now has `seeThrough: true` then, so loupe can warn that its rules check the screen below too.
 
 ### Fixed

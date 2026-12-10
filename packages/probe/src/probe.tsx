@@ -9,6 +9,7 @@ import {
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import { afterCommits } from './commits'
 import { readHitSlops, type HitSlopReading } from './hit-slop'
+import { readLinks, type LinkReading } from './links'
 import { encodeProbeReport } from './report'
 
 /**
@@ -75,12 +76,17 @@ export interface LoupeProbeProps {
 
 /**
  * Reports the safe-area insets, the window, the layout direction, the
- * colour scheme and the hitSlop of each view to loupe. Render it once, near
- * the root, inside your `SafeAreaProvider`. It renders nothing unless
- * `__DEV__` is true.
+ * colour scheme, the hitSlop of each view and, on the web, the box of each
+ * link to loupe. Render it once, near the root, inside your
+ * `SafeAreaProvider`. It renders nothing unless `__DEV__` is true.
  */
 export function LoupeProbe(props: LoupeProbeProps) {
   return __DEV__ ? <Probe {...props} /> : null
+}
+
+interface ViewsReading {
+  hitSlops?: HitSlopReading
+  links?: LinkReading
 }
 
 function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
@@ -89,16 +95,16 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
   const insets = useContext(SafeAreaInsetsContext)
   const { width, height, scale } = useWindowDimensions()
   const colorScheme = useColorScheme()
-  const [hitSlops, setHitSlops] = useState<HitSlopReading>()
+  const [views, setViews] = useState<ViewsReading>({})
   const read = useRef<string>(undefined)
 
   // The probe renders again only when the views give another answer.
   const refresh = useCallback(() => {
-    const next = readHitSlops()
+    const next = { hitSlops: readHitSlops(), links: readLinks() }
     const text = JSON.stringify(next)
     if (text === read.current) return
     read.current = text
-    setHitSlops(next)
+    setViews(next)
   }, [])
 
   // After each render of the probe, so the views of a new route are in the
@@ -120,9 +126,11 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
         ? colorScheme
         : undefined),
     route,
-    hitSlops: hitSlops?.hitSlops,
-    hitSlopsCut: hitSlops?.cut,
-    seeThrough: hitSlops?.seeThrough,
+    hitSlops: views.hitSlops?.hitSlops,
+    hitSlopsCut: views.hitSlops?.cut,
+    links: views.links?.links,
+    linksCut: views.links?.cut,
+    seeThrough: views.hitSlops?.seeThrough,
   })
 
   // No `accessible` prop: with it, the view is an accessibility element on
