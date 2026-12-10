@@ -7,8 +7,9 @@
 // route of its link, the rules take the page as the screen (safe area
 // "page"), no finding is on the browser's bars, each screenshot holds the
 // page only, Chrome keeps its tabs, in Safari's landscape the inset
-// defect fails `inset` (round 13c, D8a), and on a page that scrolls its
-// document the page frame stays whole after a scroll (LT56). What each pattern gives on each
+// defect fails `inset` (round 13c, D8a), on a page that scrolls its
+// document the page frame stays whole after a scroll (LT56), and a button
+// that is a link gets no `touch-target` finding (LT58). What each pattern gives on each
 // browser is a note: the notes of the first runs become the expected
 // defects of the MW.n gate.
 
@@ -372,6 +373,83 @@ function checkDocumentScroll({ loupe, app, deviceArgs, label, check, note }) {
 }
 
 /**
+ * A button that is a link (LT58). Safari's tree gives a link the frame of
+ * its text, so `touch-target` reported a 48 pt button as one line of text.
+ * The probe sends the box of each link that is larger than its text, and
+ * loupe takes it. A link whose box is its text stays a finding.
+ */
+function checkLinkButton({
+  loupe,
+  app,
+  browser,
+  deviceArgs,
+  label,
+  check,
+  note,
+}) {
+  loupe('open-url', `${PAGE}/link-button`, '--app', app, ...deviceArgs)
+  const shown = loupe(
+    'wait',
+    '--text',
+    'link button',
+    '--timeout',
+    '30000',
+    '--app',
+    app,
+    ...deviceArgs,
+  )
+  check(shown.ok, `${label}: the link-button page shows`)
+  if (!shown.ok) return
+
+  const ui = loupe('ui', '--app', app, ...deviceArgs)
+  const links = ui.data?.probe?.links ?? []
+  note(`${label} /link-button: the probe's links ${JSON.stringify(links)}`)
+  check(
+    links.some((link) => link.text === 'Open the map'),
+    `${label}: the probe sends the box of the button that is a link`,
+  )
+  note(
+    `${label}: the probe ${links.some((link) => link.text === 'Small link') ? 'sends' : 'leaves out'} the link whose box is its text`,
+  )
+
+  const checked = loupe(
+    'check',
+    '--rules',
+    'touch-target',
+    '--app',
+    app,
+    ...deviceArgs,
+  )
+  const target = checked.data?.results?.find(
+    (result) => result.rule === 'touch-target',
+  )
+  for (const finding of target?.findings ?? []) {
+    note(`  touch-target: ${finding.message}`)
+  }
+  for (const warning of target?.warnings ?? []) {
+    note(`  touch-target warning: ${warning}`)
+  }
+  const named = (text) =>
+    (target?.findings ?? []).some(({ element = {} }) =>
+      [element.label, element.text].some((name) => name?.includes(text)),
+    )
+  check(
+    target !== undefined && !named('Open the map'),
+    `${label}: touch-target measures the button that is a link by its box (${target ? `${target.findings.length} findings` : JSON.stringify(checked.error)})`,
+  )
+  if (browser === 'safari') {
+    check(
+      named('Small link'),
+      `${label}: touch-target still finds the link whose box is its text`,
+    )
+  } else {
+    note(
+      `${label}: touch-target ${named('Small link') ? 'finds' : "doesn't find"} the link whose box is its text`,
+    )
+  }
+}
+
+/**
  * The web part. `loupe(...args)` runs the built CLI and gives its envelope;
  * `check(passed, what)` counts a check; `note(line)` prints a line that
  * isn't a check; `deviceArgs` names the device for each call.
@@ -434,6 +512,15 @@ export async function webSmoke({
       checkDocumentScroll({
         loupe,
         app,
+        deviceArgs,
+        label: `web ${browser} ${runtime.name}`,
+        check,
+        note,
+      })
+      checkLinkButton({
+        loupe,
+        app,
+        browser,
         deviceArgs,
         label: `web ${browser} ${runtime.name}`,
         check,

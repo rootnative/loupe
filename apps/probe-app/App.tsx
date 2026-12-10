@@ -13,6 +13,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context'
 import { DocumentScrollScreen } from './document-scroll'
+import { LinkButtonScreen } from './link-button'
 import { OverlayScreen } from './overlay'
 import { PatternScreen, patternOf } from './patterns'
 import { ProbeChannelsScreen } from './probe-channels'
@@ -100,6 +101,7 @@ export default function App() {
   if (route === '/probe-channels') screen = <ProbeChannelsScreen />
   if (route === '/rtl') screen = <RtlScreen />
   if (route === '/document-scroll') screen = <DocumentScrollScreen />
+  if (route === '/link-button') screen = <LinkButtonScreen />
   return (
     <SafeAreaProvider>
       {screen}
