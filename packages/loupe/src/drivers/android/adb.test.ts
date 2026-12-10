@@ -65,7 +65,7 @@ describe('createAdb', () => {
       }
     })
 
-    it('keeps the message of a call for one device: a busy device is slow too', async () => {
+    it('names the step of a call for one device: a busy device is slow too', async () => {
       const { context } = fakeContext(timedOut)
 
       await expect(
@@ -74,8 +74,28 @@ describe('createAdb', () => {
           .run(['shell', 'uiautomator', 'dump']),
       ).rejects.toMatchObject({
         code: 'timeout',
-        message: "adb didn't finish in 30 s.",
+        message:
+          "adb shell uiautomator didn't finish in 30 s. A device that just booted, or a busy one, can be this slow: a second try often works.",
       })
+    })
+
+    it('leaves the other arguments out of the step', async () => {
+      const { context } = fakeContext(timedOut)
+      const device = createAdb(context).forDevice('emulator-5554')
+
+      for (const [args, step] of [
+        [['shell', 'input', 'text', 'secret'], 'adb shell input'],
+        [['shell', 'run-as com.example.app sh -c id'], 'adb shell run-as'],
+        [['exec-out', 'screencap', '-p'], 'adb exec-out screencap'],
+        [['emu', 'event', 'send', 'EV_ABS:0:10'], 'adb emu'],
+      ] as const) {
+        const error = await device.text(args).catch((thrown: unknown) => thrown)
+
+        expect(error).toMatchObject({ code: 'timeout' })
+        const { message } = error as LoupeError
+        expect(message.startsWith(`${step} didn't finish`)).toBe(true)
+        expect(message).not.toMatch(/secret|com\.example|EV_ABS/)
+      }
     })
   })
 })

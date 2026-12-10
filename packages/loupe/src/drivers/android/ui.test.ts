@@ -194,6 +194,43 @@ describe('readAndroidUi', () => {
     expect(dumpsOf(calls)).toBe(1)
   })
 
+  it('names an "isn\'t responding" dialog with the focus when a tree read runs out', async () => {
+    const displays = recordedText(
+      'api-36/none/rotation-1/settings/dumpsys-window-displays.txt',
+    ).replace(
+      /mCurrentFocus=Window\{(\S+) u0 [^}]+\}/,
+      'mCurrentFocus=Window{$1 u0 Application Not Responding: com.android.systemui}',
+    )
+    const table = byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [`${ADB} shell dumpsys window displays`]: { stdout: displays },
+    })
+    const { context, calls } = fakeContext((call) => {
+      if (call.args.includes('uiautomator')) {
+        throw new LoupeError(
+          'timeout',
+          "adb didn't finish in 30 s, so loupe stopped it.",
+          { transient: true },
+        )
+      }
+      return table(call)
+    })
+
+    await expect(
+      readAndroidUi(await selectAndroidDevice(context)),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringContaining(
+        'an "isn\'t responding" dialog for com.android.systemui has the focus',
+      ),
+    })
+    expect(calls.at(-1)).toMatchObject({
+      args: ['-s', 'emulator-5554', 'shell', 'dumpsys', 'window', 'displays'],
+      options: { timeout: 10_000 },
+    })
+  })
+
   it('fails on a tree that is cut short', async () => {
     const { target } = emulator(
       36,

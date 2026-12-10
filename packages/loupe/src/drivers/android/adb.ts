@@ -40,14 +40,48 @@ function withHungServer(context: CommandContext, tool: SdkTool): SdkTool {
   }
 }
 
+/**
+ * The step of a call for one device, such as `shell uiautomator`: the
+ * command and, for `shell` and `exec-out`, the program on the device. The
+ * other arguments stay out of a message: they can hold an app's id, or the
+ * text that `type` types.
+ */
+function stepOf(args: readonly string[]): string {
+  const [command = '', next = ''] = args
+  const program = next.trim().split(/\s+/)[0] ?? ''
+  return command === 'shell' || command === 'exec-out'
+    ? `${command} ${program}`.trim()
+    : command
+}
+
+/**
+ * A call for one device that times out names its step, as "adb didn't
+ * finish" didn't say which call ran out, or what to do.
+ */
+function withStep<T>(args: readonly string[], call: Promise<T>): Promise<T> {
+  return call.catch((error: unknown) => {
+    if (!(error instanceof LoupeError) || error.code !== 'timeout') {
+      throw error
+    }
+    throw new LoupeError(
+      'timeout',
+      `${error.message.replace(/^adb\b/, `adb ${stepOf(args)}`.trim())} A device that just booted, or a busy one, can be this slow: a second try often works.`,
+      { cause: error, transient: error.transient },
+    )
+  })
+}
+
 export function createAdb(context: CommandContext): Adb {
   const adb = createSdkTool(context, ADB)
   return {
     ...withHungServer(context, adb),
     forDevice: (serial) => ({
-      run: (args, options) => adb.run(['-s', serial, ...args], options),
-      text: (args, options) => adb.text(['-s', serial, ...args], options),
-      result: (args, options) => adb.result(['-s', serial, ...args], options),
+      run: (args, options) =>
+        withStep(args, adb.run(['-s', serial, ...args], options)),
+      text: (args, options) =>
+        withStep(args, adb.text(['-s', serial, ...args], options)),
+      result: (args, options) =>
+        withStep(args, adb.result(['-s', serial, ...args], options)),
     }),
   }
 }

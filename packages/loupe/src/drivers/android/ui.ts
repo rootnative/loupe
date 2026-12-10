@@ -13,9 +13,10 @@ import { isTransient } from '../../core/wait'
 import { browserOf, hasPageNodes } from '../../core/web'
 import { keepChromePage } from './chrome'
 import { type AndroidTarget } from './devices'
-import { toDisplayState } from './display'
+import { toDisplayState, windowDisplayOf } from './display'
 import { whileInFront } from './foreground'
 import {
+  notRespondingPackage,
   parseUiautomatorDump,
   parseUiautomatorWindows,
   type UiautomatorDump,
@@ -269,7 +270,7 @@ export async function readEachWindow(
   target: AndroidTarget,
   display: WindowDisplay,
 ): Promise<{ display: DisplayState; windows: UiWindow[] }> {
-  const output = await target.adb.text([
+  const output = await dumpWith(target, [
     'exec-out',
     'uiautomator',
     'dump',
@@ -291,7 +292,47 @@ export async function readEachWindow(
 }
 
 function dumpTree(target: AndroidTarget): Promise<string> {
-  return target.adb.text(['exec-out', 'uiautomator', 'dump', '/dev/tty'])
+  return dumpWith(target, ['exec-out', 'uiautomator', 'dump', '/dev/tty'])
+}
+
+/** The limit of the focus read after a tree read that ran out, in ms. */
+const FOCUS_READ_MS = 10_000
+
+/**
+ * A tree read over its time limit while an "isn't responding" dialog has
+ * the focus gets a message that says so. uiautomator waits for a still
+ * screen, which the app that doesn't respond never gives: System UI after a
+ * cold boot did this on API 37. Then `dismiss` can't read the dialog to tap
+ * Wait either. Any other failure keeps its own message.
+ */
+async function dumpWith(
+  target: AndroidTarget,
+  args: readonly string[],
+): Promise<string> {
+  try {
+    return await target.adb.text(args)
+  } catch (error) {
+    if (!(error instanceof LoupeError) || error.code !== 'timeout') throw error
+    let focus: string | undefined
+    try {
+      const dump = await target.adb.text(
+        ['shell', 'dumpsys', 'window', 'displays'],
+        { timeout: FOCUS_READ_MS },
+      )
+      focus = windowDisplayOf(target, dump).focus
+    } catch {
+      throw error
+    }
+    const hung = notRespondingPackage(focus)
+    if (hung === undefined) throw error
+    // On a real device, the name of another app is the user's data.
+    const whose = target.kind === 'device' ? '' : ` for ${hung}`
+    throw new LoupeError(
+      'timeout',
+      `uiautomator can't read the screen of ${target.serial}: an "isn't responding" dialog${whose} has the focus, and uiautomator waits for a still screen that the app doesn't give. So "loupe dismiss" can't tap Wait either. After a cold boot, System UI does this for a minute or two: wait until Android closes the dialog, then try again.`,
+      { cause: error, transient: true },
+    )
+  }
 }
 
 function checkRotation(dump: UiautomatorDump, display: WindowDisplay): void {

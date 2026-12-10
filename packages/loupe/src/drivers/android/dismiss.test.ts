@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { LoupeError } from '../../core/errors'
 import {
   byCommand,
   type FakeHandler,
@@ -110,7 +111,7 @@ function round8(level: number) {
 function emulator(
   level: number,
   displays: readonly string[],
-  more: Record<string, FakeRun | readonly FakeRun[]> = {},
+  more: Record<string, FakeRun | LoupeError | readonly FakeRun[]> = {},
   serial = 'emulator-5554',
 ) {
   const phone = !serial.startsWith('emulator-')
@@ -523,6 +524,34 @@ describe('dismissAndroid', () => {
       closed: [closed('not-responding', 'tap-wait')],
     })
     expect(sent()).toEqual(['input tap 540 1358'])
+  })
+
+  it('says to wait when it can\'t read the tree of an "isn\'t responding" dialog', async () => {
+    // After a cold boot, System UI didn't respond, and uiautomator waited
+    // for a still screen until adb's limit, each time (API 37).
+    const api34 = round8(34)
+    const { target, sent } = emulator(
+      34,
+      [api34.on('ed7bf89', 'Application Not Responding: com.android.systemui')],
+      {
+        'exec-out uiautomator dump /dev/tty': new LoupeError(
+          'timeout',
+          "adb didn't finish in 30 s, so loupe stopped it.",
+          { transient: true },
+        ),
+      },
+    )
+
+    await expect(
+      dismissAndroid(await target(), EXPO_GO, FAST),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      transient: true,
+      message: expect.stringMatching(
+        /^uiautomator can't read the screen of emulator-5554: an "isn't responding" dialog for com\.android\.systemui has the focus, .* So "loupe dismiss" can't tap Wait either\. .*wait until Android closes the dialog, then try again\.$/,
+      ),
+    })
+    expect(sent()).toEqual([])
   })
 })
 
