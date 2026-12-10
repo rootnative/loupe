@@ -235,6 +235,62 @@ export function findElement(
   return { element: toElement(node), point: rectCentre(part) }
 }
 
+/** The id of iOS's bar of suggestions over the keys. */
+const INPUT_ASSISTANT = 'SystemInputAssistantView'
+
+/**
+ * The part of the screen above the on-screen keyboard, from the top of the
+ * screen. iOS gives the keys as a `keyboard` node, and the bar of
+ * suggestions over them as `SystemInputAssistantView`: round 11 gave the bar
+ * from 538 pt and the keys from 583 pt, on a screen 874 pt tall. Each of
+ * them hides the app. The whole screen when no keyboard shows, as on
+ * Android, whose tree has no keyboard (LT73).
+ */
+export function screenAboveKeyboard(
+  nodes: readonly UiNode[],
+  screen: Size,
+): Size {
+  const screenRect = { x: 0, y: 0, ...screen }
+  const tops = everyNode(nodes).flatMap((node) => {
+    if (node.type !== 'keyboard' && node.id !== INPUT_ASSISTANT) return []
+    const part = intersection(node.frame, screenRect)
+    return part ? [part.y] : []
+  })
+  const top = Math.min(...tops)
+  return top > 0 && top < screen.height
+    ? { width: screen.width, height: top }
+    : screen
+}
+
+/**
+ * `findElement` for a touch by name: the element must show above the
+ * keyboard (`free`, from `screenAboveKeyboard`), and the point is the
+ * centre of its part there. A touch under the keyboard reaches the keys.
+ */
+export function findAboveKeyboard(
+  nodes: readonly UiNode[],
+  selector: Selector,
+  screen: Size,
+  free: Size,
+): FoundElement {
+  if (free.height >= screen.height) return findElement(nodes, selector, screen)
+  try {
+    return findElement(nodes, selector, free)
+  } catch (error) {
+    if (
+      !(error instanceof LoupeError) ||
+      error.code !== 'element_not_found' ||
+      onScreen(everyNode(nodes), selector, screen).length === 0
+    ) {
+      throw error
+    }
+    throw new LoupeError(
+      'element_not_found',
+      `The element with the ${describeSelector(selector)} is on the screen, but the keyboard covers it, so a touch there reaches the keyboard. Scroll it above the keyboard with scroll-to, then try again.`,
+    )
+  }
+}
+
 /** As `findElement`, but gives the node of the tree itself. */
 export function findNode(
   nodes: readonly UiNode[],

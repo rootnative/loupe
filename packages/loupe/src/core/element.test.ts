@@ -3,6 +3,7 @@ import {
   describeElement,
   elementsOnScreen,
   findElement,
+  screenAboveKeyboard,
   targetOf,
 } from './element'
 import { type UiNode } from './ui'
@@ -211,5 +212,43 @@ describe('describeElement', () => {
     ).toBe('hint "Field"')
     expect(describeElement({ type: 'a.B', id: 'x', frame })).toBe('#x')
     expect(describeElement({ type: 'a.B', frame })).toBe('B')
+  })
+})
+
+describe('screenAboveKeyboard (LT73)', () => {
+  const PHONE = { width: 402, height: 874 }
+  const bar = {
+    type: 'other',
+    id: 'SystemInputAssistantView',
+    frame: { x: 0, y: 538, width: 402, height: 45 },
+  }
+  const keys = (y: number) => ({
+    type: 'keyboard',
+    frame: { x: 0, y, width: 402, height: 233 },
+  })
+  const window = (...children: UiNode[]): UiNode => ({
+    type: 'window',
+    frame: { x: 0, y: 0, ...PHONE },
+    children,
+  })
+
+  it('ends the screen at the bar of suggestions over the keys', () => {
+    expect(screenAboveKeyboard([window(bar, keys(583))], PHONE)).toEqual({
+      width: 402,
+      height: 538,
+    })
+  })
+
+  it('ends it at the keys with no bar', () => {
+    expect(screenAboveKeyboard([window(keys(641))], PHONE)).toEqual({
+      width: 402,
+      height: 641,
+    })
+  })
+
+  it('gives the whole screen with no keyboard, or one below the screen', () => {
+    expect(screenAboveKeyboard([window()], PHONE)).toEqual(PHONE)
+    // LT72: "Connect Hardware Keyboard" on, iOS 18.6.
+    expect(screenAboveKeyboard([window(keys(946))], PHONE)).toEqual(PHONE)
   })
 })

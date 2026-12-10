@@ -4,6 +4,7 @@ import {
   type Element,
   elementsOnScreen,
   findElement,
+  screenAboveKeyboard,
   type Selector,
 } from './element'
 import { LoupeError, throwIfCancelled } from './errors'
@@ -65,7 +66,9 @@ function drags(count: number): string {
 /**
  * Drags the scroll view until the element shows, then once more by a
  * short way when the view cuts it at the edge where content comes in.
- * It stops when a drag doesn't change what the view shows: the end.
+ * It stops when a drag doesn't change what the view shows: the end. The
+ * on-screen keyboard hides what is under it (`screenAboveKeyboard`): the
+ * element must show above it, and each drag stays above it.
  */
 export async function scrollTo(
   driver: ScrollToDriver,
@@ -80,11 +83,13 @@ export async function scrollTo(
   let nudged = false
   let ended = false
 
+  const free = () => screenAboveKeyboard(ui.nodes, ui.display.size)
+
   const scroll = async (share?: number) => {
     const next = scrollViewFor(
       ui.nodes,
       direction,
-      ui.display.size,
+      free(),
       platform,
       options.in,
     )
@@ -97,7 +102,7 @@ export async function scrollTo(
     view = next
     const before = viewContent(ui.nodes, next.frame, platform, app)
     const { from, to } = scrollStroke(
-      shownFrame(next.frame, ui.display.size),
+      shownFrame(next.frame, free()),
       direction,
       share,
     )
@@ -120,28 +125,24 @@ export async function scrollTo(
   }
 
   for (;;) {
-    if (elementsOnScreen(ui.nodes, selector, ui.display.size).length > 0) {
+    const shown = free()
+    if (elementsOnScreen(ui.nodes, selector, shown).length > 0) {
       const { element } = findElement(
         ui.nodes,
         selector,
-        ui.display.size,
+        shown,
         'Scroll to one by another selector.',
       )
       const around =
-        view ??
-        scrollViewFor(
-          ui.nodes,
-          direction,
-          ui.display.size,
-          platform,
-          options.in,
-        )
+        view ?? scrollViewFor(ui.nodes, direction, shown, platform, options.in)
+      // The keyboard cuts the view as its edge does.
+      const edge = around && shownFrame(around.frame, shown)
       const cut =
-        around !== null &&
-        intersection(element.frame, around.frame) !== null &&
+        edge !== null &&
+        intersection(element.frame, edge) !== null &&
         cutAtIncomingEdge(
           element.frame,
-          around.frame,
+          edge,
           direction,
           0.5 / ui.display.scale,
         )
@@ -158,9 +159,14 @@ export async function scrollTo(
       }
     }
     if (ended) {
+      const covered =
+        shown.height < ui.display.size.height &&
+        elementsOnScreen(ui.nodes, selector, ui.display.size).length > 0
       throw new LoupeError(
         'element_not_found',
-        `The element with the ${describeSelector(selector)} didn't show: the scroll view stopped moving after ${drags(scrolls)} ${direction}.`,
+        covered
+          ? `The element with the ${describeSelector(selector)} stays under the keyboard: the scroll view stopped moving after ${drags(scrolls)} ${direction}. The app doesn't move its content above the keyboard.`
+          : `The element with the ${describeSelector(selector)} didn't show: the scroll view stopped moving after ${drags(scrolls)} ${direction}.`,
       )
     }
     if (scrolls >= maxScrolls) {

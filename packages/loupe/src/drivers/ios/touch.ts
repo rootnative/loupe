@@ -2,7 +2,8 @@ import { type CommandContext } from '../../core/context'
 import {
   type Aim,
   type Element,
-  findElement,
+  findAboveKeyboard,
+  screenAboveKeyboard,
   type TouchTarget,
 } from '../../core/element'
 import { pixelsOnScreen, type Touch } from '../../core/touch'
@@ -36,7 +37,14 @@ export async function aimIos(
   if (touchTarget.point) return { point: touchTarget.point }
   const ui = await readIosUi(runner, target, app)
   const { nodes, browser } = selectorNodes(ui, touchTarget.selector)
-  const found = findElement(nodes, touchTarget.selector, ui.display.size)
+  // The keyboard's nodes are outside a web page's nodes: read them all.
+  const free = screenAboveKeyboard(ui.nodes, ui.display.size)
+  const found = findAboveKeyboard(
+    nodes,
+    touchTarget.selector,
+    ui.display.size,
+    free,
+  )
   return aimOnPage(ui, found, browser)
 }
 

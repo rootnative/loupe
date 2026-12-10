@@ -191,6 +191,48 @@ describe('swipeIos and dragIos', () => {
   })
 })
 
+/** Round 11's probe app with the keyboard up: its bar from 538 pt. */
+const keyboardTree = () =>
+  (
+    JSON.parse(recordedIosText('intel/b/touch/keyboard.tree.json')) as {
+      tree: unknown
+    }
+  ).tree
+
+describe('aimIos with the keyboard on the screen (LT73)', () => {
+  const aimAt = async (id: string) => {
+    const { runner } = fakeRunner({
+      display: PORTRAIT,
+      tree: { tree: keyboardTree() },
+    })
+    return aimIos(runner, TARGET, EXPO_GO, {
+      selector: { by: 'id', value: id },
+    })
+  }
+
+  it('aims at an element above the keyboard as before', async () => {
+    expect((await aimAt('share')).point).toEqual({
+      x: 201,
+      y: expect.closeTo(521.67, 2),
+    })
+  })
+
+  it('aims at the part of an element that the keyboard leaves free', async () => {
+    expect((await aimAt('alert')).point).toEqual({
+      x: 201,
+      y: expect.closeTo(536.67, 2),
+    })
+  })
+
+  it('refuses an element that the keyboard covers, and points to scroll-to', async () => {
+    await expect(aimAt('field')).rejects.toMatchObject({
+      code: 'element_not_found',
+      message:
+        'The element with the id "field" is on the screen, but the keyboard covers it, so a touch there reaches the keyboard. Scroll it above the keyboard with scroll-to, then try again.',
+    })
+  })
+})
+
 describe('aimIos', () => {
   it('gives the point of the input with no read', async () => {
     const { runner, requests } = fakeRunner({})
