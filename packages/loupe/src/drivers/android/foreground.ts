@@ -1,4 +1,5 @@
-import { LoupeError } from '../../core/errors'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { type AndroidTarget } from './devices'
 import { readWindowDisplay } from './display'
 import { notRespondingPackage, type WindowDisplay } from './parse'
@@ -63,7 +64,7 @@ function notInFront(
       ? ''
       : display.focus
         ? ` The focus is on ${display.focus}.`
-        : ' No window has the focus: the screen can be off or locked.'
+        : ' No window has the focus: Android can be between two windows of a busy app, or the screen can be off or locked.'
   return new LoupeError(
     'app_not_in_front',
     `${app} isn't in front, so loupe does nothing on ${target.serial}.${where} Open ${app}, then try again.`,
@@ -92,9 +93,32 @@ export async function readInFront(
   app: string | undefined,
 ): Promise<WindowDisplay> {
   requireAppOnDevice(target, app)
-  const display = await readWindowDisplay(target)
+  const display = app
+    ? await readFocused(target)
+    : await readWindowDisplay(target)
   if (app && !isAppWindow(display.focus, app)) {
     throw notInFront(target, app, display)
+  }
+  return display
+}
+
+/** The reads after one with no window in focus. */
+export const FOCUS_GAP_READS = 2
+
+/** The time between those reads, in ms. */
+const FOCUS_GAP_MS = 500
+
+/**
+ * Reads the display, and again while no window has the focus. While an app
+ * changes windows, Android gives the focus to none for a moment: Expo Go
+ * after a link, on a busy emulator.
+ */
+async function readFocused(target: AndroidTarget): Promise<WindowDisplay> {
+  let display = await readWindowDisplay(target)
+  for (let read = 0; !display.focus && read < FOCUS_GAP_READS; read++) {
+    throwIfCancelled(target.signal)
+    await sleep(FOCUS_GAP_MS)
+    display = await readWindowDisplay(target)
   }
   return display
 }
@@ -112,7 +136,7 @@ export async function whileInFront<T>(
   const value = await take()
 
   if (!app) return { value, display }
-  const focus = (await readWindowDisplay(target)).focus
+  const { focus } = await readFocused(target)
   if (!isAppWindow(focus, app)) {
     const advice =
       notRespondingAdvice(target, focus, app) || ` Open ${app}, then try again.`

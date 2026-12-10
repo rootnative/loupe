@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { LoupeError } from './errors'
+import { isNotYet } from './wait'
 
 export const THEMES = ['light', 'dark'] as const
 
@@ -33,14 +34,13 @@ export interface ThemeTiming {
   interval?: number
 }
 
-// The app can be busy while it draws the new theme, and a dialog of another
-// app can cover it for a moment.
-const PASSING_CODES = new Set(['not_idle', 'app_not_in_front'])
-
 /**
  * The colour scheme of the probe on the screen, read with `read` until it
  * is `theme` or the time is up. Undefined when the screen has no probe, or
- * the probe reports no scheme.
+ * the probe reports no scheme. A read that isn't there yet (`isNotYet`)
+ * doesn't end it: the app can be busy while it draws the new theme, a
+ * dialog of another app can cover it for a moment, and a busy device fails
+ * some reads.
  */
 export async function waitForProbeScheme(
   read: () => Promise<Theme | undefined>,
@@ -55,9 +55,7 @@ export async function waitForProbeScheme(
       scheme = await read()
       if (scheme === undefined || scheme === theme) return scheme
     } catch (error) {
-      if (!(error instanceof LoupeError && PASSING_CODES.has(error.code))) {
-        throw error
-      }
+      if (!isNotYet(error)) throw error
       failure = error
     }
     if (Date.now() - start >= timeout) {
@@ -138,9 +136,7 @@ export async function themeReadOf(
   try {
     scheme = await readScheme()
   } catch (error) {
-    if (!(error instanceof LoupeError && PASSING_CODES.has(error.code))) {
-      throw error
-    }
+    if (!isNotYet(error)) throw error
     return {
       theme: setting,
       source: 'setting',

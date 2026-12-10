@@ -3,7 +3,7 @@ import { type LoupeError } from '../../core/errors'
 import { byCommand, type FakeRun, fakeContext } from '../../testing/fake-exec'
 import { API_LEVELS, recorded, recordedText } from '../../testing/fixtures'
 import { selectAndroidDevice } from './devices'
-import { isAppWindow, whileInFront } from './foreground'
+import { FOCUS_GAP_READS, isAppWindow, whileInFront } from './foreground'
 
 const SETTINGS = 'com.android.settings'
 const ADVICE =
@@ -191,6 +191,53 @@ describe('whileInFront', () => {
 
     expect(error).toMatchObject({ code: 'app_not_in_front' })
     expect(error?.message).not.toContain('nexuslauncher')
+  })
+})
+
+// While Expo Go changed windows after a link, on a busy API 37 emulator,
+// no window had the focus for a moment.
+describe('whileInFront while no window has the focus', () => {
+  const noFocus: FakeRun = {
+    stdout: recordedText(
+      'api-36/none/rotation-1/settings/dumpsys-window-displays.txt',
+    ).replace(/mCurrentFocus=Window\{[^}]+\}/, 'mCurrentFocus=null'),
+  }
+
+  it('reads again, and takes when the app gets the focus', async () => {
+    const { calls, target } = emulator(36, [
+      noFocus,
+      noFocus,
+      dump(36, 'settings'),
+    ])
+
+    const result = await whileInFront(await target(), SETTINGS, async () => 1)
+
+    expect(result.value).toBe(1)
+    expect(dumpCalls(calls)).toBe(4)
+  })
+
+  it('names a gap between two windows when no window gets the focus', async () => {
+    const { calls, target } = emulator(36, [noFocus])
+    const take = vi.fn(async () => 'png')
+
+    await expect(
+      whileInFront(await target(), SETTINGS, take),
+    ).rejects.toMatchObject({
+      code: 'app_not_in_front',
+      message: expect.stringContaining(
+        'No window has the focus: Android can be between two windows of a busy app, or the screen can be off or locked.',
+      ),
+    })
+    expect(take).not.toHaveBeenCalled()
+    expect(dumpCalls(calls)).toBe(1 + FOCUS_GAP_READS)
+  })
+
+  it('reads once with no app', async () => {
+    const { calls, target } = emulator(36, [noFocus])
+
+    await whileInFront(await target(), undefined, async () => 1)
+
+    expect(dumpCalls(calls)).toBe(1)
   })
 })
 
