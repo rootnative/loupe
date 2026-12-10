@@ -10,6 +10,7 @@ import {
   MAX_LAYERS,
   WAY_NAMES,
 } from '../../core/dismiss'
+import { screenAboveKeyboard } from '../../core/element'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { type UiNode } from '../../core/ui'
 import {
@@ -251,11 +252,25 @@ function pathTo(node: UiNode, tree: readonly UiNode[]): UiNode[] {
 }
 
 /**
- * Safari's search intro: a popover in landscape (recorded on CI) and a sheet
- * with a close button at its top in portrait (seen in a screenshot), with
- * the keyboard over its lower part. loupe taps its close button or its
- * Continue, where the keyboard doesn't cover it. Else, a point of the
- * popover's dismiss region that nothing covers.
+ * The nodes after `node` and what it holds, in the order of the tree. A
+ * later node is drawn over an earlier one: Safari's address bar comes after
+ * its page.
+ */
+function nodesAfter(node: UiNode, tree: readonly UiNode[]): UiNode[] {
+  const all = flat(tree)
+  const index = all.indexOf(node)
+  return index === -1 ? [] : all.slice(index + flat([node]).length)
+}
+
+/**
+ * Safari's search intro. In landscape it's a popover with a dismiss region
+ * around it; in portrait it fills the screen (iOS 18.6). The keyboard and
+ * its bar of suggestions cover the lower part, and in portrait Safari's
+ * address bar covers Continue, and the close button at the top right isn't
+ * in the tree. So loupe taps a button of the intro only where nothing
+ * covers it: a tap on a covered Continue reached the address field. Else it
+ * taps a point of the dismiss region above the keyboard that nothing
+ * covers. Else it taps nothing, and says what it found.
  */
 function searchIntroLayer(
   intro: UiNode,
@@ -266,25 +281,32 @@ function searchIntroLayer(
   const layer = 'app-dialog'
   const key = 'app-dialog:search-intro'
   const screen = { x: 0, y: 0, ...size }
-  // The popover or the sheet: the outermost node above the intro that
-  // doesn't fill the screen.
+  // The popover: the outermost node above the intro that doesn't fill the
+  // screen. In portrait, the intro itself.
   const sheet =
     pathTo(intro, tree).find(
       (node) => !containsRect(node.frame, screen, 0.5),
     ) ?? intro
   const nodes = flat(tree)
-  const keyboards = nodes
-    .filter((node) => node.type === 'keyboard' && hasSize(node))
-    .map(({ frame }) => frame)
-  const underKeyboard = ({ frame }: UiNode): boolean =>
-    keyboards.some((keyboard) => isInside(rectCentre(frame), keyboard))
+  const keyboardTop = screenAboveKeyboard(tree, size).height
+  const underKeyboard = (node: UiNode): boolean =>
+    rectCentre(node.frame).y >= keyboardTop
+  // A node over the whole screen is a wrapper, and takes no touch.
+  const underAnother = (node: UiNode): boolean =>
+    nodesAfter(node, tree).some(
+      (later) =>
+        hasSize(later) &&
+        !containsRect(later.frame, screen, 0.5) &&
+        isInside(rectCentre(node.frame), later.frame),
+    )
   const buttons = flat([sheet]).filter(
     (node) => node.type === 'button' && hasSize(node),
   )
+  const free = buttons.filter(
+    (node) => !underKeyboard(node) && !underAnother(node),
+  )
   const button = [...CLOSERS, 'Continue']
-    .map((label) =>
-      buttons.find((node) => node.label === label && !underKeyboard(node)),
-    )
+    .map((label) => free.find((node) => node.label === label))
     .find((found) => found !== undefined)
   if (button) {
     return {
@@ -301,20 +323,30 @@ function searchIntroLayer(
   const region = nodes.find(
     (node) => node.id === POPOVER_DISMISS_REGION && hasSize(node),
   )
-  const point = region && freePoint(region, tree, keyboards)
+  const keyboard = {
+    x: 0,
+    y: keyboardTop,
+    width: size.width,
+    height: size.height - keyboardTop,
+  }
+  const point = region && freePoint(region, tree, [keyboard])
   if (point) return { layer, key, close: { app, point, way: 'tap-outside' } }
   const list = buttons
     .map((node) => {
       const { x, y } = rectCentre(node.frame)
       const name = node.label ? `"${node.label}"` : 'a button with no label'
-      const covered = underKeyboard(node) ? ', under the keyboard' : ''
+      const covered = underKeyboard(node)
+        ? ', under the keyboard'
+        : underAnother(node)
+          ? ', under another element'
+          : ''
       return `${name} at (${round2(x)}, ${round2(y)})${covered}`
     })
     .join('; ')
   return {
     layer,
     key,
-    warning: `Safari's search intro shows, and loupe found no button of it that it can tap: ${list || 'no button'}. Tap its close button by its point.`,
+    warning: `Safari's search intro shows, and loupe found no button of it that it can tap: ${list || 'no button'}. Its close button can be out of the tree. Take a screenshot, then tap the close button at the top of the intro, or the dimmed area around it, by its point.`,
   }
 }
 

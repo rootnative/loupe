@@ -431,10 +431,142 @@ describe('dismissIos', () => {
         closed: [],
         next: 'app-dialog',
         warnings: [
-          `Safari's search intro shows, and loupe found no button of it that it can tap: "Continue" at (436.67, 352.17), under the keyboard; a button with no label at (710, 65). Tap its close button by its point.`,
+          `Safari's search intro shows, and loupe found no button of it that it can tap: "Continue" at (436.67, 352.17), under the keyboard; a button with no label at (710, 65). Its close button can be out of the tree. Take a screenshot, then tap the close button at the top of the intro, or the dimmed area around it, by its point.`,
         ],
       })
       expect(taps()).toEqual([])
+    })
+
+    // iOS 18.6 on a simulator, landscape-left: the keyboard has its bar of
+    // suggestions, (75, 183, 724, 38) on the screen, over the keys.
+    const withBar = {
+      type: 'window',
+      frame: SCREEN,
+      children: [
+        {
+          type: 'other',
+          frame: { x: 0, y: 0, width: 402, height: 874 },
+          children: [
+            {
+              type: 'other',
+              identifier: 'SystemInputAssistantView',
+              frame: { x: 181, y: 75, width: 38, height: 724 },
+            },
+            {
+              type: 'keyboard',
+              frame: { x: 2, y: 75, width: 179, height: 724 },
+            },
+          ],
+        },
+      ],
+    }
+
+    it('taps the region above the bar of suggestions, not on it', async () => {
+      const lower = {
+        ...continueButton,
+        frame: { x: 388.67, y: 373.33, width: 96, height: 40.33 },
+      }
+      const { runner, taps } = layeredRunner(
+        [],
+        [app(page(region, popover(lower)), withBar), keyboardOnly()],
+        LANDSCAPE,
+      )
+      const result = await dismissIos(runner, TARGET, SAFARI, FAST)
+
+      expect(result.closed).toMatchObject([
+        { layer: 'app-dialog', way: 'tap-outside' },
+      ])
+      const [tap] = taps()
+      expect(tap?.x).toBeCloseTo(131.1)
+      expect(tap?.y).toBeCloseTo(120.6)
+    })
+  })
+
+  describe("Safari's search intro in portrait", () => {
+    // iOS 18.6 on a simulator: the intro fills the screen, with no dismiss
+    // region. Its close button, which the screen shows at the top right,
+    // isn't in the tree. Safari's address bar, in a later branch, lies
+    // over Continue. A tap on Continue's centre reached the address field.
+    const intro = {
+      type: 'other',
+      frame: FRAME,
+      children: [
+        {
+          type: 'scrollView',
+          identifier: 'UniversalSearchFirstTimeExperienceView',
+          frame: FRAME,
+          children: [
+            {
+              type: 'button',
+              label: 'Continue',
+              frame: { x: 153, y: 476.33, width: 96, height: 40.33 },
+            },
+          ],
+        },
+      ],
+    }
+    const addressBar = {
+      type: 'other',
+      identifier: 'CapsuleViewController',
+      frame: FRAME,
+      children: [
+        {
+          type: 'other',
+          frame: { x: 16, y: 490, width: 370, height: 45 },
+          children: [
+            {
+              type: 'textField',
+              label: 'Address',
+              frame: { x: 28, y: 490, width: 270, height: 45 },
+            },
+          ],
+        },
+      ],
+    }
+    const keyboard = {
+      type: 'window',
+      frame: FRAME,
+      children: [
+        {
+          type: 'other',
+          identifier: 'SystemInputAssistantView',
+          frame: { x: 0, y: 538, width: 402, height: 45 },
+        },
+        { type: 'keyboard', frame: { x: 0, y: 583, width: 402, height: 233 } },
+      ],
+    }
+    const safari = (...main: unknown[]) => ({
+      type: 'application',
+      frame: FRAME,
+      children: [{ type: 'window', frame: FRAME, children: main }, keyboard],
+    })
+
+    it('taps nothing when the address bar covers Continue, and says so', async () => {
+      const { runner, taps } = layeredRunner([], [safari(intro, addressBar)])
+      const result = await dismissIos(runner, TARGET, SAFARI, FAST)
+
+      expect(result).toEqual({
+        app: SAFARI,
+        closed: [],
+        next: 'app-dialog',
+        warnings: [
+          `Safari's search intro shows, and loupe found no button of it that it can tap: "Continue" at (201, 496.5), under another element. Its close button can be out of the tree. Take a screenshot, then tap the close button at the top of the intro, or the dimmed area around it, by its point.`,
+        ],
+      })
+      expect(taps()).toEqual([])
+    })
+
+    it('taps Continue when nothing covers it', async () => {
+      const { runner, taps } = layeredRunner(
+        [],
+        [safari(intro), safari(addressBar)],
+      )
+      const result = await dismissIos(runner, TARGET, SAFARI, FAST)
+
+      expect(result.closed).toMatchObject([
+        { layer: 'app-dialog', label: 'Continue', way: 'tap-button' },
+      ])
+      expect(taps()).toMatchObject([{ x: 201, y: 496.495 }])
     })
   })
 
