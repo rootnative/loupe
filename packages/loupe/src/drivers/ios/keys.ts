@@ -75,7 +75,7 @@ async function typeChars(
  * with no value. Undefined when no field has the focus, or when the runner
  * is older than its `focus` command.
  */
-async function focusValue(
+export async function focusValue(
   runner: RunnerClient,
   app: string,
 ): Promise<{ value: string | null } | undefined> {

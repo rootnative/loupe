@@ -11,6 +11,7 @@ import { type WaitInput, type Waited } from '../../core/wait'
 import { aimOnPage, selectorNodes } from '../../core/web'
 import { type IosTarget } from '../select'
 import { readIosDisplay, requireIosApp } from './display'
+import { withKeyboardWarningIos } from './keyboard'
 import { withRunner } from './runner'
 import {
   EVENT_TIMEOUT_MS,
@@ -238,6 +239,15 @@ export function touchCommandIos<T extends Touch>(
       action,
       before,
     )
-    return { ...touched, element, waited }
+    // A tap can give a field the focus: then a keyboard check needs the
+    // keyboard on the screen.
+    return {
+      ...touched,
+      element,
+      waited:
+        action === 'tap'
+          ? await withKeyboardWarningIos(runner, target, inFront, waited)
+          : waited,
+    }
   })
 }
