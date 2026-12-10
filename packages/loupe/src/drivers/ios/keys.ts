@@ -110,11 +110,13 @@ async function untilTyped(
     if (after?.value !== before) return
     if (Date.now() >= end) {
       // A second tap leaves the field with the focus, and the keyboard as it
-      // was: in CI it lost the keys again. The keyboard shows again after
-      // the app comes back, and a new start of the app gives a new one.
+      // was: in CI it lost the keys again. The app's trip to the background
+      // and back kept that keyboard too (no slide-to-type intro), and lost
+      // them again; a new start of the app gave a new keyboard, with the
+      // intro, and the keys came (CI run 48590071208).
       throw new LoupeError(
         'timeout',
-        `loupe typed ${characters} characters, but the field of ${app} with the keyboard focus on ${target.name} still held the same text ${TYPED_READ_MS} ms later: the keys didn't reach it. Send the app to the background and back with \`loupe background --for 1500 --app ${app}\`, tap the field, then type again. If the keys still don't reach it, start the app again with \`loupe reload --app ${app}\`, go back to the field, and type again. A field at its maximum length takes no more text.`,
+        `loupe typed ${characters} characters, but the field of ${app} with the keyboard focus on ${target.name} still held the same text ${TYPED_READ_MS} ms later: the keys didn't reach it. Start the app again with \`loupe reload --app ${app}\`, go back to the field, tap it, and type again: a new start gives the app a new keyboard. A tap and a second type keep the same keyboard, and lose the keys again. A field at its maximum length takes no more text.`,
       )
     }
     await sleep(TYPED_READ_INTERVAL_MS)

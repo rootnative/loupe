@@ -73,12 +73,13 @@ describe('typeIos', () => {
         /^loupe typed 5 characters, but the field of com\.apple\.mobilesafari with the keyboard focus on iPhone 16 Pro still held the same text 1000 ms later/,
       ),
     })
-    // The background and back first, then a new start.
+    // A new start of the app, which gives a new keyboard.
     expect(error).toMatchObject({
       message: expect.stringContaining(
-        "the keys didn't reach it. Send the app to the background and back with `loupe background --for 1500 --app com.apple.mobilesafari`, tap the field, then type again. If the keys still don't reach it, start the app again with `loupe reload --app com.apple.mobilesafari`",
+        "the keys didn't reach it. Start the app again with `loupe reload --app com.apple.mobilesafari`, go back to the field, tap it, and type again: a new start gives the app a new keyboard.",
       ),
     })
+    expect((error as Error).message).not.toContain('loupe background')
   })
 
   it('types with no read of the field when the runner has no focus command, or the field no value', async () => {

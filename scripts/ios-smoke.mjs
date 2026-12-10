@@ -1590,19 +1590,13 @@ try {
   const afterRecovery = (name) => (name ? `, after ${name}` : '')
   // When XCUITest loses the keys of a `type`, loupe gives `timeout`. A tap
   // on the field and a second `type` lost them too (runs 47558397195 and
-  // 47560206747): the field kept its focus, and the keyboard its state. So
-  // the smoke tries two recoveries, each with a tap on the field and a
-  // second `type` after it. Safari goes to the background and back, which
-  // hides the keyboard and shows it again; then Safari, which holds the
-  // keyboard, starts again. The notes name each recovery, and the detail
-  // names the last one.
+  // 47560206747): the field kept its focus, and the keyboard its state.
+  // Safari's trip to the background and back kept that keyboard too, with
+  // no intro, and lost the keys again; a new start of Safari gave a new
+  // keyboard, with the intro, and the keys came (run 48590071208). So the
+  // smoke starts Safari again, taps the field, and types once more. The
+  // note names the recovery, and so does the detail.
   const recoveries = [
-    {
-      name: 'Safari to the background and back',
-      recover: async () => {
-        loupe('background', '--for', '1500', '--device', udid, '--app', SAFARI)
-      },
-    },
     {
       name: 'a new start of Safari',
       recover: async () => {
