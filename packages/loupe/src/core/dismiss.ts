@@ -5,7 +5,7 @@
  * permission dialog, the notification shade (also with the quick settings
  * open), and an "isn't responding" dialog. On iOS, `system-alert`: an alert
  * of iOS itself over the app, for example the "Open in …?" of a link or a
- * permission.
+ * permission; Safari's search intro is an `app-dialog` of Safari.
  */
 export const LAYERS = [
   'keyboard',
@@ -30,8 +30,8 @@ export type Layer = (typeof LAYERS)[number]
  * of the quick settings. `tap-wait`: a tap on "Wait" in an "isn't
  * responding" dialog, so the app gets more time. On iOS, `tap-button`: a
  * tap on the button that closes an alert or a sheet (its label is in
- * `label`), and `tap-outside`: a tap above a sheet, or on the scrim of the
- * app's own overlay where no other element is.
+ * `label`), and `tap-outside`: a tap above a sheet, beside a popover, or on
+ * the scrim of the app's own overlay where no other element is.
  */
 export const DISMISS_WAYS = [
   'back',

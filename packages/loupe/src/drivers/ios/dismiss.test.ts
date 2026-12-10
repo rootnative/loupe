@@ -10,6 +10,7 @@ const TARGET: IosTarget = {
   os: 'iOS 18.6',
 }
 const EXPO_GO = 'host.exp.Exponent'
+const SAFARI = 'com.apple.mobilesafari'
 const SPRINGBOARD = 'com.apple.springboard'
 const FAST = { limit: 50, interval: 1 }
 const FRAME = { x: 0, y: 0, width: 402, height: 874 }
@@ -40,14 +41,18 @@ const windowWith = (...children: unknown[]) => ({
  * app's trees, the last of which is the app's own screen. A tap closes the
  * top layer. It keeps the requests.
  */
-function layeredRunner(springboard: unknown[], app: unknown[]) {
+function layeredRunner(
+  springboard: unknown[],
+  app: unknown[],
+  display: object = DISPLAY,
+) {
   const requests: RunnerRequest[] = []
   const alerts = [...springboard]
   const screens = [...app]
   const runner: RunnerClient = {
     request: async (message) => {
       requests.push(message)
-      if (message.cmd === 'display') return { ok: true, ...DISPLAY }
+      if (message.cmd === 'display') return { ok: true, ...display }
       if (message.cmd === 'tree') {
         const tree =
           message.app === SPRINGBOARD ? (alerts[0] ?? NO_ALERT) : screens[0]
@@ -257,6 +262,177 @@ describe('dismissIos', () => {
         closed: [],
         next: 'app-overlay',
         warnings: [expect.stringContaining('"Close menu"')],
+      })
+      expect(taps()).toEqual([])
+    })
+  })
+
+  describe("Safari's search intro", () => {
+    // CI run 46669707537 (iOS 18.5, iPhone 16 Pro), in landscape-left, cut
+    // down: the intro is a popover over the address field, in a region that
+    // closes it. The keyboard's window comes last, and gives its nodes in
+    // portrait: its keyboard is (75, 221, 724, 179) on the screen.
+    const SCREEN = { x: 0, y: 0, width: 874, height: 402 }
+    const LANDSCAPE = {
+      ...DISPLAY,
+      orientation: 'landscapeLeft',
+      frame: SCREEN,
+    }
+    const continueButton = {
+      type: 'button',
+      label: 'Continue',
+      frame: { x: 388.67, y: 335, width: 96, height: 34.33 },
+    }
+    const page = (...popover: unknown[]) => ({
+      type: 'window',
+      frame: SCREEN,
+      children: [
+        {
+          type: 'other',
+          frame: SCREEN,
+          children: [
+            ...popover,
+            {
+              type: 'other',
+              frame: { x: 217.33, y: 7, width: 439.33, height: 36 },
+              children: [
+                {
+                  type: 'textField',
+                  label: 'Address',
+                  frame: { x: 217.33, y: 7, width: 439.33, height: 36 },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    const region = {
+      type: 'other',
+      identifier: 'PopoverDismissRegion',
+      label: 'dismiss popup',
+      frame: SCREEN,
+    }
+    const popover = (...buttons: unknown[]) => ({
+      type: 'popover',
+      frame: { x: 148, y: 50, width: 577, height: 321 },
+      children: [
+        {
+          type: 'scrollView',
+          identifier: 'UniversalSearchFirstTimeExperienceView',
+          frame: { x: 148, y: 50, width: 577, height: 308 },
+          children: [
+            {
+              type: 'textView',
+              value:
+                'Safari search now shows personalized suggestions from the web',
+              frame: { x: 267, y: 148.33, width: 339, height: 156.67 },
+            },
+            ...buttons,
+          ],
+        },
+      ],
+    })
+    const keyboardWindow = {
+      type: 'window',
+      frame: SCREEN,
+      children: [
+        {
+          type: 'other',
+          frame: { x: 0, y: 0, width: 402, height: 874 },
+          children: [
+            {
+              type: 'keyboard',
+              frame: { x: 2, y: 75, width: 179, height: 724 },
+            },
+          ],
+        },
+      ],
+    }
+    const app = (...windows: unknown[]) => ({
+      type: 'application',
+      frame: SCREEN,
+      children: windows,
+    })
+    const recordedIntro = () =>
+      app(page(region, popover(continueButton)), keyboardWindow)
+    const keyboardOnly = () => app(page(), keyboardWindow)
+
+    it('taps the region beside the popover when the keyboard covers its Continue', async () => {
+      const { runner, taps } = layeredRunner(
+        [],
+        [recordedIntro(), keyboardOnly()],
+        LANDSCAPE,
+      )
+      const result = await dismissIos(runner, TARGET, SAFARI, FAST)
+
+      expect(result).toMatchObject({
+        app: SAFARI,
+        closed: [{ layer: 'app-dialog', way: 'tap-outside' }],
+        next: 'keyboard',
+        warnings: [expect.stringContaining('iOS has no key')],
+      })
+      expect(result.closed[0]).not.toHaveProperty('label')
+      const [tap] = taps()
+      expect(tap).toMatchObject({ cmd: 'tap', app: SAFARI, y: 201 })
+      expect(tap?.x).toBeCloseTo(131.1)
+    })
+
+    it('taps Continue where the keyboard leaves it free', async () => {
+      const { runner, taps } = layeredRunner(
+        [],
+        [app(page(region, popover(continueButton))), app(page())],
+        LANDSCAPE,
+      )
+      const result = await dismissIos(runner, TARGET, SAFARI, FAST)
+
+      expect(result.closed).toMatchObject([
+        { layer: 'app-dialog', label: 'Continue', way: 'tap-button' },
+      ])
+      expect(taps()).toMatchObject([{ x: 436.67, y: 352.165 }])
+    })
+
+    it('taps a Close button of the sheet before Continue', async () => {
+      const close = {
+        type: 'button',
+        label: 'Close',
+        frame: { x: 700, y: 55, width: 20, height: 20 },
+      }
+      const { runner, taps } = layeredRunner(
+        [],
+        [
+          app(page(popover(continueButton, close)), keyboardWindow),
+          keyboardOnly(),
+        ],
+        LANDSCAPE,
+      )
+      const result = await dismissIos(runner, TARGET, SAFARI, FAST)
+
+      expect(result.closed).toMatchObject([
+        { layer: 'app-dialog', label: 'Close', way: 'tap-button' },
+      ])
+      expect(taps()).toMatchObject([{ x: 710, y: 65 }])
+    })
+
+    it('taps nothing with no free button and no region, and names the buttons', async () => {
+      const icon = {
+        type: 'button',
+        frame: { x: 700, y: 55, width: 20, height: 20 },
+      }
+      const { runner, taps } = layeredRunner(
+        [],
+        [app(page(popover(continueButton, icon)), keyboardWindow)],
+        LANDSCAPE,
+      )
+      const result = await dismissIos(runner, TARGET, SAFARI, FAST)
+
+      expect(result).toEqual({
+        app: SAFARI,
+        closed: [],
+        next: 'app-dialog',
+        warnings: [
+          `Safari's search intro shows, and loupe found no button of it that it can tap: "Continue" at (436.67, 352.17), under the keyboard; a button with no label at (710, 65). Tap its close button by its point.`,
+        ],
       })
       expect(taps()).toEqual([])
     })

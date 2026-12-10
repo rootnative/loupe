@@ -12,7 +12,14 @@ import {
 } from '../../core/dismiss'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { type UiNode } from '../../core/ui'
-import { containsRect, type Point, rectCentre, round2 } from '../../core/units'
+import {
+  containsRect,
+  type Point,
+  type Rect,
+  rectCentre,
+  round2,
+  type Size,
+} from '../../core/units'
 import { type IosTarget } from '../select'
 import { SPRINGBOARD } from './display'
 import { EVENT_TIMEOUT_MS, type RunnerClient } from './runner-client'
@@ -142,6 +149,9 @@ function shareSheetLayer(
 /** Where loupe tries a tap on an overlay, as shares of its frame. */
 const OVERLAY_SPOTS = [0.5, 0.3, 0.7, 0.15, 0.85]
 
+const isInside = (point: Point, { x, y, width, height }: Rect): boolean =>
+  point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height
+
 /**
  * The siblings after `node` in the tree, with what they hold: the surface of
  * a menu or a sheet sits beside its scrim in one container, and is drawn
@@ -163,27 +173,27 @@ function laterSiblings(node: UiNode, nodes: readonly UiNode[]): UiNode[] {
  * A point of `overlay` that no element over it covers, so a tap there
  * reaches the overlay's scrim, not an item of its menu or sheet. An element
  * whose frame holds the whole overlay, such as a full-screen wrapper, takes
- * no touch of its own, and doesn't count.
+ * no touch of its own, and doesn't count. `windows` are the frames of other
+ * windows over the overlay, such as the keyboard.
  */
 function freePoint(
   overlay: UiNode,
   tree: readonly UiNode[],
+  windows: readonly Rect[] = [],
 ): Point | undefined {
   const { x, y, width, height } = overlay.frame
-  const over = laterSiblings(overlay, tree).filter(
-    (node) => hasSize(node) && !containsRect(node.frame, overlay.frame),
-  )
+  const over = [
+    ...laterSiblings(overlay, tree)
+      .filter(
+        (node) => hasSize(node) && !containsRect(node.frame, overlay.frame),
+      )
+      .map(({ frame }) => frame),
+    ...windows,
+  ]
   for (const down of OVERLAY_SPOTS) {
     for (const across of OVERLAY_SPOTS) {
       const point = { x: x + width * across, y: y + height * down }
-      const covered = over.some(
-        ({ frame }) =>
-          point.x >= frame.x &&
-          point.x <= frame.x + frame.width &&
-          point.y >= frame.y &&
-          point.y <= frame.y + frame.height,
-      )
-      if (!covered) return point
+      if (!over.some((frame) => isInside(point, frame))) return point
     }
   }
   return undefined
@@ -221,10 +231,98 @@ const isShareSheet = ({ id }: UiNode): boolean =>
   id === 'ActivityListView' || (id?.startsWith('ShareSheet') ?? false)
 
 /**
+ * The scroll view of Safari's search intro ("Safari search now shows
+ * personalized suggestions…"), which comes over the address field at its
+ * first edit (iOS 18).
+ */
+const SEARCH_INTRO = 'UniversalSearchFirstTimeExperienceView'
+
+/** The region around a popover that closes it with a tap. */
+const POPOVER_DISMISS_REGION = 'PopoverDismissRegion'
+
+/** The nodes from the root of `tree` down to `node`, `node` last. */
+function pathTo(node: UiNode, tree: readonly UiNode[]): UiNode[] {
+  for (const each of tree) {
+    if (each === node) return [each]
+    const below = pathTo(node, each.children ?? [])
+    if (below.length > 0) return [each, ...below]
+  }
+  return []
+}
+
+/**
+ * Safari's search intro: a popover in landscape (recorded on CI) and a sheet
+ * with a close button at its top in portrait (seen in a screenshot), with
+ * the keyboard over its lower part. loupe taps its close button or its
+ * Continue, where the keyboard doesn't cover it. Else, a point of the
+ * popover's dismiss region that nothing covers.
+ */
+function searchIntroLayer(
+  intro: UiNode,
+  tree: readonly UiNode[],
+  size: Size,
+  app: string,
+): Found {
+  const layer = 'app-dialog'
+  const key = 'app-dialog:search-intro'
+  const screen = { x: 0, y: 0, ...size }
+  // The popover or the sheet: the outermost node above the intro that
+  // doesn't fill the screen.
+  const sheet =
+    pathTo(intro, tree).find(
+      (node) => !containsRect(node.frame, screen, 0.5),
+    ) ?? intro
+  const nodes = flat(tree)
+  const keyboards = nodes
+    .filter((node) => node.type === 'keyboard' && hasSize(node))
+    .map(({ frame }) => frame)
+  const underKeyboard = ({ frame }: UiNode): boolean =>
+    keyboards.some((keyboard) => isInside(rectCentre(frame), keyboard))
+  const buttons = flat([sheet]).filter(
+    (node) => node.type === 'button' && hasSize(node),
+  )
+  const button = [...CLOSERS, 'Continue']
+    .map((label) =>
+      buttons.find((node) => node.label === label && !underKeyboard(node)),
+    )
+    .find((found) => found !== undefined)
+  if (button) {
+    return {
+      layer,
+      key,
+      close: {
+        app,
+        point: rectCentre(button.frame),
+        way: 'tap-button',
+        label: button.label,
+      },
+    }
+  }
+  const region = nodes.find(
+    (node) => node.id === POPOVER_DISMISS_REGION && hasSize(node),
+  )
+  const point = region && freePoint(region, tree, keyboards)
+  if (point) return { layer, key, close: { app, point, way: 'tap-outside' } }
+  const list = buttons
+    .map((node) => {
+      const { x, y } = rectCentre(node.frame)
+      const name = node.label ? `"${node.label}"` : 'a button with no label'
+      const covered = underKeyboard(node) ? ', under the keyboard' : ''
+      return `${name} at (${round2(x)}, ${round2(y)})${covered}`
+    })
+    .join('; ')
+  return {
+    layer,
+    key,
+    warning: `Safari's search intro shows, and loupe found no button of it that it can tap: ${list || 'no button'}. Tap its close button by its point.`,
+  }
+}
+
+/**
  * The top layer over `app`, from the top: an alert of iOS on Springboard,
- * an alert of the app, the share sheet, the keyboard, the app's own overlay.
- * Undefined when none shows. Reading the app's tree checks that the app is
- * in front.
+ * an alert of the app, the share sheet, Safari's search intro (an
+ * `app-dialog`), the keyboard, the app's own overlay. Undefined when none
+ * shows. Reading the app's tree checks that the app is in front.
  */
 async function topLayer(
   runner: RunnerClient,
@@ -244,6 +342,8 @@ async function topLayer(
   if (nodes.some(isShareSheet)) {
     return shareSheetLayer(nodes, app, ui.display.size.width)
   }
+  const intro = nodes.find((node) => node.id === SEARCH_INTRO && hasSize(node))
+  if (intro) return searchIntroLayer(intro, ui.nodes, ui.display.size, app)
   if (nodes.some((node) => node.type === 'keyboard' && hasSize(node))) {
     return {
       layer: 'keyboard',
