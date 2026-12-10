@@ -90,6 +90,8 @@ type Front =
   | { kind: 'layer'; layer: 'stylus-sheet'; cancel: Point }
   | { kind: 'layer'; layer: 'app-overlay'; app: string; label: string }
   | { kind: 'app'; app: string; warning?: string }
+  /** Another window took the focus while loupe read the app's tree. */
+  | { kind: 'moved' }
 
 type LayerFront = Extract<Front, { kind: 'layer' }>
 
@@ -192,7 +194,9 @@ async function topOverlay(
  * such as the menu or the sheet of a component library, has no window of
  * its own: its scrim, or the region that closes it on an outside press, is
  * a full-screen node with a label and a touch. A screen that never keeps
- * still can't be read, so loupe sends no key and says why.
+ * still can't be read, so loupe sends no key and says why. When another
+ * window takes the focus during the read, such as the next "isn't
+ * responding" dialog, loupe reads the screen again (LT69).
  */
 async function appFront(target: AndroidTarget, app: string): Promise<Front> {
   try {
@@ -201,6 +205,9 @@ async function appFront(target: AndroidTarget, app: string): Promise<Front> {
       ? { kind: 'app', app }
       : { kind: 'layer', layer: 'app-overlay', app, label }
   } catch (error) {
+    if (error instanceof LoupeError && error.code === 'app_not_in_front') {
+      return { kind: 'moved' }
+    }
     if (!(error instanceof LoupeError) || error.code !== 'not_idle') {
       throw error
     }
@@ -389,6 +396,20 @@ async function untilGone(
   }
 }
 
+/**
+ * The most times that loupe reads the screen again in one call, after
+ * another window took the focus during a read of the app's tree.
+ */
+const FOCUS_MOVES = 3
+
+/** The focus moved during each read: a window opens and closes fast. */
+function focusKeptMoving(target: AndroidTarget): LoupeError {
+  return new LoupeError(
+    'app_not_in_front',
+    `Another window took the focus on ${target.serial} during each of ${FOCUS_MOVES + 1} reads of the screen, so loupe stopped. Windows that open and close fast can cause this, such as a queue of "isn't responding" dialogs. Try again in a moment.`,
+  )
+}
+
 /** The error, with the layers that loupe closed before it. */
 function afterClosed(closed: readonly Closed[], error: unknown): unknown {
   if (closed.length === 0 || !(error instanceof LoupeError)) return error
@@ -414,10 +435,17 @@ export async function dismissAndroid(
   const options = { limit, interval }
   const closed: Closed[] = []
   let screen = await readScreen(target)
+  let moves = 0
 
   try {
     for (;;) {
       const front = await frontOf(target, app, screen)
+      if (front.kind === 'moved') {
+        moves += 1
+        if (moves > FOCUS_MOVES) throw focusKeptMoving(target)
+        screen = await readScreen(target)
+        continue
+      }
       if (front.kind === 'app') {
         return {
           app: front.app,

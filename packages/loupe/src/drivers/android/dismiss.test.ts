@@ -526,6 +526,68 @@ describe('dismissAndroid', () => {
     expect(sent()).toEqual(['input tap 540 1358'])
   })
 
+  describe('a queue of "isn\'t responding" dialogs (LT69)', () => {
+    // A busy API 34 emulator, 2026-12-06: after a tap on Wait, the next
+    // dialog took the focus while loupe read the app's tree.
+    const api34 = round8(34)
+    const first = api34.on('ed7bf89', NOT_RESPONDING)
+    const second = api34.on('f00ba12', NOT_RESPONDING)
+    const dialogs = (displays: readonly string[]) =>
+      emulator(34, displays, {
+        'exec-out uiautomator dump /dev/tty': recorded(
+          'api-34/probe/corner/rotation-0/not-responding.ui-tty.txt',
+        ),
+        'shell input tap 540 1358': {},
+      })
+
+    it('names the next dialog, which came during the read of the app', async () => {
+      const { target, sent } = dialogs([first, api34.main, api34.main, second])
+
+      expect(await dismissAndroid(await target(), EXPO_GO, FAST)).toEqual({
+        app: EXPO_GO,
+        closed: [closed('not-responding', 'tap-wait')],
+        next: 'not-responding',
+      })
+      expect(sent()).toEqual(['input tap 540 1358'])
+    })
+
+    it('closes the next dialog too, with all', async () => {
+      const { target, sent } = dialogs([
+        first,
+        api34.main,
+        api34.main,
+        second,
+        second,
+        api34.main,
+      ])
+
+      expect(
+        await dismissAndroid(await target(), EXPO_GO, { ...FAST, all: true }),
+      ).toEqual({
+        app: EXPO_GO,
+        closed: [
+          closed('not-responding', 'tap-wait'),
+          closed('not-responding', 'tap-wait'),
+        ],
+      })
+      expect(sent()).toEqual(['input tap 540 1358', 'input tap 540 1358'])
+    })
+
+    it('stops, and names no app, when the focus moves during each read', async () => {
+      const settings = api34.on('5e771a9', SUB_SETTINGS)
+      const read = [api34.main, api34.main, settings]
+      const { target, sent } = dialogs([...read, ...read, ...read, ...read])
+
+      await expect(
+        dismissAndroid(await target(), undefined, FAST),
+      ).rejects.toMatchObject({
+        code: 'app_not_in_front',
+        message: `Another window took the focus on emulator-5554 during each of 4 reads of the screen, so loupe stopped. Windows that open and close fast can cause this, such as a queue of "isn't responding" dialogs. Try again in a moment.`,
+      })
+      expect(sent()).toEqual([])
+    })
+  })
+
   it('says to wait when it can\'t read the tree of an "isn\'t responding" dialog', async () => {
     // After a cold boot, System UI didn't respond, and uiautomator waited
     // for a still screen until adb's limit, each time (API 37).
