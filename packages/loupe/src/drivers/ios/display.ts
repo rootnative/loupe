@@ -76,6 +76,7 @@ function requireInFront(
     throw new LoupeError(
       'app_not_in_front',
       `${app} isn't in front of ${target.name}: its state is ${String(answer.state)}. Open it, then try again.`,
+      { stopped: answer.state === 'notRunning' },
     )
   }
 }

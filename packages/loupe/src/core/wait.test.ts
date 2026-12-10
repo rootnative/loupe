@@ -230,6 +230,43 @@ describe('waitForElement', () => {
       }, NOW),
     ).rejects.toMatchObject({ code: 'tool_failed' })
   })
+
+  describe('an app that stops (LT78)', () => {
+    const stopped = new LoupeError(
+      'app_not_in_front',
+      "host.exp.Exponent isn't in front of iPhone 16 Pro: its state is notRunning. Open it, then try again.",
+      { stopped: true },
+    )
+
+    it('ends the wait at once when the app stops after a read of its screen', async () => {
+      let reads = 0
+      await expect(
+        waitForElement(
+          async () => {
+            reads += 1
+            if (reads === 1) return undefined
+            throw stopped
+          },
+          { timeout: 60_000, interval: 0 },
+        ),
+      ).rejects.toMatchObject({
+        code: 'app_not_in_front',
+        message: `The app stopped during the wait, after loupe read its screen, so the wait ends: the app can have crashed. ${stopped.message}`,
+      })
+      expect(reads).toBe(2)
+    })
+
+    it('goes on past a stopped app before any read: a link can still start it', async () => {
+      let reads = 0
+      const found = await waitForElement(async () => {
+        reads += 1
+        if (reads === 1) throw stopped
+        return { type: 'button', frame: INNER }
+      }, NOW)
+
+      expect(found).toMatchObject({ reads: 2, element: { type: 'button' } })
+    })
+  })
 })
 
 describe('waitForChange', () => {

@@ -25,6 +25,8 @@ export type ErrorCode = (typeof ERROR_CODES)[number]
 export interface LoupeErrorOptions extends ErrorOptions {
   /** See `LoupeError.transient`. */
   transient?: boolean
+  /** See `LoupeError.stopped`. */
+  stopped?: boolean
 }
 
 /** An error that a caller can act on by its code. */
@@ -36,12 +38,19 @@ export class LoupeError extends Error {
    * goes on past it until its own timeout.
    */
   readonly transient: boolean
+  /**
+   * True when the app under test doesn't run: XCUITest lost its connection
+   * to it, or its state is `notRunning`. A wait that read the app's screen
+   * before doesn't go past it: the app can have crashed (LT78).
+   */
+  readonly stopped: boolean
 
   constructor(code: ErrorCode, message: string, options?: LoupeErrorOptions) {
     super(message, options)
     this.name = 'LoupeError'
     this.code = code
     this.transient = options?.transient === true
+    this.stopped = options?.stopped === true
   }
 }
 

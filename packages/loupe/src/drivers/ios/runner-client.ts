@@ -113,6 +113,12 @@ const SHOT_TIMED_OUT = /Timed out while requesting screenshot/
  * still starts, as right after a stop for a reload, or a busy one.
  */
 const SNAPSHOT_TIMED_OUT = /Timed out snapshotting/
+/**
+ * XCUITest's error when the app's process ends while the runner reads it:
+ * "Failed to get matching snapshot: Lost connection to the application
+ * (pid …)". Expo Go gave it when it crashed after a link (LT78).
+ */
+const LOST_APP = /Lost connection to the application/
 
 function failure(cmd: string, answer: Record<string, unknown>): LoupeError {
   const reason =
@@ -134,6 +140,13 @@ function failure(cmd: string, answer: Record<string, unknown>): LoupeError {
       'not_idle',
       `The app didn't give the iOS runner its screen in time for "${cmd}": it can still start, or be busy. Try again in a moment.`,
       { transient: true },
+    )
+  }
+  if (LOST_APP.test(reason)) {
+    return new LoupeError(
+      'app_not_in_front',
+      `XCUITest lost its connection to the app while the iOS runner did "${cmd}": the app stopped. It can have crashed: open it again, and read the simulator's log for the cause.`,
+      { stopped: true },
     )
   }
   if (SHOT_TIMED_OUT.test(reason)) {

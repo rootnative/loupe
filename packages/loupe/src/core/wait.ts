@@ -345,7 +345,8 @@ export function isTransient(error: unknown): error is LoupeError {
 /**
  * Reads the screen until `find` gives an element, for up to `timeout` ms.
  * A screen that doesn't keep still, or another app in front, counts as
- * "not yet".
+ * "not yet". An app that stopped (`LoupeError.stopped`) after a read of
+ * its screen ends the wait at once.
  */
 export async function waitForElement(
   find: () => Promise<Element | undefined>,
@@ -354,13 +355,24 @@ export async function waitForElement(
   const start = Date.now()
   let reads = 0
   let lastError: LoupeError | undefined
+  // A read of the app's screen worked: an app that stops after it doesn't
+  // come back by itself. Before it, a link can still start the app.
+  let seen = false
   for (;;) {
     throwIfCancelled(signal)
     reads += 1
     try {
       const element = await find()
+      seen = true
       if (element) return { element, reads, ms: Date.now() - start }
     } catch (error) {
+      if (seen && error instanceof LoupeError && error.stopped) {
+        throw new LoupeError(
+          error.code,
+          `The app stopped during the wait, after loupe read its screen, so the wait ends: the app can have crashed. ${error.message}`,
+          { cause: error },
+        )
+      }
       if (!isNotYet(error)) throw error
       lastError = error
     }

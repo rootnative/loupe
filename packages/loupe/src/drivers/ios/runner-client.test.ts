@@ -190,6 +190,27 @@ describe('connectRunner', () => {
     ).rejects.toMatchObject({ code: 'not_idle', transient: true })
   })
 
+  it('fails with app_not_in_front, marked as stopped, when the app ends during the read', async () => {
+    // Expo Go crashed after a link (LT78).
+    const client = await connected((request, socket) => {
+      send(socket, {
+        id: request.id,
+        ok: false,
+        error:
+          'Failed to get matching snapshot: Lost connection to the application (pid 41823)',
+      })
+    })
+
+    await expect(
+      client.request({ cmd: 'display', app: 'host.exp.Exponent' }),
+    ).rejects.toMatchObject({
+      code: 'app_not_in_front',
+      stopped: true,
+      message:
+        'XCUITest lost its connection to the app while the iOS runner did "display": the app stopped. It can have crashed: open it again, and read the simulator\'s log for the cause.',
+    })
+  })
+
   it('fails with timeout, and a late answer is not the next answer', async () => {
     const client = await connected((request, socket) => {
       if (request.cmd === 'tree') {

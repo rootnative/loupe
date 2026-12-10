@@ -145,10 +145,23 @@ describe('readIosDisplay', () => {
         readIosDisplay(runner, TARGET, SAFARI),
       ).rejects.toMatchObject({
         code: 'app_not_in_front',
+        stopped: false,
         message: `${SAFARI} isn't in front of iPhone 16 Pro: its state is ${state}. Open it, then try again.`,
       })
     },
   )
+
+  it("marks an app that doesn't run as stopped (LT78)", async () => {
+    const { runner } = displayRunner({
+      ...recordedDisplay('5-home-landscapeLeft', SAFARI),
+      state: 'notRunning',
+    })
+
+    await expect(readIosDisplay(runner, TARGET, SAFARI)).rejects.toMatchObject({
+      code: 'app_not_in_front',
+      stopped: true,
+    })
+  })
 
   it('gives app_not_in_front for the home screen while an app is in front', async () => {
     const { runner } = displayRunner(
