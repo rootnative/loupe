@@ -6,6 +6,7 @@ import {
   cropImage,
   decodePng,
   encodePng,
+  fitImage,
   type Image,
   PngError,
   pngSize,
@@ -336,6 +337,36 @@ describe('cropImage and scaleDown', () => {
 
     expect(scaleDown(image, 1)).toBe(image)
     expect(scaleDown(image, 0.01)).toMatchObject({ width: 1, height: 1 })
+  })
+})
+
+describe('fitImage', () => {
+  // 3 wide and 2 high: the pixel at (x, y) has the red value 10 * y + x.
+  const image: Image = {
+    width: 3,
+    height: 2,
+    data: Uint8Array.from(
+      [0, 1, 2, 10, 11, 12].flatMap((red) => [red, 0, 0, 255]),
+    ),
+  }
+  const reds = ({ data }: Image) =>
+    Array.from({ length: data.length / 4 }, (_, index) => data[index * 4])
+
+  it('repeats the last column and row to a larger size', () => {
+    const fitted = fitImage(image, { width: 4, height: 3 })
+
+    expect([fitted.width, fitted.height]).toEqual([4, 3])
+    expect(reds(fitted)).toEqual([0, 1, 2, 2, 10, 11, 12, 12, 10, 11, 12, 12])
+  })
+
+  it('drops the last column to a smaller size', () => {
+    expect(reds(fitImage(image, { width: 2, height: 2 }))).toEqual([
+      0, 1, 10, 11,
+    ])
+  })
+
+  it('gives the same pixels at the same size', () => {
+    expect(fitImage(image, { width: 3, height: 2 })).toEqual(image)
   })
 })
 

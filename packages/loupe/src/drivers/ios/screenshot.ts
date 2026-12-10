@@ -1,7 +1,7 @@
 import { type CommandContext } from '../../core/context'
 import { type DisplayState } from '../../core/display'
 import { LoupeError } from '../../core/errors'
-import { encodePng, pngSize, turnQuarter } from '../../core/png'
+import { encodePng, fitImage, pngSize, turnQuarter } from '../../core/png'
 import { type Capture, decodeCapture } from '../../core/screenshot'
 import { type IosTarget } from '../select'
 import { requireIosApp, whileIosInFront } from './display'
@@ -33,6 +33,14 @@ export async function requestScreenshot(runner: RunnerClient): Promise<Buffer> {
   }
 }
 
+/**
+ * How far a screenshot can differ from the screen's size on each axis, in
+ * px. The iPhone 16 simulator (393 pt at 3 px per pt, so 1179 px) gave
+ * 1178 px wide images on an Intel Mac (LT74). A screenshot in the other
+ * pixel order differs by far more.
+ */
+const NEAR_PX = 1
+
 const isLandscape = ({ orientation }: DisplayState): boolean =>
   orientation === 'landscape-left' || orientation === 'landscape-right'
 
@@ -48,8 +56,8 @@ function upright(
     : { width, height }
   if (
     !size ||
-    size.width !== expected.width ||
-    size.height !== expected.height
+    Math.abs(size.width - expected.width) > NEAR_PX ||
+    Math.abs(size.height - expected.height) > NEAR_PX
   ) {
     throw new LoupeError(
       'tool_failed',
@@ -58,17 +66,19 @@ function upright(
         : `The iOS runner on ${target.name} didn't give a PNG.`,
     )
   }
-  if (!isLandscape(display)) return { png, pixels: size, display }
-  return {
-    png: encodePng(
-      turnQuarter(
-        decodeCapture(png),
-        display.orientation === 'landscape-left' ? 'left' : 'right',
-      ),
-    ),
-    pixels: display.pixels,
-    display,
+  const exact = size.width === expected.width && size.height === expected.height
+  if (exact && !isLandscape(display)) return { png, pixels: size, display }
+  // An image 1 px short gets its last column or row twice, so each reader
+  // finds the screen's size.
+  let image = decodeCapture(png)
+  if (!exact) image = fitImage(image, expected)
+  if (isLandscape(display)) {
+    image = turnQuarter(
+      image,
+      display.orientation === 'landscape-left' ? 'left' : 'right',
+    )
   }
+  return { png: encodePng(image), pixels: display.pixels, display }
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LoupeError } from '../../core/errors'
-import { decodePng, type Image } from '../../core/png'
+import { decodePng, encodePng, type Image } from '../../core/png'
 import { fakeContext } from '../../testing/fake-exec'
 import { fakeRunner } from '../../testing/ios-runner'
 import { recordedIos } from '../../testing/fixtures'
@@ -177,6 +177,60 @@ describe('captureIos', () => {
       code: 'tool_failed',
       message:
         'The screenshot of iPhone 16 Pro is 1179 × 2556 px, but loupe expected 1206 × 2622 px for the screen.',
+    })
+  })
+})
+
+describe('captureIos with an image 1 px short (LT74)', () => {
+  // The iPhone 16 simulator gave 1178 px for its 1179 px wide screen. A
+  // small screen stands for it here: 33 × 50 pt at 3 px per pt is 99 × 150
+  // px, and the image is 98 px wide. Each column has its own red.
+  const image = (width: number, height: number): Buffer => {
+    const data = new Uint8Array(width * height * 4)
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        data.set([x, y, 0, 255], (y * width + x) * 4)
+      }
+    }
+    return encodePng({ width, height, data })
+  }
+
+  it('repeats the last column, so the image has the size of the screen', async () => {
+    const { runner } = fakeRunner({
+      display: display('portrait', 33, 50),
+      screenshot: shot(image(98, 150)),
+    })
+    const capture = await captureIos(runner, TARGET, APP)
+
+    expect(capture.pixels).toEqual({ width: 99, height: 150 })
+    const upright = decodePng(capture.png)
+    expect([upright.width, upright.height]).toEqual([99, 150])
+    expect(pixel(upright, 97, 10)).toEqual([97, 10, 0])
+    expect(pixel(upright, 98, 10)).toEqual([97, 10, 0])
+  })
+
+  it('fills in the image before it turns a screen in landscape', async () => {
+    const { runner } = fakeRunner({
+      display: display('landscapeLeft', 50, 33),
+      screenshot: shot(image(98, 150)),
+    })
+    const capture = await captureIos(runner, TARGET, APP)
+
+    expect(capture.pixels).toEqual({ width: 150, height: 99 })
+    const upright = decodePng(capture.png)
+    expect([upright.width, upright.height]).toEqual([150, 99])
+  })
+
+  it('gives tool_failed for an image 2 px short', async () => {
+    const { runner } = fakeRunner({
+      display: display('portrait', 33, 50),
+      screenshot: shot(image(97, 150)),
+    })
+
+    await expect(captureIos(runner, TARGET, APP)).rejects.toMatchObject({
+      code: 'tool_failed',
+      message:
+        'The screenshot of iPhone 16 Pro is 97 × 150 px, but loupe expected 99 × 150 px for the screen.',
     })
   })
 })

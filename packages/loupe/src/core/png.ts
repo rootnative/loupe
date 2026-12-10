@@ -305,6 +305,24 @@ export function cropImage(image: Image, rect: PixelRect): Image {
 }
 
 /**
+ * The image at `size`, from its top-left corner: a row or a column past
+ * the image's edge repeats its last one, and one past `size` goes.
+ */
+export function fitImage(image: Image, size: Size): Image {
+  const { width, height } = size
+  const data = new Uint8Array(width * height * 4)
+  const copied = Math.min(width, image.width)
+  for (let y = 0; y < height; y += 1) {
+    const from = Math.min(y, image.height - 1) * image.width * 4
+    const to = y * width * 4
+    data.set(image.data.subarray(from, from + copied * 4), to)
+    const last = image.data.subarray(from + (copied - 1) * 4, from + copied * 4)
+    for (let x = copied; x < width; x += 1) data.set(last, to + x * 4)
+  }
+  return { width, height, data }
+}
+
+/**
  * The image scaled down by `factor` (more than 0, at most 1). Each new
  * pixel is the mean of the pixels it covers.
  */
