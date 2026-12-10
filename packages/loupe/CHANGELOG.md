@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Fixed
+
+- **On a web page, `scroll-to` takes the browser's bars as a cover.** An element under Safari's toolbar counted as in view, so `scroll-to` made no drag for it. A `tap` on it then failed and said to run `scroll-to`, so the two commands sent you around in a loop. Now `scroll-to` takes the part of the screen where a touch reaches the page, as a touch by name does: it drags until the element shows there, and its drags stay there. When the page stops first, the message says that the element stays under the browser's bars.
+
 ## [0.0.0-alpha.10] - 2026-12-10
 
 loupe gives fewer wrong answers on web pages, and holds up on a busy device. In Safari and Chrome, a page whose document scrolls keeps its frame, `touch-target` and `centred` lose false findings, and a touch by name no longer lands on the browser's own bars. The on-screen keyboard counts: `scroll-to` and a touch by name stop at it, and a `tap` with a wait warns when no keyboard shows. On a busy device, a failed read, an app that starts late, a queue of "isn't responding" dialogs and an app that stops give a retry or a clear message, not a wrong answer. On Android, `check` warns on a screen under a see-through modal.

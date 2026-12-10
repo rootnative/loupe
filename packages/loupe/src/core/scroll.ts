@@ -2,6 +2,7 @@ import { findNode } from './element'
 import { LoupeError } from './errors'
 import { type Axis, isExpoGoOverlay, scrollsAlong, type UiNode } from './ui'
 import {
+  areaRect,
   intersection,
   type Point,
   type Rect,
@@ -40,9 +41,12 @@ function area({ width, height }: Rect): number {
  */
 const MIN_SHOWN = 40
 
-/** The part of `frame` on the screen; the whole frame when none shows. */
-export function shownFrame(frame: Rect, screen: Size): Rect {
-  return intersection(frame, { x: 0, y: 0, ...screen }) ?? frame
+/**
+ * The part of `frame` on the screen, or in the part of it that `screen`
+ * gives as a rect; the whole frame when none shows.
+ */
+export function shownFrame(frame: Rect, screen: Size | Rect): Rect {
+  return intersection(frame, areaRect(screen)) ?? frame
 }
 
 /**
@@ -54,7 +58,7 @@ export function shownFrame(frame: Rect, screen: Size): Rect {
 export function scrollViewFor(
   nodes: readonly UiNode[],
   direction: ScrollDirection,
-  screen: Size,
+  screen: Size | Rect,
   platform: Platform,
   id?: string,
 ): UiNode | null {
@@ -74,7 +78,7 @@ export function scrollViewFor(
     return named
   }
 
-  const screenRect = { x: 0, y: 0, ...screen }
+  const screenRect = areaRect(screen)
   const scrollers = everyNode(nodes).filter((node) => {
     const shown = node.scrollable && intersection(node.frame, screenRect)
     return shown && shown.width >= MIN_SHOWN && shown.height >= MIN_SHOWN

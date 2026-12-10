@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { LoupeError } from './errors'
 import { rectSchema, type UiNode } from './ui'
 import {
+  areaRect,
   intersection,
   type Point,
   type Rect,
@@ -191,9 +192,9 @@ interface OnScreen {
 function onScreen(
   nodes: readonly UiNode[],
   selector: Selector,
-  screen: Size,
+  screen: Size | Rect,
 ): OnScreen[] {
-  const screenRect = { x: 0, y: 0, ...screen }
+  const screenRect = areaRect(screen)
   return nodes.flatMap((node) => {
     const part = matches(node, selector)
       ? intersection(node.frame, screenRect)
@@ -208,12 +209,13 @@ function toElement({ type, text, label, hint, id, frame }: UiNode): Element {
 
 /**
  * Each element that the selector names and that is at least partly on the
- * screen, in tree order.
+ * screen, in tree order. A rect for `screen` is the part of the screen to
+ * look in (`areaRect`).
  */
 export function elementsOnScreen(
   nodes: readonly UiNode[],
   selector: Selector,
-  screen: Size,
+  screen: Size | Rect,
 ): Element[] {
   return onScreen(everyNode(nodes), selector, screen).map(({ node }) =>
     toElement(node),
@@ -228,7 +230,7 @@ export function elementsOnScreen(
 export function findElement(
   nodes: readonly UiNode[],
   selector: Selector,
-  screen: Size,
+  screen: Size | Rect,
   whenAmbiguous = 'Touch one by its point, or by another selector.',
 ): FoundElement {
   const { node, part } = findOnScreen(nodes, selector, screen, whenAmbiguous)
@@ -300,7 +302,7 @@ export function findAboveKeyboard(
 export function findNode(
   nodes: readonly UiNode[],
   selector: Selector,
-  screen: Size,
+  screen: Size | Rect,
   whenAmbiguous: string,
 ): UiNode {
   return findOnScreen(nodes, selector, screen, whenAmbiguous).node
@@ -309,7 +311,7 @@ export function findNode(
 function findOnScreen(
   nodes: readonly UiNode[],
   selector: Selector,
-  screen: Size,
+  screen: Size | Rect,
   whenAmbiguous: string,
 ): OnScreen {
   const all = everyNode(nodes)

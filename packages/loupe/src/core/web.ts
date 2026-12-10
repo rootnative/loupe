@@ -327,7 +327,7 @@ export interface SelectorNodes {
   browser?: Browser
 }
 
-const BROWSER_NAMES: Record<Browser, string> = {
+export const BROWSER_NAMES: Record<Browser, string> = {
   chrome: 'Chrome',
   safari: 'Safari',
 }
@@ -403,6 +403,12 @@ function touchArea(screen: WebScreen, browser: Browser): Rect {
     }
   }
   return { x: 0, y: top, width, height: Math.max(0, bottom - top) }
+}
+
+/** `touchArea` of a web target. Undefined for an app. */
+export function pageTouchArea(screen: WebScreen): Rect | undefined {
+  const browser = browserOf(screen.app)
+  return browser === undefined ? undefined : touchArea(screen, browser)
 }
 
 /**

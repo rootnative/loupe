@@ -18,7 +18,14 @@ import {
   viewContent,
 } from './scroll'
 import { type UiNode } from './ui'
-import { intersection, type Platform, type Point, type Rect } from './units'
+import {
+  areaRect,
+  intersection,
+  type Platform,
+  type Point,
+  type Rect,
+} from './units'
+import { BROWSER_NAMES, browserOf, pageTouchArea, type WebScreen } from './web'
 
 export interface ScrollOptions {
   direction: ScrollDirection
@@ -43,10 +50,10 @@ export interface ScrollToDriver {
   /** Stops the scroll with `cancelled`, before its next drag. */
   signal?: AbortSignal
   /**
-   * The tree of the screen, while the app is in front, and the keyboard
-   * when the tree doesn't hold it (Android).
+   * The screen, while the app is in front, and the keyboard when the tree
+   * doesn't hold it (Android).
    */
-  read(): Promise<{ nodes: UiNode[]; display: DisplayState; keyboard?: Rect }>
+  read(): Promise<WebScreen & { keyboard?: Rect }>
   /**
    * One stroke in the scroll view `view`, that doesn't fling: `scrollTo`
    * reads the screen right after it.
@@ -70,8 +77,9 @@ function drags(count: number): string {
  * Drags the scroll view until the element shows, then once more by a
  * short way when the view cuts it at the edge where content comes in.
  * It stops when a drag doesn't change what the view shows: the end. The
- * on-screen keyboard hides what is under it (`screenAboveKeyboard`): the
- * element must show above it, and each drag stays above it.
+ * on-screen keyboard hides what is under it (`screenAboveKeyboard`), and
+ * on a web page so do the browser's bars (`pageTouchArea`): the element
+ * must show in the rest of the screen, and each drag stays there.
  */
 export async function scrollTo(
   driver: ScrollToDriver,
@@ -86,7 +94,13 @@ export async function scrollTo(
   let nudged = false
   let ended = false
 
-  const free = () => screenAboveKeyboard(ui.nodes, ui.display.size, ui.keyboard)
+  const aboveKeyboard = () =>
+    areaRect(screenAboveKeyboard(ui.nodes, ui.display.size, ui.keyboard))
+  const free = () => {
+    const above = aboveKeyboard()
+    const page = pageTouchArea(ui)
+    return (page && intersection(above, page)) ?? above
+  }
 
   const scroll = async (share?: number) => {
     const next = scrollViewFor(
@@ -138,7 +152,7 @@ export async function scrollTo(
       )
       const around =
         view ?? scrollViewFor(ui.nodes, direction, shown, platform, options.in)
-      // The keyboard cuts the view as its edge does.
+      // The keyboard and the browser's bars cut the view as its edge does.
       const edge = around && shownFrame(around.frame, shown)
       const cut =
         edge !== null &&
@@ -162,14 +176,24 @@ export async function scrollTo(
       }
     }
     if (ended) {
-      const covered =
-        shown.height < ui.display.size.height &&
-        elementsOnScreen(ui.nodes, selector, ui.display.size).length > 0
+      const what = `The element with the ${describeSelector(selector)}`
+      const stopped = `the scroll view stopped moving after ${drags(scrolls)} ${direction}`
+      const browser = browserOf(ui.app)
+      if (
+        browser !== undefined &&
+        elementsOnScreen(ui.nodes, selector, aboveKeyboard()).length > 0
+      ) {
+        const name = BROWSER_NAMES[browser]
+        throw new LoupeError(
+          'element_not_found',
+          `${what} stays under ${name}'s own bars: ${stopped}. The page doesn't scroll it out from under them.`,
+        )
+      }
       throw new LoupeError(
         'element_not_found',
-        covered
-          ? `The element with the ${describeSelector(selector)} stays under the keyboard: the scroll view stopped moving after ${drags(scrolls)} ${direction}. The app doesn't move its content above the keyboard.`
-          : `The element with the ${describeSelector(selector)} didn't show: the scroll view stopped moving after ${drags(scrolls)} ${direction}.`,
+        elementsOnScreen(ui.nodes, selector, ui.display.size).length > 0
+          ? `${what} stays under the keyboard: ${stopped}. The app doesn't move its content above the keyboard.`
+          : `${what} didn't show: ${stopped}.`,
       )
     }
     if (scrolls >= maxScrolls) {

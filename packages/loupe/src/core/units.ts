@@ -90,6 +90,14 @@ export function intersection(a: Rect, b: Rect): Rect | null {
   return width > 0 && height > 0 ? { x, y, width, height } : null
 }
 
+/**
+ * A part of the screen as a rect: a size starts at the top-left corner of
+ * the screen, and a rect keeps its own place.
+ */
+export function areaRect(area: Size | Rect): Rect {
+  return { x: 0, y: 0, ...area }
+}
+
 /** The safe area: the screen with its insets removed. */
 export function insetRect(screen: Size, insets: Insets): Rect {
   return {
