@@ -6,7 +6,7 @@ import { DEFAULT_WAIT_INTERVAL, settleScreen } from '../../core/wait'
 import { forceStopAndroid } from './app-switch'
 import { type AndroidTarget } from './devices'
 import { reverseAndroid } from './expo'
-import { openUrlAndroid } from './open-url'
+import { checkAmStart, openUrlAndroid } from './open-url'
 import {
   parseActivitySchemes,
   parseAmStart,
@@ -68,20 +68,14 @@ export async function launchAndroid(
     '-n',
     component,
   ])
-  const start = parseAmStart(
-    `${result.stdout.toString('utf8')}\n${result.stderr.toString('utf8')}`,
-  )
-  if (start.status !== 'ok') {
-    throw new LoupeError(
-      'tool_failed',
-      start.error
-        ? `am start failed on ${target.serial}: ${start.error}`
-        : `am start failed on ${target.serial} with exit code ${result.code}.`,
-    )
-  }
+  const text = `${result.stdout.toString('utf8')}\n${result.stderr.toString('utf8')}`
+  const start = parseAmStart(text)
+  // A start that ran past Android's wait gives no warning here: the caller
+  // waits until the app shows.
+  const late = checkAmStart(target, start, text, result.code)
   return {
     activity: start.activity,
-    launchState: start.launchState?.toLowerCase(),
+    launchState: late ? undefined : start.launchState?.toLowerCase(),
   }
 }
 

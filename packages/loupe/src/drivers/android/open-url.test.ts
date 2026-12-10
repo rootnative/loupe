@@ -130,6 +130,69 @@ describe('openUrlAndroid', () => {
     })
   })
 
+  it('gives the status and the output when am start gives no "Status: ok"', async () => {
+    // A busy API 34 emulator, 2026-12-06 (LT68): am start printed this line
+    // and no status, and loupe said only "with exit code 0".
+    const { target } = emulator(36, {
+      [`${VIEW} 'https://example.com' ${SENDER}`]: {
+        stdout:
+          'Starting: Intent { act=android.intent.action.VIEW dat=https://example.com/... }\nWarning: Activity not started, intent has been delivered to currently running top-most instance.\n',
+      },
+    })
+
+    await expect(
+      openUrlAndroid(await target(), 'https://example.com'),
+    ).rejects.toMatchObject({
+      code: 'tool_failed',
+      message:
+        'am start failed on emulator-5554: it gave no status with exit code 0, and printed "Warning: Activity not started, intent has been delivered to currently running top-most instance.".',
+    })
+  })
+
+  it('says that am start printed nothing', async () => {
+    const { target } = emulator(36, {
+      [`${VIEW} 'https://example.com' ${SENDER}`]: { code: 255 },
+    })
+
+    await expect(
+      openUrlAndroid(await target(), 'https://example.com'),
+    ).rejects.toMatchObject({
+      message:
+        'am start failed on emulator-5554: it gave no status with exit code 255, and printed nothing.',
+    })
+  })
+
+  it('takes "Status: timeout" as a late start, with a warning', async () => {
+    // Modelled on what am start prints after Android's wait ran out; no
+    // device recorded it.
+    const { target } = emulator(36, {
+      [`${VIEW} 'myapp://home' -p com.example.app`]: {
+        stdout: [
+          'Starting: Intent { act=android.intent.action.VIEW dat=myapp://home/... pkg=com.example.app }',
+          'Status: timeout',
+          'LaunchState: UNKNOWN (0)',
+          'Activity: com.example.app/.MainActivity',
+          'WaitTime: 10013',
+          'Complete',
+          '',
+        ].join('\n'),
+      },
+    })
+
+    expect(
+      await openUrlAndroid(await target(), 'myapp://home', 'com.example.app'),
+    ).toEqual({
+      url: 'myapp://home',
+      activity: 'com.example.app/.MainActivity',
+      launchState: undefined,
+      totalTime: undefined,
+      reversed: undefined,
+      warnings: [
+        `Android's wait for com.example.app/.MainActivity ran out before its start ended (am start gave "Status: timeout"), so a busy device can show it later. Wait for an element of it before a check.`,
+      ],
+    })
+  })
+
   it('needs the app on a real device', async () => {
     const { context, calls } = fakeContext(
       byCommand({

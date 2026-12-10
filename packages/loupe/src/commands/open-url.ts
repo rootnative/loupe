@@ -48,7 +48,7 @@ export const openUrlCommand = defineCommand({
       .array(z.string())
       .optional()
       .describe(
-        "For example, Chrome's first-run screens in front of the page. Left out when there is none.",
+        "For example, Chrome's first-run screens in front of the page, or on Android a start that ran past Android's wait. Left out when there is none.",
       ),
     alert: z
       .string()

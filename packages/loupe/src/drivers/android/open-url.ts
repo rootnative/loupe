@@ -3,7 +3,7 @@ import { isWebLink } from '../../core/link'
 import { shellQuote } from './adb'
 import { CHROME, chromeFloorWarning, readChromeVersion } from './chrome'
 import { type AndroidTarget } from './devices'
-import { parseAmStart } from './parse'
+import { type AmStart, parseAmStart } from './parse'
 
 /**
  * The extra that names the app that sends a web link. Chrome opens each
@@ -33,6 +33,44 @@ export function localPortOf(url: string): number | undefined {
   }
   if (!LOCAL_HOSTS.has(parsed.hostname) || parsed.port === '') return undefined
   return Number(parsed.port)
+}
+
+/** What `am start` printed after its "Starting:" line, for a message. */
+function printedBy(text: string): string {
+  const lines = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('Starting: '))
+  return lines.length > 0 ? `"${lines.join(' / ')}"` : 'nothing'
+}
+
+/**
+ * Checks the answer of `am start -W`, after the "no app takes it" case.
+ * "Status: timeout" isn't a failure: Android took the intent, but the
+ * activity didn't end its start within Android's wait, as on a busy device
+ * (LT68). For it, this gives a warning. Each other answer with no "Status:
+ * ok" throws, with its "Error:" line, else with its status and what it
+ * printed.
+ */
+export function checkAmStart(
+  target: AndroidTarget,
+  start: AmStart,
+  text: string,
+  code: number | null,
+): string | undefined {
+  if (start.status === 'ok') return undefined
+  if (start.status === 'timeout' && !start.error) {
+    return `Android's wait for ${start.activity ?? 'the activity'} ran out before its start ended (am start gave "Status: timeout"), so a busy device can show it later. Wait for an element of it before a check.`
+  }
+  const status =
+    start.status === undefined ? 'no status' : `the status "${start.status}"`
+  const exit = code === null ? 'no exit code' : `exit code ${code}`
+  throw new LoupeError(
+    'tool_failed',
+    start.error
+      ? `am start failed on ${target.serial}: ${start.error}`
+      : `am start failed on ${target.serial}: it gave ${status} with ${exit}, and printed ${printedBy(text)}.`,
+  )
 }
 
 export interface OpenedUrl {
@@ -85,9 +123,8 @@ export async function openUrlAndroid(
     ...(isWebLink(url) ? ['--es', APPLICATION_ID_EXTRA, APPLICATION_ID] : []),
     ...(app ? ['-p', app] : []),
   ])
-  const start = parseAmStart(
-    `${result.stdout.toString('utf8')}\n${result.stderr.toString('utf8')}`,
-  )
+  const text = `${result.stdout.toString('utf8')}\n${result.stderr.toString('utf8')}`
+  const start = parseAmStart(text)
 
   if (start.unresolved) {
     throw new LoupeError(
@@ -97,15 +134,8 @@ export async function openUrlAndroid(
         : `No app on ${target.serial} opens ${url}.`,
     )
   }
-  if (start.status !== 'ok') {
-    throw new LoupeError(
-      'tool_failed',
-      start.error
-        ? `am start failed on ${target.serial}: ${start.error}`
-        : `am start failed on ${target.serial} with exit code ${result.code}.`,
-    )
-  }
-  const found: string[] = []
+  const late = checkAmStart(target, start, text, result.code)
+  const found = late ? [late] : []
   if (isWebLink(url) && start.activity?.startsWith(`${CHROME}/`)) {
     const floor = chromeFloorWarning(await readChromeVersion(target))
     if (floor) found.push(floor)
@@ -116,11 +146,13 @@ export async function openUrlAndroid(
     )
   }
   const warnings = found.length > 0 ? found : undefined
+  // After a timeout, Android's launch state and time say nothing of the
+  // start, which still runs.
   return {
     url,
     activity: start.activity,
-    launchState: start.launchState?.toLowerCase(),
-    totalTime: start.totalTime,
+    launchState: late ? undefined : start.launchState?.toLowerCase(),
+    totalTime: late ? undefined : start.totalTime,
     reversed,
     warnings,
   }

@@ -109,6 +109,29 @@ describe('reload', () => {
     expect(start).toBeGreaterThan(launcher)
   })
 
+  it("takes a start past Android's wait as started, and waits for the app", async () => {
+    // Modelled on what am start prints after Android's wait ran out (LT68).
+    const late = (call: FakeCall) =>
+      call.args.includes('am') && call.args.includes('start')
+        ? {
+            stdout: `Starting: Intent { }\nStatus: timeout\nLaunchState: UNKNOWN (0)\nActivity: ${MAIN}\nWaitTime: 10013\nComplete\n`,
+          }
+        : undefined
+    const { context } = cliEmulator(36, [cliDump(36)], {}, late)
+
+    const result = await runCommand(registry, 'reload', { app: APP }, context)
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        launchState: undefined,
+        route: '/appstate',
+        probe: true,
+        warnings: [],
+      },
+    })
+  })
+
   it('starts the app from its launcher, with a warning, when it has no scheme', async () => {
     const { context, calls } = cliEmulator(30, [cliDump(30)], {
       [`${ADB} shell dumpsys package ${APP}`]: { stdout: '' },
