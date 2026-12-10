@@ -41,6 +41,12 @@ export interface AndroidUi {
    * accessibility service on. Left out for each other screen.
    */
   pageWarning?: string
+  /**
+   * The on-screen keyboard, in dp, read just before the dump. The tree has
+   * only the app's window, so the keyboard comes from the window manager.
+   * Left out while it's hidden.
+   */
+  keyboard?: Rect
 }
 
 function frameOf(element: XmlElement, scale: number): Rect {
@@ -360,5 +366,8 @@ function treeOf(
     app: dump.nodes[0]?.attributes.package || undefined,
     nodes,
     probe: readProbe(probes),
+    ...(display.keyboard
+      ? { keyboard: rectFromPixels(display.keyboard, state.scale) }
+      : {}),
   }
 }

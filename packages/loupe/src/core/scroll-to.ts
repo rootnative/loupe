@@ -42,8 +42,11 @@ export interface ScrollToDriver {
   app?: string
   /** Stops the scroll with `cancelled`, before its next drag. */
   signal?: AbortSignal
-  /** The tree of the screen, while the app is in front. */
-  read(): Promise<{ nodes: UiNode[]; display: DisplayState }>
+  /**
+   * The tree of the screen, while the app is in front, and the keyboard
+   * when the tree doesn't hold it (Android).
+   */
+  read(): Promise<{ nodes: UiNode[]; display: DisplayState; keyboard?: Rect }>
   /**
    * One stroke in the scroll view `view`, that doesn't fling: `scrollTo`
    * reads the screen right after it.
@@ -83,7 +86,7 @@ export async function scrollTo(
   let nudged = false
   let ended = false
 
-  const free = () => screenAboveKeyboard(ui.nodes, ui.display.size)
+  const free = () => screenAboveKeyboard(ui.nodes, ui.display.size, ui.keyboard)
 
   const scroll = async (share?: number) => {
     const next = scrollViewFor(

@@ -243,17 +243,22 @@ const INPUT_ASSISTANT = 'SystemInputAssistantView'
  * screen. iOS gives the keys as a `keyboard` node, and the bar of
  * suggestions over them as `SystemInputAssistantView`: round 11 gave the bar
  * from 538 pt and the keys from 583 pt, on a screen 874 pt tall. Each of
- * them hides the app. The whole screen when no keyboard shows, as on
- * Android, whose tree has no keyboard (LT73).
+ * them hides the app. Android's tree has no keyboard: its frame comes from
+ * the window manager (`keyboard`). The whole screen when no keyboard shows
+ * (LT73).
  */
 export function screenAboveKeyboard(
   nodes: readonly UiNode[],
   screen: Size,
+  keyboard?: Rect,
 ): Size {
   const screenRect = { x: 0, y: 0, ...screen }
-  const tops = everyNode(nodes).flatMap((node) => {
-    if (node.type !== 'keyboard' && node.id !== INPUT_ASSISTANT) return []
-    const part = intersection(node.frame, screenRect)
+  const covers = everyNode(nodes)
+    .filter((node) => node.type === 'keyboard' || node.id === INPUT_ASSISTANT)
+    .map(({ frame }) => frame)
+  if (keyboard) covers.push(keyboard)
+  const tops = covers.flatMap((frame) => {
+    const part = intersection(frame, screenRect)
     return part ? [part.y] : []
   })
   const top = Math.min(...tops)

@@ -310,7 +310,7 @@ Each finding gives the element and its numbers in dp.
 | `swipe` | Move one touch in a straight line from one point to another. It works on an iOS simulator too, with `--app`. |
 | `drag` | Touch, hold, move, hold, and lift, with a screenshot while the touch is down. It works on an iOS simulator too, with `--app`, but with no screenshot. |
 | `pinch` | Pinch or spread two fingers around a point or an element, and turn them. On an Android emulator only: a real device and an iOS simulator give `unsupported`. |
-| `scroll-to` | Scroll until the element with a text, label, hint, or id is in view, and give its frame. It works on an iOS simulator too, with `--app`; there, in view means above the keyboard. |
+| `scroll-to` | Scroll until the element with a text, label, hint, or id is in view, above the keyboard when one shows, and give its frame. It works on an iOS simulator too, with `--app`. |
 | `type` | Type text into the field that has the focus. It works on an iOS simulator too, with `--app`, and takes any text there. On iOS it reads the field after it types, and gives `timeout` when the text didn't reach it. |
 | `key` | Press one key, for example `back`, `home`, or `enter`. On an iOS simulator, with `--app`: only home, enter, tab, space and delete. |
 | `dismiss` | Close the top layer over the app: the keyboard, a dialog, a menu or a sheet of the app, a system sheet, or the notification shade. On an iOS simulator, with `--app`: an alert of iOS or of the app, the share sheet, Safari's search intro, and the app's own menu or sheet (a tap on its scrim where no item is); not the keyboard, which iOS can't hide with a key. |

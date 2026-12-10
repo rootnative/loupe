@@ -18,6 +18,7 @@ import { type AndroidTarget } from './devices'
 import { dumpWindowDisplays, windowDisplayOf } from './display'
 import { requireAppOnDevice, unreadFocusError } from './foreground'
 import {
+  IME_SOURCES,
   type InsetSource,
   NOT_RESPONDING,
   parseInputFocus,
@@ -30,7 +31,6 @@ import { onScreen } from './touch'
 import { readAndroidUi, readEachWindow, readWindowTree } from './ui'
 
 const SHARE_SHEET_PACKAGES = new Set(['android', 'com.android.intentresolver'])
-const IME_TYPES = new Set(['ime', 'ITYPE_IME'])
 const WAIT_BUTTON = 'android:id/aerr_wait'
 const CANCEL_BUTTON = 'android:id/closeButton'
 const INPUT_METHOD_WINDOW = 'TYPE_INPUT_METHOD'
@@ -111,7 +111,7 @@ async function readScreen(target: AndroidTarget): Promise<Screen> {
   const dump = await dumpWindowDisplays(target)
   const display = windowDisplayOf(target, dump)
   const ime = parseWindowInsets(dump)?.sources.find(
-    ({ type, visible }) => IME_TYPES.has(type) && visible,
+    ({ type, visible }) => IME_SOURCES.has(type) && visible,
   )
   return { display, keyboard: keyboardOf(ime, display) }
 }

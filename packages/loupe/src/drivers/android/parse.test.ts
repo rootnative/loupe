@@ -290,6 +290,30 @@ describe('parseWindowDisplays', () => {
     ).not.toHaveProperty('unreadFocus')
   })
 
+  it.each([
+    // The smoke run, CI 47553623379.
+    ['api-36/smoke/keyboard-open.dumpsys-window-displays.txt', 1517],
+    // Round 8: `ITYPE_IME` before API 34.
+    ['api-30/sheets/keyboard/back/open.dumpsys-window-displays.txt', 1533],
+  ])('reads the keyboard from the visible ime source of %s', (file, top) => {
+    expect(parseWindowDisplays(recordedText(file))?.keyboard).toEqual({
+      x: 0,
+      y: top,
+      width: 1080,
+      height: 2400 - top,
+    })
+  })
+
+  it('reads no keyboard after it hides', () => {
+    expect(
+      parseWindowDisplays(
+        recordedText(
+          'api-36/sheets/keyboard/back/after.dumpsys-window-displays.txt',
+        ),
+      ),
+    ).not.toHaveProperty('keyboard')
+  })
+
   it('reads the focus of the display that has the id', () => {
     const text = [
       '  Display: mDisplayId=0',

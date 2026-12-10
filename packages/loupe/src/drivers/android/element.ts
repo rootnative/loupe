@@ -1,4 +1,9 @@
-import { type Aim, findElement, type TouchTarget } from '../../core/element'
+import {
+  type Aim,
+  findAboveKeyboard,
+  screenAboveKeyboard,
+  type TouchTarget,
+} from '../../core/element'
 import { aimOnPage, selectorNodes } from '../../core/web'
 import { type AndroidTarget } from './devices'
 import { readAndroidUi } from './ui'
@@ -18,6 +23,12 @@ export async function aimAndroid(
   if (touchTarget.point) return { point: touchTarget.point }
   const ui = await readAndroidUi(target, app)
   const { nodes, browser } = selectorNodes(ui, touchTarget.selector)
-  const found = findElement(nodes, touchTarget.selector, ui.display.size)
+  const free = screenAboveKeyboard(ui.nodes, ui.display.size, ui.keyboard)
+  const found = findAboveKeyboard(
+    nodes,
+    touchTarget.selector,
+    ui.display.size,
+    free,
+  )
   return aimOnPage(ui, found, browser)
 }

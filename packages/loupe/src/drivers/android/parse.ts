@@ -52,7 +52,15 @@ export interface WindowDisplay {
    * `focus` is undefined, though a window can have the focus.
    */
   unreadFocus?: string
+  /**
+   * The on-screen keyboard: the frame of the visible `ime` inset source,
+   * in px of the current orientation. None while it's hidden.
+   */
+  keyboard?: Rect
 }
+
+/** The inset source of the keyboard: `ime` from API 34, `ITYPE_IME` before. */
+export const IME_SOURCES = new Set(['ime', 'ITYPE_IME'])
 
 const FIELD = /^([a-z_]+):(\S*)$/
 const PROP = /^\[([^\]]+)\]: \[(.*)\]$/
@@ -160,6 +168,10 @@ export function parseWindowDisplays(
   const focusLine = FOCUS_LINE.exec(block)?.[1]
   const focus = focusLine === undefined ? null : FOCUS.exec(focusLine)
   const unread = focusLine !== undefined && focusLine !== 'null' && !focus
+  const keyboard = parseWindowInsets(text, displayId)?.sources.find(
+    ({ type, visible, frame }) =>
+      IME_SOURCES.has(type) && visible && frame.width > 0 && frame.height > 0,
+  )
 
   return {
     natural: { width: Number(natural[1]), height: Number(natural[2]) },
@@ -170,6 +182,7 @@ export function parseWindowDisplays(
     focus: focus?.[2],
     focusId: focus?.[1],
     ...(unread ? { unreadFocus: focusLine } : {}),
+    ...(keyboard ? { keyboard: keyboard.frame } : {}),
   }
 }
 
