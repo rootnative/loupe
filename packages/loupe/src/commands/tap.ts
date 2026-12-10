@@ -10,6 +10,7 @@ import {
 } from '../core/touch'
 import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { aimAndroid } from '../drivers/android/element'
+import { withKeyboardWarning } from '../drivers/android/keyboard'
 import { tapAndroid } from '../drivers/android/touch'
 import {
   screenBeforeActionAndroid,
@@ -48,7 +49,11 @@ export const tapCommand = defineCommand({
         'tap',
         before,
       )
-      return { ...touch, element, waited }
+      return {
+        ...touch,
+        element,
+        waited: await withKeyboardWarning(target, waited),
+      }
     }
 
     const { target } = selected

@@ -11,6 +11,7 @@ import {
   parseNightMode,
   parseRecentTasks,
   parseResolvedActivity,
+  parseSoftKeyboard,
   parseUiautomatorDump,
   parseUiautomatorWindows,
   parseWindowDisplays,
@@ -504,6 +505,41 @@ describe('parseWindowList', () => {
     expect(
       parseWindowList('WINDOW MANAGER WINDOWS (dumpsys window windows)\n'),
     ).toEqual([])
+  })
+})
+
+describe('parseSoftKeyboard', () => {
+  it.each([
+    // CI 47553623379, API 36: the keyboard on the field.
+    ['keyboard-open', { requested: true, keysShown: true }],
+    // The same run before the stylus step: the keyboard app still says
+    // that its keys show, though Android doesn't ask for them.
+    ['stylus-before', { requested: false, keysShown: true }],
+  ])("reads the smoke run's %s", (state, keyboard) => {
+    expect(
+      parseSoftKeyboard(
+        recordedText(`api-36/smoke/${state}.dumpsys-input-method.txt`),
+      ),
+    ).toEqual(keyboard)
+  })
+
+  it('reads mInputShown in a line of other fields, as before API 33', () => {
+    // Written by hand in the format of InputMethodManagerService.dump on
+    // API 30.
+    const text = [
+      '  mShowRequested=true mShowExplicitlyRequested=true mShowForced=false mInputShown=true',
+      'Input method service state for com.android.inputmethod.latin.LatinIME@1a2b3c:',
+      '  mIsInputViewShown=false mStatusIcon=0',
+    ].join('\n')
+
+    expect(parseSoftKeyboard(text)).toEqual({
+      requested: true,
+      keysShown: false,
+    })
+  })
+
+  it("gives undefined with no keyboard app's part", () => {
+    expect(parseSoftKeyboard('      mInputShown=false\n')).toBeUndefined()
   })
 })
 

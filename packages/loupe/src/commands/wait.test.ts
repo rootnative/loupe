@@ -46,6 +46,8 @@ function emulator36(
       ),
       [`${ADB} exec-out screencap -p`]: screens,
       [`${ADB} exec-out uiautomator dump /dev/tty`]: trees,
+      // A tap with a wait reads the soft keyboard: none here.
+      [`${ADB} shell dumpsys input_method`]: { stdout: '' },
       ...runs,
     }),
   )
@@ -439,8 +441,8 @@ describe('the wait options of the actions', () => {
     },
   )
 
-  it('gives no waited field with no wait option', async () => {
-    const { context } = emulator36(undefined, undefined, TAP)
+  it('gives no waited field with no wait option, and reads no keyboard', async () => {
+    const { context, calls } = emulator36(undefined, undefined, TAP)
 
     const result = await runCommand(
       registry,
@@ -450,5 +452,57 @@ describe('the wait options of the actions', () => {
     )
 
     expect(result.ok && JSON.stringify(result.data)).not.toContain('waited')
+    expect(calls.some((call) => call.args.includes('input_method'))).toBe(false)
+  })
+
+  describe('the soft keyboard after tap --wait-still (LT71)', () => {
+    // The smoke run's keyboard on API 36 (CI 47553623379), and the same
+    // dump with the keys hidden, as an emulator with a hardware keyboard
+    // gave it.
+    const shown = String(
+      recorded('api-36/smoke/keyboard-open.dumpsys-input-method.txt').stdout,
+    )
+    const hidden = shown.replace(
+      'mIsInputViewShown=true',
+      'mIsInputViewShown=false',
+    )
+    const tapWith = async (dump: string) => {
+      const { context } = emulator36(
+        [SETTINGS, changed(1200, 540)],
+        undefined,
+        {
+          ...TAP,
+          [`${ADB} shell dumpsys input_method`]: { stdout: dump },
+        },
+      )
+      return runCommand(
+        registry,
+        'tap',
+        { x: 100, y: 200, waitStill: true },
+        context,
+      )
+    }
+
+    it('warns when Android asked the keyboard to show and it shows no keys', async () => {
+      expect(await tapWith(hidden)).toMatchObject({
+        ok: true,
+        data: {
+          waited: {
+            warnings: [
+              expect.stringMatching(
+                /^Android asked the soft keyboard to show, but the keyboard shows no keys, .* "adb shell settings put secure show_ime_with_hard_keyboard 1"/,
+              ),
+            ],
+          },
+        },
+      })
+    })
+
+    it('gives no warning when the keys show', async () => {
+      const result = await tapWith(shown)
+
+      expect(result.ok).toBe(true)
+      expect(JSON.stringify(result)).not.toContain('soft keyboard')
+    })
   })
 })

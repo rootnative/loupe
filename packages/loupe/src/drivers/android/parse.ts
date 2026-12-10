@@ -173,6 +173,29 @@ export function parseWindowDisplays(
   }
 }
 
+/** What `dumpsys input_method` says of the soft keyboard. */
+export interface SoftKeyboard {
+  /** Android asked the keyboard to show: `mInputShown`. */
+  requested: boolean
+  /**
+   * The keyboard shows its keys: `mIsInputViewShown`, in the keyboard
+   * app's part of the dump. It can stay true after the keyboard hides.
+   */
+  keysShown: boolean
+}
+
+/**
+ * Reads the soft keyboard from `dumpsys input_method`. `mInputShown` is on
+ * its own line from API 33, and in a line of other fields before. Undefined
+ * when the dump has no keyboard app's part.
+ */
+export function parseSoftKeyboard(text: string): SoftKeyboard | undefined {
+  const requested = /\bmInputShown=(true|false)\b/.exec(text)?.[1]
+  const keysShown = /\bmIsInputViewShown=(true|false)\b/.exec(text)?.[1]
+  if (requested === undefined || keysShown === undefined) return undefined
+  return { requested: requested === 'true', keysShown: keysShown === 'true' }
+}
+
 const INPUT_FOCUS_HEADER = /^\s*FocusedWindows:(.*)$/m
 const INPUT_FOCUS_ENTRY = /^\s*displayId=(-?\d+), name='(.*)'\s*$/
 const INPUT_WINDOW_HASH = /^(?:Window\{)?([0-9a-f]+) /

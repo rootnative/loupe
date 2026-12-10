@@ -210,7 +210,10 @@ What differs from an app:
    After a `tap` that must change the screen, wait for what it shows
    with `waitText`, `waitLabel` or `waitId`, not only `waitStill`: a busy
    app can act on a touch late. A warning in `waited` says when the screen
-   didn't change after the touch.
+   didn't change after the touch. To check a screen with the keyboard,
+   tap the field with a wait: on Android, a warning in `waited` says when
+   the soft keyboard shows no keys, as on an emulator that sees a hardware
+   keyboard.
 2. Run `check`. Read `passed`, then the findings of each rule that failed.
 3. Run `rotate` with `landscape-left`, then `check` again.
 4. Run `rotate` with `landscape-right`, then `check` again. A cutout on one
