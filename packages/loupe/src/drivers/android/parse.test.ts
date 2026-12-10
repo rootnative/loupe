@@ -253,6 +253,42 @@ describe('parseWindowDisplays', () => {
     })
   })
 
+  const withFocus = (line: string) =>
+    [
+      '  Display: mDisplayId=0',
+      '    init=720x1600 280dpi cur=720x1600 app=720x1600',
+      `  ${line}`,
+      '    mRotation=0 mDeferredRotationPauseCount=0',
+    ].join('\n')
+
+  it('reads the focus with the surface after the window, as a Nokia C32 gives it', () => {
+    // LT70: the line of the phone (Android 13), in the record of the point.
+    const line =
+      'mCurrentFocus=Window{7fe7dde u0 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity}-[Surface(name=*Title#105423)/@0xd7313b7]'
+
+    expect(parseWindowDisplays(withFocus(line))).toMatchObject({
+      focus:
+        'com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity',
+      focusId: '7fe7dde',
+    })
+    expect(parseWindowDisplays(withFocus(line))).not.toHaveProperty(
+      'unreadFocus',
+    )
+  })
+
+  it("keeps a focus line that it can't read, and none for null", () => {
+    const line = 'mCurrentFocus=WindowState{7fe7dde u0 com.example.app/.Main}'
+
+    expect(parseWindowDisplays(withFocus(line))).toMatchObject({
+      focus: undefined,
+      focusId: undefined,
+      unreadFocus: 'WindowState{7fe7dde u0 com.example.app/.Main}',
+    })
+    expect(
+      parseWindowDisplays(withFocus('mCurrentFocus=null')),
+    ).not.toHaveProperty('unreadFocus')
+  })
+
   it('reads the focus of the display that has the id', () => {
     const text = [
       '  Display: mDisplayId=0',
@@ -437,6 +473,30 @@ describe('parseWindowList', () => {
       'APPLICATION',
       'INPUT_METHOD',
       'BASE_APPLICATION',
+    ])
+  })
+
+  it('reads a window with the surface after it in its header', () => {
+    // LT70: written by hand. The Nokia C32 gives its focus in this form,
+    // and Android names a window the same way in both dumps; no dump of
+    // its windows was kept.
+    const text = [
+      'WINDOW MANAGER WINDOWS (dumpsys window windows)',
+      '  Window #3 Window{7fe7dde u0 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity}-[Surface(name=*Title#105423)/@0xd7313b7]:',
+      '    mDisplayId=0 rootTaskId=1 mSession=Session{4f1c2d0 1234:u0a10123} mClient=android.os.BinderProxy@1a2b3c4',
+      '    mOwnerUid=10123 showForAllUsers=false package=com.android.chrome appop=NONE',
+      '    mAttrs={(0,0)(fillxfill) ty=BASE_APPLICATION fmt=TRANSLUCENT}',
+      '',
+    ].join('\n')
+
+    expect(parseWindowList(text)).toEqual([
+      {
+        id: '7fe7dde',
+        title:
+          'com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity',
+        package: 'com.android.chrome',
+        type: 'BASE_APPLICATION',
+      },
     ])
   })
 

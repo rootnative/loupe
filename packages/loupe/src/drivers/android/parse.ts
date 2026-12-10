@@ -47,6 +47,11 @@ export interface WindowDisplay {
    * dialog of an app has the title of the app's window, but its own id.
    */
   focusId?: string
+  /**
+   * What the `mCurrentFocus=` line holds when loupe can't read it. Then
+   * `focus` is undefined, though a window can have the focus.
+   */
+  unreadFocus?: string
 }
 
 const FIELD = /^([a-z_]+):(\S*)$/
@@ -122,6 +127,16 @@ function displayBlock(text: string, displayId: number): string | undefined {
 }
 
 /**
+ * A window as `dumpsys window` names it: `Window{<hash> u<user> <title>}`.
+ * Some devices add the window's surface after it: a Nokia C32 (Android 13)
+ * gives `Window{…}-[Surface(name=*Title#105423)/@0xd7313b7]` (LT70).
+ */
+const WINDOW_NAME = String.raw`Window\{(\S+) u\d+ (.+)\}(?:-\[.*\])?`
+
+const FOCUS_LINE = /^\s*mCurrentFocus=(.*?)\s*$/m
+const FOCUS = new RegExp(`^${WINDOW_NAME}$`)
+
+/**
  * Reads one display from `dumpsys window displays`. The line with `init=`
  * holds the natural size and density, `base=` when an override is set, and
  * `cur=`, the size in the current rotation. `mRotation=` is the rotation of
@@ -142,7 +157,9 @@ export function parseWindowDisplays(
   const current = /\bcur=(\d+)x(\d+)/.exec(sizeLine)
   const rotation = /\bmRotation=(\d)\b/.exec(block)
   if (!natural || !current || !rotation) return undefined
-  const focus = /^\s*mCurrentFocus=Window\{(\S+) u\d+ (.+)\}\s*$/m.exec(block)
+  const focusLine = FOCUS_LINE.exec(block)?.[1]
+  const focus = focusLine === undefined ? null : FOCUS.exec(focusLine)
+  const unread = focusLine !== undefined && focusLine !== 'null' && !focus
 
   return {
     natural: { width: Number(natural[1]), height: Number(natural[2]) },
@@ -152,6 +169,7 @@ export function parseWindowDisplays(
     appOrientation: /\bmCurrentAppOrientation=([A-Z_]+)/.exec(block)?.[1],
     focus: focus?.[2],
     focusId: focus?.[1],
+    ...(unread ? { unreadFocus: focusLine } : {}),
   }
 }
 
@@ -200,6 +218,8 @@ export interface WindowEntry {
   type?: string
 }
 
+const WINDOW_HEADER = new RegExp(`^\\s*Window #\\d+ ${WINDOW_NAME}:\\s*$`, 'm')
+
 /**
  * Reads `dumpsys window windows`: each window from the top, with the
  * `package=` and the `ty=` of its block. The dump has no focus line: the
@@ -209,9 +229,7 @@ export function parseWindowList(text: string): WindowEntry[] {
   return text
     .split(/\n(?=\s*Window #\d+ Window\{)/)
     .flatMap((block): WindowEntry[] => {
-      const header = /^\s*Window #\d+ Window\{(\S+) u\d+ (.+)\}:\s*$/m.exec(
-        block,
-      )
+      const header = WINDOW_HEADER.exec(block)
       if (!header) return []
       return [
         {

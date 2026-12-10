@@ -46,11 +46,31 @@ export function notRespondingAdvice(
   return ` An "isn't responding" dialog${whose} is in front. Close it with "loupe dismiss" (a tap on Wait), then try again.`
 }
 
+/**
+ * The error for a focus line that loupe can't read (`unreadFocus`), in
+ * place of "isn't in front" or "no focus": the cause is loupe's.
+ */
+export function unreadFocusError(
+  target: AndroidTarget,
+  line: string,
+): LoupeError {
+  // On a real device, the line names the user's app.
+  const shown =
+    target.kind === 'device' ? '' : ` It holds "mCurrentFocus=${line}".`
+  return new LoupeError(
+    'unsupported',
+    `loupe can't read which window has the focus on ${target.serial}: the mCurrentFocus line of "adb shell dumpsys window displays" has a form that loupe doesn't know.${shown} Report it as an issue of loupe, with that line.`,
+  )
+}
+
 function notInFront(
   target: AndroidTarget,
   app: string,
   display: WindowDisplay,
 ): LoupeError {
+  if (display.unreadFocus !== undefined) {
+    return unreadFocusError(target, display.unreadFocus)
+  }
   const advice = notRespondingAdvice(target, display.focus, app)
   if (advice) {
     return new LoupeError(
@@ -115,7 +135,8 @@ const FOCUS_GAP_MS = 500
  */
 async function readFocused(target: AndroidTarget): Promise<WindowDisplay> {
   let display = await readWindowDisplay(target)
-  for (let read = 0; !display.focus && read < FOCUS_GAP_READS; read++) {
+  const gap = () => !display.focus && display.unreadFocus === undefined
+  for (let read = 0; gap() && read < FOCUS_GAP_READS; read++) {
     throwIfCancelled(target.signal)
     await sleep(FOCUS_GAP_MS)
     display = await readWindowDisplay(target)

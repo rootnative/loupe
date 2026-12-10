@@ -16,7 +16,7 @@ import { LoupeError } from '../../core/errors'
 import { type Point, rectCentre } from '../../core/units'
 import { type AndroidTarget } from './devices'
 import { dumpWindowDisplays, windowDisplayOf } from './display'
-import { requireAppOnDevice } from './foreground'
+import { requireAppOnDevice, unreadFocusError } from './foreground'
 import {
   type InsetSource,
   NOT_RESPONDING,
@@ -231,7 +231,8 @@ async function frontOf(
   app: string | undefined,
   screen: Screen,
 ): Promise<Front> {
-  const { focus, focusId } = screen.display
+  const { focus, focusId, unreadFocus } = screen.display
+  if (unreadFocus !== undefined) throw unreadFocusError(target, unreadFocus)
   if (!focus || !focusId) throw noFocus(target)
 
   const system = systemLayerOf(focus)

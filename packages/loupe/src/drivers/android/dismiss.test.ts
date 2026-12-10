@@ -401,6 +401,19 @@ describe('dismissAndroid', () => {
     expect(sent()).toEqual([])
   })
 
+  it("says that it can't read a focus line in another form (LT70)", async () => {
+    const line = 'mCurrentFocus=WindowState{5e7a11 u0 NotificationShade}'
+    const { target, sent } = emulator(36, [dumps.main.replace(FOCUS, line)])
+
+    await expect(
+      dismissAndroid(await target(), EXPO_GO, FAST),
+    ).rejects.toMatchObject({
+      code: 'unsupported',
+      message: expect.stringContaining(`It holds "${line}".`),
+    })
+    expect(sent()).toEqual([])
+  })
+
   it('fails when the layer stays', async () => {
     const { target } = emulator(36, [dumps.dialog])
 

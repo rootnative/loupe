@@ -30,6 +30,16 @@ function notResponding(level: number, app: string): FakeRun {
   }
 }
 
+/** The Settings dump, with this focus line in place of its own. */
+function focusLine(level: number, line: string): FakeRun {
+  const text = recordedText(
+    `api-${level}/none/rotation-1/settings/dumpsys-window-displays.txt`,
+  )
+  const focus = /mCurrentFocus=Window\{\S+ u0 [^}]+\}/
+  if (!focus.test(text)) throw new Error(`No focus line on API ${level}.`)
+  return { stdout: text.replace(focus, line) }
+}
+
 function emulator(level: number, dumps: readonly FakeRun[]) {
   const api = `api-${level}`
   const adb = 'adb -s emulator-5554'
@@ -238,6 +248,48 @@ describe('whileInFront while no window has the focus', () => {
     await whileInFront(await target(), undefined, async () => 1)
 
     expect(dumpCalls(calls)).toBe(1)
+  })
+})
+
+describe('whileInFront, with a focus line in another form (LT70)', () => {
+  const unknown = 'mCurrentFocus=WindowState{7fe7dde u0 com.android.settings}'
+
+  it('takes on a phone that gives the surface after the window', async () => {
+    const { target } = phone([
+      focusLine(
+        35,
+        'mCurrentFocus=Window{7fe7dde u0 com.android.settings/com.android.settings.Settings}-[Surface(name=*Title#105423)/@0xd7313b7]',
+      ),
+    ])
+
+    expect(
+      (await whileInFront(await target(), SETTINGS, async () => 'png')).value,
+    ).toBe('png')
+  })
+
+  it("says that it can't read the line, and gives it on an emulator", async () => {
+    const { calls, target } = emulator(36, [focusLine(36, unknown)])
+    const take = vi.fn(async () => 'png')
+
+    await expect(
+      whileInFront(await target(), SETTINGS, take),
+    ).rejects.toMatchObject({
+      code: 'unsupported',
+      message: `loupe can't read which window has the focus on emulator-5554: the mCurrentFocus line of "adb shell dumpsys window displays" has a form that loupe doesn't know. It holds "${unknown}". Report it as an issue of loupe, with that line.`,
+    })
+    expect(take).not.toHaveBeenCalled()
+    expect(dumpCalls(calls)).toBe(1)
+  })
+
+  it("doesn't give the line on a phone", async () => {
+    const { target } = phone([focusLine(35, unknown)])
+
+    await expect(
+      whileInFront(await target(), SETTINGS, async () => 'png'),
+    ).rejects.toMatchObject({
+      code: 'unsupported',
+      message: expect.not.stringContaining('WindowState'),
+    })
   })
 })
 
