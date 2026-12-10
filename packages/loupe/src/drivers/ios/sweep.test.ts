@@ -141,7 +141,7 @@ describe('iosSweepDriver', () => {
     ).toEqual([])
   })
 
-  it("sends the link again once when the route doesn't come after loupe answers the alert of the link", async () => {
+  it("sends the link again, twice at most, when the route doesn't come after loupe answers the alert of the link", async () => {
     const { context, calls } = linkSimulator()
     const { runner } = fakeRunner({
       ...appInFront(),
@@ -155,7 +155,9 @@ describe('iosSweepDriver', () => {
     await driver.open(INSET_LINK, { cold: false })
     expect(await driver.probeRoute('/inset/defect')).toBe('/centred/defect')
     expect(await driver.probeRoute('/inset/defect')).toBe('/centred/defect')
+    expect(await driver.probeRoute('/inset/defect')).toBe('/centred/defect')
     expect(simctlOf(calls).filter(isOpenUrl)).toEqual([
+      `openurl ${TARGET.udid} ${INSET_LINK}`,
       `openurl ${TARGET.udid} ${INSET_LINK}`,
       `openurl ${TARGET.udid} ${INSET_LINK}`,
     ])
@@ -176,14 +178,14 @@ describe('iosSweepDriver', () => {
 
     await driver.open(INSET_LINK, { cold: false })
     expect(simctlOf(calls).filter(isOpenUrl)).toHaveLength(1)
+    // The answer to the late alert sends nothing.
     await driver.probeRoute('/inset/defect')
     expect(simctlOf(calls).filter(isOpenUrl)).toHaveLength(1)
-    await driver.probeRoute('/inset/defect')
     await driver.probeRoute('/inset/defect')
     expect(simctlOf(calls).filter(isOpenUrl)).toHaveLength(2)
   })
 
-  it("doesn't send the link again when loupe answered no alert", async () => {
+  it('sends the link again when no alert came, as Expo Go gives none', async () => {
     const { context, calls } = linkSimulator()
     const { runner } = fakeRunner({
       ...appInFront([{ home: true }, { home: false }]),
@@ -196,8 +198,45 @@ describe('iosSweepDriver', () => {
 
     await driver.open(INSET_LINK, { cold: false })
     await driver.probeRoute('/inset/defect')
+    expect(simctlOf(calls).filter(isOpenUrl)).toHaveLength(2)
+  })
+
+  it('waits resendAfter after the link before it sends the link again', async () => {
+    const { context, calls } = linkSimulator()
+    const { runner } = fakeRunner({
+      ...appInFront([{ home: true }, { home: false }]),
+      [`tree ${SPRINGBOARD}`]: { tree: {} },
+    })
+    const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], {
+      ...TIMING,
+      resendAfter: 60_000,
+    })
+
+    await driver.open(INSET_LINK, { cold: false })
+    await driver.probeRoute('/inset/defect')
     await driver.probeRoute('/inset/defect')
     expect(simctlOf(calls).filter(isOpenUrl)).toHaveLength(1)
+  })
+
+  it('sends a new link afresh: the count of sends starts again', async () => {
+    const { context, calls } = linkSimulator()
+    const { runner } = fakeRunner({
+      ...appInFront([{ home: true }, { home: false }]),
+      [`tree ${SPRINGBOARD}`]: { tree: {} },
+    })
+    const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], {
+      ...TIMING,
+      resendAfter: 0,
+    })
+
+    await driver.open(INSET_LINK, { cold: false })
+    for (let read = 0; read < 3; read++) {
+      await driver.probeRoute('/inset/defect')
+    }
+    expect(simctlOf(calls).filter(isOpenUrl)).toHaveLength(3)
+    await driver.open(INSET_LINK, { cold: false })
+    await driver.probeRoute('/inset/defect')
+    expect(simctlOf(calls).filter(isOpenUrl)).toHaveLength(5)
   })
 
   it('takes the screen before a link, and waits until it changes', async () => {
