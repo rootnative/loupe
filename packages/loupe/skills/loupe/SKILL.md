@@ -54,6 +54,14 @@ It doesn't drive an iPhone.
    a simulator in another language, `dismiss` closes no alert, so tell the
    user. It finds the scroll bars by their English name, or else by their
    shape and place, so a rule doesn't report one in another language.
+   On iOS, a `drag` of a text selection handle doesn't put the handle
+   where the touch ends. iOS leaves out about the first 24 pt of a
+   vertical move. The start handle, whose knob is over the line, then
+   follows the touch. The end handle, whose knob hangs under the line,
+   stays about one line above the touch: to put it on another line, end
+   the drag about one and a half lines below that line. Start the drag on
+   the knob (a `holdStart` of 350 ms works), take a screenshot after it,
+   and drag again from the new knob when the handle isn't there yet.
 3. Give `app` in each call that reads or touches the screen. For Expo Go,
    it's `host.exp.exponent` on Android and `host.exp.Exponent` on iOS. For
    another app, it's the app's package name on Android and its bundle id
