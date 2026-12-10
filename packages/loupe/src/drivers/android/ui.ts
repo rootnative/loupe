@@ -257,7 +257,7 @@ export async function readWindowTree(
   target: AndroidTarget,
   display: WindowDisplay,
 ): Promise<AndroidUi> {
-  return treeOf(target, await dumpTree(target), display)
+  return treeOf(target, await dumpTree(target, display.focus), display)
 }
 
 export interface UiWindow {
@@ -276,13 +276,11 @@ export async function readEachWindow(
   target: AndroidTarget,
   display: WindowDisplay,
 ): Promise<{ display: DisplayState; windows: UiWindow[] }> {
-  const output = await dumpWith(target, [
-    'exec-out',
-    'uiautomator',
-    'dump',
-    '--windows',
-    '/dev/tty',
-  ])
+  const output = await dumpWith(
+    target,
+    ['exec-out', 'uiautomator', 'dump', '--windows', '/dev/tty'],
+    display.focus,
+  )
   const dumps = readDump(target, output, parseUiautomatorWindows)
   for (const dump of dumps) checkRotation(dump, display)
 
@@ -297,40 +295,65 @@ export async function readEachWindow(
   }
 }
 
-function dumpTree(target: AndroidTarget): Promise<string> {
-  return dumpWith(target, ['exec-out', 'uiautomator', 'dump', '/dev/tty'])
+function dumpTree(target: AndroidTarget, focus?: string): Promise<string> {
+  return dumpWith(
+    target,
+    ['exec-out', 'uiautomator', 'dump', '/dev/tty'],
+    focus,
+  )
 }
 
 /** The limit of the focus read after a tree read that ran out, in ms. */
 const FOCUS_READ_MS = 10_000
 
 /**
- * A tree read over its time limit while an "isn't responding" dialog has
- * the focus gets a message that says so. uiautomator waits for a still
- * screen, which the app that doesn't respond never gives: System UI after a
- * cold boot did this on API 37. Then `dismiss` can't read the dialog to tap
- * Wait either. Any other failure keeps its own message.
+ * The app of the "isn't responding" dialog that has the focus now.
+ * Undefined with no such dialog, and when the read fails.
+ */
+async function notRespondingInFocus(
+  target: AndroidTarget,
+): Promise<string | undefined> {
+  try {
+    const dump = await target.adb.text(
+      ['shell', 'dumpsys', 'window', 'displays'],
+      { timeout: FOCUS_READ_MS },
+    )
+    return notRespondingPackage(windowDisplayOf(target, dump).focus)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A tree read over its time limit gets a message with its cause.
+ * uiautomator waits for a still screen. An app that doesn't respond never
+ * gives one: System UI after a cold boot did this on API 37. Then
+ * `dismiss` can't read the dialog to tap Wait either. A caller that read
+ * the focus just before gives it (`focus`), and loupe reads it again only
+ * when it isn't such a dialog: on a busy device the second read failed
+ * too, and the cause stayed unsaid. With no such dialog, the message adds
+ * that a screen that never keeps still also keeps uiautomator waiting
+ * (a loading indicator did this on API 36). Any other failure keeps its
+ * own message.
  */
 async function dumpWith(
   target: AndroidTarget,
   args: readonly string[],
+  focus?: string,
 ): Promise<string> {
   try {
     return await target.adb.text(args)
   } catch (error) {
     if (!(error instanceof LoupeError) || error.code !== 'timeout') throw error
-    let focus: string | undefined
-    try {
-      const dump = await target.adb.text(
-        ['shell', 'dumpsys', 'window', 'displays'],
-        { timeout: FOCUS_READ_MS },
+    const hung =
+      notRespondingPackage(focus) ?? (await notRespondingInFocus(target))
+    if (hung === undefined) {
+      throw new LoupeError(
+        'timeout',
+        `${error.message} uiautomator also waits for a still screen, so on a screen with an animation that never stops, such as a loading indicator, a second try fails the same way. Then take a screenshot to see the screen, and touch by point.`,
+        { cause: error, transient: error.transient },
       )
-      focus = windowDisplayOf(target, dump).focus
-    } catch {
-      throw error
     }
-    const hung = notRespondingPackage(focus)
-    if (hung === undefined) throw error
     // On a real device, the name of another app is the user's data.
     const whose = target.kind === 'device' ? '' : ` for ${hung}`
     throw new LoupeError(

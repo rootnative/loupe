@@ -111,7 +111,10 @@ function round8(level: number) {
 function emulator(
   level: number,
   displays: readonly string[],
-  more: Record<string, FakeRun | LoupeError | readonly FakeRun[]> = {},
+  more: Record<
+    string,
+    FakeRun | LoupeError | readonly (FakeRun | LoupeError)[]
+  > = {},
   serial = 'emulator-5554',
 ) {
   const phone = !serial.startsWith('emulator-')
@@ -627,6 +630,40 @@ describe('dismissAndroid', () => {
       ),
     })
     expect(sent()).toEqual([])
+  })
+
+  it('names the dialog from its own first read when a second read of the focus fails', async () => {
+    // On a cold boot under a heavy load, the focus read after the tree
+    // read failed too, and the message didn't name the dialog.
+    const api34 = round8(34)
+    const anr = api34.on(
+      'ed7bf89',
+      'Application Not Responding: com.android.systemui',
+    )
+    const { target } = emulator(34, [anr], {
+      'shell dumpsys window displays': [
+        { stdout: anr },
+        new LoupeError(
+          'timeout',
+          "adb didn't finish in 10 s, so loupe stopped it.",
+          { transient: true },
+        ),
+      ],
+      'exec-out uiautomator dump /dev/tty': new LoupeError(
+        'timeout',
+        "adb didn't finish in 30 s, so loupe stopped it.",
+        { transient: true },
+      ),
+    })
+
+    await expect(
+      dismissAndroid(await target(), EXPO_GO, FAST),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringContaining(
+        'an "isn\'t responding" dialog for com.android.systemui has the focus',
+      ),
+    })
   })
 })
 

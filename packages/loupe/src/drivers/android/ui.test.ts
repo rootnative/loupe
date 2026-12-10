@@ -194,6 +194,36 @@ describe('readAndroidUi', () => {
     expect(dumpsOf(calls)).toBe(1)
   })
 
+  it('says that a screen that never keeps still also stops a tree read, with no dialog in focus', async () => {
+    const table = byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [`${ADB} shell dumpsys window displays`]: recorded(
+        'api-36/none/rotation-1/settings/dumpsys-window-displays.txt',
+      ),
+    })
+    const { context } = fakeContext((call) => {
+      if (call.args.includes('uiautomator')) {
+        throw new LoupeError(
+          'timeout',
+          "adb didn't finish in 30 s, so loupe stopped it.",
+          { transient: true },
+        )
+      }
+      return table(call)
+    })
+
+    await expect(
+      readAndroidUi(await selectAndroidDevice(context)),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      transient: true,
+      message: expect.stringMatching(
+        /^adb exec-out uiautomator didn't finish in 30 s, so loupe stopped it\. A device that just booted, or a busy one, can be this slow: a second try often works\. uiautomator also waits for a still screen, .* a second try fails the same way\. Then take a screenshot to see the screen, and touch by point\.$/,
+      ),
+    })
+  })
+
   it('names an "isn\'t responding" dialog with the focus when a tree read runs out', async () => {
     const displays = recordedText(
       'api-36/none/rotation-1/settings/dumpsys-window-displays.txt',
