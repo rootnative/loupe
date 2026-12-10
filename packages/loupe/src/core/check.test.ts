@@ -1236,6 +1236,76 @@ describe('checkCentred', () => {
     })
   })
 
+  describe('in Safari, where a text has the frame of its glyphs', () => {
+    // The probe app's bar in Safari's tree (recorder round 13): the title's
+    // box runs from the back button to the actions, but its node holds only
+    // the glyphs.
+    function barPage(titleX: number, app: string): CheckedScreen {
+      const button = (x: number, label: string) =>
+        node([x, 70, 48, 48], { type: 'other', label })
+      return {
+        platform: 'ios',
+        display: {
+          orientation: 'portrait',
+          size: { width: 402, height: 874 },
+          pixels: { width: 1206, height: 2622 },
+          scale: 3,
+        },
+        app,
+        nodes: [
+          node([0, 62, 402, 678], {
+            type: 'other',
+            label: 'Probe app',
+            children: [
+              button(0, 'Back'),
+              node([titleX, 81, 108, 26], {
+                type: 'staticText',
+                text: 'Centred title',
+              }),
+              button(258, 'Search'),
+              button(306, 'Share'),
+              button(354, 'More'),
+            ],
+          }),
+        ],
+        insets: {
+          safeArea: { top: 62, right: 0, bottom: 34, left: 0 },
+          cutoutRects: [],
+        },
+        area: { x: 0, y: 62, width: 402, height: 678 },
+      }
+    }
+    const SAFARI = 'com.apple.mobilesafari'
+
+    it('finds a title centred between the ends, off the centre of its container', () => {
+      expect(checkCentred(barPage(99, SAFARI))).toMatchObject({
+        passed: false,
+        checked: 1,
+        findings: [
+          {
+            details: {
+              offCentre: -48,
+              leftGap: 51,
+              rightGap: 51,
+            },
+          },
+        ],
+      })
+    })
+
+    it('skips a title at the start of the space between the ends', () => {
+      // A small top app bar: the title starts after some padding.
+      expect(checkCentred(barPage(76, SAFARI))).toMatchObject({
+        passed: true,
+        checked: 0,
+      })
+      expect(checkCentred(barPage(76, 'com.example.app'))).toMatchObject({
+        passed: false,
+        checked: 1,
+      })
+    })
+  })
+
   describe('a named element', () => {
     it('is checked against its container, whatever sits beside it', () => {
       const result = checkCentred(screen([bar(title(122))]), {

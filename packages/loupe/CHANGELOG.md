@@ -10,6 +10,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- **In Safari, `centred` no longer reports the start-aligned title of a top app bar.** Safari gives a text the frame of its glyphs, not the frame of its box. So loupe didn't see that the title's box fills the space between the back button and the actions, and it reported a title that starts after the back button as off the centre of the bar. Now, in Safari, loupe takes the space between the text's neighbours as its box. A text at the centre of that space and off the centre of its container is still a finding. Chrome and apps give the box, so they don't change.
+
 - **On iOS, when the keys of `type` get lost, the message names steps that give the keyboard a new start.** The message said to tap the field and type again. But the field keeps the focus and the keyboard stays as it was, so the keys got lost again. Now it says to send the app to the background and back with `loupe background --for 1500`, tap the field, and type again. If the keys still don't reach the field, it says to start the app again with `loupe reload`.
 
 - **On iOS in landscape, the keyboard's nodes have the frames where the keyboard shows.** XCUITest gives the nodes of the keyboard's window in portrait, though the screen is in landscape (seen on iOS 18.5). So `ui` put the keys and the keyboard's own buttons off the screen, and `tap --label` on one of them said that it wasn't on the screen. Now loupe turns that window's nodes into the screen's coordinates. `check` and `tap` now see the keyboard in landscape as they do in portrait.

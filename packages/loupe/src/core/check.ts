@@ -31,6 +31,7 @@ import {
   type Unit,
   unitOf,
 } from './units'
+import { browserOf } from './web'
 
 export const RULES = [
   'inset',
@@ -1024,23 +1025,34 @@ function isCaption(
 }
 
 /**
- * True when the text's node fills the space between its neighbours, within
- * `CLEAR_GAP`, and its ink isn't at the centre of that node: the text is
- * aligned to the start or the end of its own box, as the title of a small
- * top app bar. Text at the centre of a wide node stays in the rule.
+ * True when the text's ink isn't at the centre of its own box: the text is
+ * aligned to the start or the end of that box, as the title of a small top
+ * app bar. The box is the text's node when that node fills the space between
+ * its neighbours, within `CLEAR_GAP`. Safari gives a text the frame of its
+ * glyphs, not of its box (recorder round 13: a title 108 pt wide in a box of
+ * 210 pt), so in Safari the box is the space between the neighbours. Text at
+ * the centre of its box stays in the rule.
  */
 function isAlignedInOwnBox(
   node: UiNode,
   { ink, left, right }: Centring,
+  screen: ScreenTree,
 ): boolean {
   if (!left || !right) return false
   const { frame } = node
+  const space = { from: rectRight(left.frame), to: right.frame.x }
   const fills =
-    frame.x - rectRight(left.frame) <= CLEAR_GAP &&
-    right.frame.x - rectRight(frame) <= CLEAR_GAP
+    frame.x - space.from <= CLEAR_GAP &&
+    space.to - rectRight(frame) <= CLEAR_GAP
+  const box: ColumnSpan | undefined =
+    browserOf(screen.app) === 'safari'
+      ? space
+      : fills
+        ? { from: frame.x, to: rectRight(frame) }
+        : undefined
+  if (!box) return false
   const inkCentre = (ink.from + ink.to) / 2
-  const frameCentre = frame.x + frame.width / 2
-  return fills && Math.abs(inkCentre - frameCentre) > CENTRE_TOLERANCE
+  return Math.abs(inkCentre - (box.from + box.to) / 2) > CENTRE_TOLERANCE
 }
 
 /**
@@ -1141,7 +1153,7 @@ export function checkCentred(
     const leftGap = ink.from - rectRight(left.frame)
     const rightGap = right.frame.x - ink.to
     if (likeItems || leftGap <= CLEAR_GAP || rightGap <= CLEAR_GAP) continue
-    if (isAlignedInOwnBox(node, centring)) continue
+    if (isAlignedInOwnBox(node, centring, screen)) continue
     if (isOtherEntry(node, left) || isOtherEntry(node, right)) continue
     if (isCaption(node, ink, placed, screen)) continue
     if (cutByTree(container.frame, screen)) continue
