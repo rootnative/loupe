@@ -534,7 +534,9 @@ function isSameFrame(a: Rect, b: Rect): boolean {
  * screen is the element's win (three "Send" buttons with three hitSlops).
  * With none there, such as a view that measures larger than the element
  * that the UI tree gives, or a probe that gives no frames, each view with
- * that name counts.
+ * that name counts. When no name matches, the views whose frame is the
+ * element's count: the tree can show no name for a view whose name the
+ * probe has, such as a `nativeID` on iOS or a text of icon glyphs only.
  */
 function hitSlopOf(
   node: UiNode,
@@ -551,11 +553,13 @@ function hitSlopOf(
       ({ text }) => text !== undefined && names.includes(withoutGlyphs(text)),
     ),
   ].find((tier) => tier.length > 0)
-  if (!named) return undefined
-  const here = named.filter(
-    ({ frame }) => frame !== undefined && isSameFrame(frame, node.frame),
-  )
-  const matches = here.length > 0 ? here : named
+  const atFrame = (views: readonly HitSlop[]) =>
+    views.filter(
+      ({ frame }) => frame !== undefined && isSameFrame(frame, node.frame),
+    )
+  const here = atFrame(named ?? hitSlops)
+  const matches = here.length > 0 || !named ? here : named
+  if (matches.length === 0) return undefined
   const sides = (pick: (...values: number[]) => number): Insets => ({
     top: pick(...matches.map(({ slop }) => slop.top)),
     right: pick(...matches.map(({ slop }) => slop.right)),

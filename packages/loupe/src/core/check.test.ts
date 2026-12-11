@@ -711,6 +711,44 @@ describe('checkTouchTarget with the hitSlop that the probe gives', () => {
     ])
   })
 
+  it("takes the hitSlop of the view whose frame is the element's when no name matches", () => {
+    // A switch whose only name is a nativeID, which the iOS tree doesn't
+    // show, and a clear button whose text is an icon glyph only.
+    const toggle = node([326, 200.67, 52, 32], {
+      type: 'switch',
+      clickable: true,
+    })
+    const clear = node([326, 260.33, 36, 24], {
+      type: 'button',
+      clickable: true,
+    })
+    const result = checkTouchTarget({
+      ...screen([root([toggle, clear])]),
+      hitSlops: [
+        { id: '1315', slop: all(8), frame: rect(326, 200.67, 52, 32) },
+        { text: '\u{f0159}', slop: all(12), frame: rect(326, 260.33, 36, 24) },
+      ],
+    })
+
+    expect(result).toMatchObject({ passed: true, checked: 2, findings: [] })
+    expect(result).not.toHaveProperty('warnings')
+  })
+
+  it('gives the finding of a view with no name when no frame is its own', () => {
+    const toggle = node([326, 200.67, 52, 32], {
+      type: 'switch',
+      clickable: true,
+    })
+    const result = checkTouchTarget({
+      ...screen([root([toggle])]),
+      hitSlops: [{ id: '1315', slop: all(8), frame: rect(326, 300, 52, 32) }],
+    })
+
+    expect(result.findings.map(({ element }) => element.type)).toEqual([
+      'switch',
+    ])
+  })
+
   it('takes a match by testID over a label, and a label over text', () => {
     const send = node([300, 100, 82, 32], {
       label: 'More send options',
