@@ -215,8 +215,8 @@ describe('dismissIos', () => {
       expect(taps()).toHaveLength(1)
     })
 
-    it("leaves out the page in another branch, after the scrim's container, as in ui's Menu", async () => {
-      // ui/example's /split-button on iOS 18.6: the scrim and the menu
+    it("leaves out the page in another branch, after the scrim's container, as in a library's menu", async () => {
+      // A menu of a component library on iOS 18.6: the scrim and the menu
       // share a container, and the page's branch comes after it.
       const page = {
         type: 'other',
