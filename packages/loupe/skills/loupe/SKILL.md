@@ -286,7 +286,10 @@ variant name then ends with its direction:
   `myapp://settings` and `exp://…/--/settings` both give `/settings`, and
   a web link gives none. Each screen in the report
   then has `route`. A screen whose route doesn't come in `waitTimeout`
-  gets `timeout`, not a check. When many links in a row get `timeout`
+  gets `timeout`, not a check. With `app`, when the probe still shows the
+  route from before the link, the app dropped the link: loupe stops the
+  app and opens the link again, and the screen has `reloaded` and a
+  warning. When many links in a row get `timeout`
   and the probe shows the route of the link before, the app is slow: its
   stack holds each screen of the sweep, or the Mac is busy. Sweep those
   links again with `reloadEvery`, or with a longer `waitTimeout`. With no probe route, loupe waits only until

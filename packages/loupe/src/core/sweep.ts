@@ -148,6 +148,12 @@ export interface SweepInput {
    * its link: the app starts again. Default: `RESTART_TIMEOUT`.
    */
   restartTimeout?: number
+  /**
+   * The sweep can stop the app. Then a link whose route doesn't come, while
+   * the probe still shows the route from before the link, gets a restart of
+   * the app on that link.
+   */
+  restartLostLinks?: boolean
 }
 
 export const sweepScreenSchema = z.object({
@@ -176,7 +182,7 @@ export const sweepScreenSchema = z.object({
   reloaded: z
     .boolean()
     .describe(
-      'True when loupe stopped the app before this link, so the link started it again: each N-th link with reloadEvery, and a link to the root while the app showed another route (such a link moves no app).',
+      "True when loupe stopped the app, so the link started it again: each N-th link with reloadEvery, a link to the root while the app showed another route (such a link moves no app), and, with app, a link that didn't move the app: its route didn't come while the probe still showed the route from before the link.",
     ),
   passed: z
     .boolean()
@@ -392,6 +398,25 @@ async function waitForRoute(
 }
 
 /**
+ * The route that the app's probe shows now. Undefined when the screen
+ * shows no probe with a route, or loupe can't read the screen now.
+ */
+async function routeShownNow(
+  driver: SweepDriver,
+  wait: RouteWait,
+): Promise<string | undefined> {
+  let shown: string | undefined
+  try {
+    shown = await driver.probeRoute()
+  } catch (error) {
+    if (error instanceof LoupeError) return undefined
+    throw error
+  }
+  if (shown !== undefined) wait.seen = true
+  return shown
+}
+
+/**
  * True for a link to the root while the app's probe shows another route.
  * Such a link doesn't move an Expo Router app (the root link with and
  * with no `/--/`), so the sweep starts the app again on it, as a restart
@@ -403,16 +428,32 @@ async function showsAnotherRouteThanRoot(
   wait: RouteWait,
 ): Promise<boolean> {
   if (!sameRoute(route, '/')) return false
-  let shown: string | undefined
-  try {
-    shown = await driver.probeRoute()
-  } catch (error) {
-    if (error instanceof LoupeError) return false
-    throw error
-  }
-  if (shown === undefined) return false
-  wait.seen = true
-  return !sameRoute(shown, '/')
+  const shown = await routeShownNow(driver, wait)
+  return shown !== undefined && !sameRoute(shown, '/')
+}
+
+/**
+ * True when the route of a link didn't come and the probe still shows the
+ * route from before the link: the link didn't move the app. The system
+ * gives the link to the app, but the app can drop it (on an iOS simulator
+ * on a busy Mac, Expo Go got each of 3 sends of a link and stayed). The
+ * link after it moves the app, and so does a new start of the app on it.
+ */
+function isLostLink(
+  error: unknown,
+  shown: string,
+  before: string | undefined,
+): boolean {
+  return (
+    error instanceof LoupeError &&
+    error.code === 'timeout' &&
+    before !== undefined &&
+    sameRoute(shown, before)
+  )
+}
+
+function lostLinkWarning(shown: string, ms: number): string {
+  return `The link didn't move the app in ${ms} ms: its probe still showed ${shown}, the route from before the link. So loupe stopped the app and opened the link again, as a restart of reloadEvery does.`
 }
 
 /** A warning when the screen didn't change after the link. */
@@ -576,6 +617,7 @@ export async function sweep(
     routeOf,
     routeTimeout = DEFAULT_WAIT_TIMEOUT,
     restartTimeout = RESTART_TIMEOUT,
+    restartLostLinks = false,
   }: SweepInput,
   { signal, progress }: Pick<CommandContext, 'signal' | 'progress'> = {},
 ): Promise<SweepReport> {
@@ -598,6 +640,8 @@ export async function sweep(
   let opens = 0
   let coldNext = false
   let lastUrl: string | undefined
+  /** The route that the probe showed before the next link opens. */
+  let routeBefore: string | undefined
   const routeWait: RouteWait = {
     signal,
     seen: false,
@@ -697,9 +741,18 @@ export async function sweep(
               (route !== undefined &&
                 !isWebLink(url) &&
                 (await showsAnotherRouteThanRoot(driver, route, routeWait)))
+            const first = opens === 0
             opens += 1
             const cold = reload || coldNext
             coldNext = false
+            const restartIfLost =
+              restartLostLinks &&
+              !cold &&
+              route !== undefined &&
+              !isWebLink(url)
+            if (first && restartIfLost) {
+              routeBefore = await routeShownNow(driver, routeWait)
+            }
             const screenOf = (scrolled: boolean): SweepScreen => ({
               number: index + 1,
               url,
@@ -734,10 +787,33 @@ export async function sweep(
                   probe: routeWait.seen,
                 })
                 if (route !== undefined) {
-                  await waitForRoute(driver, top, route, routeWait, {
-                    timeout: cold ? restartTimeout : routeTimeout,
-                    restarted: cold,
-                  })
+                  try {
+                    await waitForRoute(driver, top, route, routeWait, {
+                      timeout: cold ? restartTimeout : routeTimeout,
+                      restarted: cold,
+                    })
+                  } catch (error) {
+                    const shown = top.route
+                    if (
+                      !restartIfLost ||
+                      shown === undefined ||
+                      !isLostLink(error, shown, routeBefore)
+                    ) {
+                      throw error
+                    }
+                    top.warnings.push(lostLinkWarning(shown, routeTimeout))
+                    await driver.reload()
+                    top.reloaded = true
+                    await driver.open(url, {
+                      cold: true,
+                      direction,
+                      probe: routeWait.seen,
+                    })
+                    await waitForRoute(driver, top, route, routeWait, {
+                      timeout: restartTimeout,
+                      restarted: true,
+                    })
+                  }
                 }
                 const confirmed =
                   route !== undefined &&
@@ -776,6 +852,7 @@ export async function sweep(
               }
             })
             await keep(top, png, opened)
+            routeBefore = top.route
             if (top.route !== undefined) routeWait.seen = true
             if (routeOf && !top.error) {
               if (route === undefined) unknownRouteLinks.add(index + 1)

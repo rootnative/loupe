@@ -85,6 +85,8 @@ interface Script {
    * stays, and the check sees it too. An error throws.
    */
   probe?: Record<string, (string | undefined | LoupeError)[]>
+  /** What the probe shows after a cold open of each link, when it differs. */
+  coldProbe?: Record<string, (string | undefined | LoupeError)[]>
   /** The route of the checked tree of each link, when it differs. */
   checkedRoute?: Record<string, string>
   /** The links whose screen doesn't change after they open. */
@@ -116,6 +118,7 @@ function fakeDriver(
     directionErrors = {},
     directionWarnings = {},
     probe = {},
+    coldProbe = {},
     checkedRoute = {},
     unchanged = [],
     noBefore,
@@ -129,6 +132,7 @@ function fakeDriver(
   const calls: string[] = []
   const look = { ...start }
   let url = ''
+  let openedCold = false
   let below = false
   let reads = 0
   let allReads = 0
@@ -138,14 +142,17 @@ function fakeDriver(
     turnShots && look.orientation.startsWith('landscape')
       ? shot(960, 480)
       : shot()
+  const answersNow = () =>
+    (openedCold ? coldProbe[url] : undefined) ?? probe[url] ?? [undefined]
   const shownRoute = () => {
-    const last = probe[url]?.at(-1)
+    const last = answersNow().at(-1)
     return typeof last === 'string' ? last : undefined
   }
   const driver: SweepDriver = {
     look: async () => ({ ...start }),
     open: async (link, { cold, direction, probe }) => {
       url = link
+      openedCold = cold
       reads = 0
       calls.push(
         `open ${link}${cold ? ' cold' : ''}${cold && direction ? ` ${direction}` : ''}${cold && probe ? ' probe' : ''}`,
@@ -196,7 +203,7 @@ function fakeDriver(
     },
     probeRoute: async (expected) => {
       expectedRoutes.push(expected)
-      const answers = probe[url] ?? [undefined]
+      const answers = answersNow()
       const answer = answers[Math.min(reads, answers.length - 1)]
       reads += 1
       allReads += 1
@@ -1272,6 +1279,121 @@ describe('sweep, a link to the root', () => {
   })
 })
 
+describe('sweep, a link that does not move the app', () => {
+  const lost = {
+    routeOf,
+    routeTimeout: 300,
+    restartTimeout: 5000,
+    restartLostLinks: true,
+  }
+
+  it('starts the app again on the link while the probe shows the route from before it', async () => {
+    const { driver, calls } = fakeDriver({
+      probe: { [A]: ['/a'], [B]: ['/a'] },
+      coldProbe: { [B]: ['/b'] },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'lost'),
+      ...lost,
+    })
+
+    expect(calls).toEqual([
+      `open ${A}`,
+      `open ${B}`,
+      'reload',
+      `open ${B} cold probe`,
+      'restore portrait light false false',
+    ])
+    expect(report.screens[1]).toMatchObject({
+      route: '/b',
+      reloaded: true,
+      passed: true,
+      warnings: [
+        "The link didn't move the app in 300 ms: its probe still showed /a, the route from before the link. So loupe stopped the app and opened the link again, as a restart of reloadEvery does.",
+      ],
+    })
+  })
+
+  it('reads the route before the first link, so a lost first link gets a restart too', async () => {
+    const { driver, calls } = fakeDriver({
+      probe: { '': ['/home'], [A]: ['/home'] },
+      coldProbe: { [A]: ['/a'] },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A],
+      out: path.join(out, 'lost-first'),
+      ...lost,
+    })
+
+    expect(calls).toEqual([
+      `open ${A}`,
+      'reload',
+      `open ${A} cold probe`,
+      'restore portrait light false false',
+    ])
+    expect(report.screens[0]).toMatchObject({ route: '/a', reloaded: true })
+  })
+
+  it('gives the error of the restart when the route still does not come', async () => {
+    const { driver } = fakeDriver({
+      probe: { [A]: ['/a'], [B]: ['/a'] },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'lost-again'),
+      ...lost,
+      restartTimeout: 300,
+    })
+
+    expect(report.screens[1]).toMatchObject({
+      reloaded: true,
+      passed: false,
+      error: {
+        code: 'timeout',
+        message: expect.stringMatching(
+          /^The app started again, but it didn't show the route of the link, \/b, in \d+ ms: the probe showed \/a\./,
+        ),
+      },
+      warnings: [expect.stringMatching(/^The link didn't move the app/)],
+    })
+  })
+
+  it('gives timeout with no restart when the app shows another route, or loupe may not stop it', async () => {
+    // The app sent the link to another route: a restart would do the same.
+    const elsewhere = fakeDriver({
+      probe: { [A]: ['/a'], [B]: ['/c'] },
+      coldProbe: { [B]: ['/b'] },
+    })
+    // With no app, loupe may not stop it.
+    const noApp = fakeDriver({
+      probe: { [A]: ['/a'], [B]: ['/a'] },
+      coldProbe: { [B]: ['/b'] },
+    })
+
+    for (const [{ driver, calls }, restartLostLinks] of [
+      [elsewhere, true],
+      [noApp, false],
+    ] as const) {
+      const report = await sweep(driver, {
+        urls: [A, B],
+        out: path.join(out, 'lost-not'),
+        ...lost,
+        restartLostLinks,
+      })
+
+      expect(calls).not.toContain('reload')
+      expect(report.screens[1]).toMatchObject({
+        reloaded: false,
+        error: { code: 'timeout' },
+      })
+    }
+  })
+})
+
 describe('sweep of web links', () => {
   const PAGE = 'http://localhost:8081/a'
   const HOME = 'http://localhost:8081/'
@@ -1293,5 +1415,23 @@ describe('sweep of web links', () => {
 
     expect(calls).not.toContain('reload')
     expect(report.screens.map((screen) => screen.route)).toEqual(['/a', '/'])
+  })
+
+  it("doesn't stop the browser for a page whose path doesn't come", async () => {
+    const OTHER = 'http://localhost:8081/b'
+    const { driver, calls } = fakeDriver({
+      probe: { [PAGE]: ['/a'], [OTHER]: ['/a'] },
+    })
+
+    const report = await sweep(driver, {
+      urls: [PAGE, OTHER],
+      out: path.join(out, 'web-lost'),
+      routeOf: pageRoute,
+      routeTimeout: 300,
+      restartLostLinks: true,
+    })
+
+    expect(calls).not.toContain('reload')
+    expect(report.screens[1]).toMatchObject({ error: { code: 'timeout' } })
   })
 })

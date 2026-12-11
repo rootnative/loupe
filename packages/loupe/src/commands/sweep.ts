@@ -221,7 +221,7 @@ export const sweepCommand = defineCommand({
       `How long each screen can take after its link opens, in ms: to show the route of the link when the app's probe gives its route, else to change, then to keep still. Each wait gets this time. ${DEFAULT_WAIT_TIMEOUT} by default.`,
     ),
     app: appField.describe(
-      'The package of the app under test. Then only that app opens the links. A real device needs it.',
+      "The package of the app under test. Then only that app opens the links, and when a link's route doesn't come while the probe still shows the route from before the link, loupe stops the app and opens the link again. A real device needs it.",
     ),
     device: deviceField,
   }),
@@ -290,6 +290,7 @@ export const sweepCommand = defineCommand({
           ? routeOfWebLink(url)
           : routeOfLink(url),
       routeTimeout: waitTimeout,
+      restartLostLinks: input.app !== undefined,
     }
     const selected = await selectDevice(context, input.device)
     const port = input.port ?? DEFAULT_PORT

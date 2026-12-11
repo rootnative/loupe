@@ -237,7 +237,11 @@ screen. The route of a link is its path: `myapp://settings` and
 no route. With no probe route, loupe waits only until the screen changes
 after each link. For a long list, `--reload-every 10` stops the app before
 each 10th link, so stacked screens don't slow it down. After each restart,
-loupe waits up to 2 minutes for the route of the link. With `--app`,
+loupe waits up to 2 minutes for the route of the link. An app can also drop
+a link and stay on the screen before it. With `--app`, when the route of a
+link doesn't come and the probe still shows the route from before the
+link, loupe stops the app and opens the link again; the screen gets
+`reloaded` and a warning. With `--app`,
 `--direction ltr,rtl` checks each screen in both layout directions. In Expo
 Go, loupe sets each one in `app.json`, as `expo-rtl` does, and puts the
 file back at the end. For another React Native app, loupe sets React
