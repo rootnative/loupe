@@ -1,0 +1,6 @@
+{
+  "issue": {
+    "version": { "package": "@rootnative/loupe" },
+    "sdk": false
+  }
+}
