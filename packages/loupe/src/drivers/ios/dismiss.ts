@@ -154,18 +154,40 @@ const isInside = (point: Point, { x, y, width, height }: Rect): boolean =>
   point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height
 
 /**
+ * Each list of siblings from `node` up to `nodes`, with the node of the
+ * path in it: first `node` among its siblings, then its parent among its
+ * own, and so on. Undefined when `node` isn't in the tree.
+ */
+function levelsOf(
+  node: UiNode,
+  nodes: readonly UiNode[],
+): { siblings: readonly UiNode[]; at: UiNode }[] | undefined {
+  if (nodes.includes(node)) return [{ siblings: nodes, at: node }]
+  for (const each of nodes) {
+    const below = levelsOf(node, each.children ?? [])
+    if (below) return [...below, { siblings: nodes, at: each }]
+  }
+  return undefined
+}
+
+/**
  * The siblings after `node` in the tree, with what they hold: the surface of
  * a menu or a sheet sits beside its scrim in one container, and is drawn
- * over it. The page lies in another branch of the tree, under the scrim,
- * and its place in the tree says nothing about what is drawn on top
- * (`ui/example`'s Menu: the page's branch comes after the scrim's).
+ * over it. A scrim with no sibling after it can sit alone in a wrapper of
+ * its own frame, with the sheet in the next wrapper (a side sheet), so
+ * loupe goes up through such wrappers to the first that has a sibling
+ * after it. The page lies in another branch of the tree, under the scrim,
+ * and its place in the tree says nothing about what is drawn on top (a
+ * menu's page branch can come after the scrim's container), so loupe goes
+ * no higher.
  */
 function laterSiblings(node: UiNode, nodes: readonly UiNode[]): UiNode[] {
-  const index = nodes.indexOf(node)
-  if (index >= 0) return flat(nodes.slice(index + 1))
-  for (const each of nodes) {
-    const found = laterSiblings(node, each.children ?? [])
-    if (found.length > 0 || (each.children ?? []).includes(node)) return found
+  for (const { siblings, at } of levelsOf(node, nodes) ?? []) {
+    const sameFrame =
+      containsRect(at.frame, node.frame) && containsRect(node.frame, at.frame)
+    if (!sameFrame) return []
+    const after = siblings.slice(siblings.indexOf(at) + 1)
+    if (after.length > 0) return flat(after)
   }
   return []
 }

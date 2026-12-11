@@ -246,6 +246,65 @@ describe('dismissIos', () => {
       expect(taps()).toHaveLength(1)
     })
 
+    it("taps beside a side sheet whose panel sits in the next wrapper of the scrim's", async () => {
+      // A side sheet on iOS 18.6: the scrim sits alone in a wrapper of its
+      // frame, the panel in the next wrapper, and the page's branch comes
+      // after the sheet's container.
+      const sideScrim = {
+        type: 'button',
+        label: 'Close side sheet',
+        frame: FRAME,
+      }
+      const panel = {
+        type: 'other',
+        label: 'Filters',
+        frame: { x: 146, y: 0, width: 256, height: 874 },
+        children: [
+          {
+            type: 'button',
+            label: 'Close',
+            frame: { x: 346, y: 78, width: 40, height: 40 },
+          },
+        ],
+      }
+      const sheet = {
+        type: 'other',
+        frame: FRAME,
+        children: [
+          { type: 'other', frame: FRAME, children: [sideScrim] },
+          { type: 'other', frame: FRAME, children: [panel] },
+        ],
+      }
+      const page = {
+        type: 'other',
+        frame: { x: 0, y: 126, width: 402, height: 714 },
+        children: [
+          // Under the scrim: it must not move the tap.
+          {
+            type: 'button',
+            label: 'Row 3',
+            frame: { x: 0, y: 400, width: 402, height: 100 },
+          },
+        ],
+      }
+      const { runner, taps } = layeredRunner(
+        [],
+        [windowWith(sheet, page), APP_SCREEN()],
+      )
+      const result = await dismissIos(runner, TARGET, EXPO_GO, FAST)
+
+      expect(result.closed).toMatchObject([
+        {
+          layer: 'app-overlay',
+          way: 'tap-outside',
+          label: 'Close side sheet',
+        },
+      ])
+      const [tap] = taps()
+      expect(tap).toMatchObject({ cmd: 'tap', app: EXPO_GO, y: 437 })
+      expect(tap?.x).toBeCloseTo(120.6)
+    })
+
     it('taps nothing when items cover each point that it tries', async () => {
       const sheet = {
         type: 'other',

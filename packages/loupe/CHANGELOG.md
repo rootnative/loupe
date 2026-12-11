@@ -22,6 +22,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 - **`touch-target` finds the `hitSlop` of an element whose name the tree doesn't show.** loupe matched each `hitSlop` of the probe to an element by its `testID`, label or text. Some views have a name only the probe sees: on iOS a `nativeID` doesn't show in the tree, and the text of an icon button can be an icon glyph only. So a switch of 52 × 32 pt with a `hitSlop` of 8, and a clear button of 36 × 24 pt with a `hitSlop` of 12, each got a finding. Now, when no name matches, the view whose frame is the element's gives the `hitSlop`. It needs the probe of this version, which gives each view's frame.
 
+- **On iOS, `dismiss` closes a side sheet.** `dismiss` taps the app's own scrim where nothing covers it, and it took as cover only the elements beside the scrim in its container. A side sheet can hold its scrim and its panel each in a wrapper of its own, so loupe saw no cover and tapped the middle of the scrim, which is on the panel. The sheet stayed open, and `dismiss` gave `timeout`. Now, when nothing is beside the scrim, loupe looks one level up through each wrapper of the scrim's own size, so the tap lands beside the panel.
+
 - **On iOS, a `type` whose keys got lost points to the way back that works.** A simulator can show a keyboard that loses each key: `type` gives `timeout` and says that the keys didn't reach the field. Its message said to send the app to the background and back first. On CI that kept the same keyboard, and the keys got lost again. A new start of the app gave a new keyboard, and the keys came. Now the message says to start the app again with `loupe reload`, go back to the field, tap it, and type again.
 
 ## [0.0.0-alpha.10] - 2026-12-10
