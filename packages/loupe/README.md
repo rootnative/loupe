@@ -298,6 +298,9 @@ Each finding gives the element and its numbers in dp.
 
 ## The commands
 
+The [command reference](https://github.com/rootnative/loupe/blob/main/docs/commands.md)
+gives the options of each command.
+
 | Command | What it does |
 | --- | --- |
 | `devices` | List the Android emulators and devices, the AVDs that don't run, and on a Mac the iOS simulators. |

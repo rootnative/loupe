@@ -8,13 +8,17 @@ function columns(rows: readonly (readonly [string, string])[]): string {
     .join('\n')
 }
 
-const SHARED_OPTIONS = [
+export const OUTPUT_OPTIONS = [
   ['--json', 'Print JSON. The default when the output is not a terminal'],
   ['--no-json', 'Print text for a person'],
   [
     '--progress',
     'Print the progress of a long command to stderr, also with JSON. Text does it by default',
   ],
+] as const
+
+const SHARED_OPTIONS = [
+  ...OUTPUT_OPTIONS,
   ['-h, --help', 'Print this help'],
 ] as const
 
@@ -45,13 +49,13 @@ Options:
 ${columns([['-h, --help', 'Print this help']])}`
 }
 
-function flagLeft(flag: Flag): string {
+export function flagLeft(flag: Flag): string {
   if (flag.kind === 'boolean') return `--${flag.name}`
   const value = flag.choices ? flag.choices.join('|') : `<${flag.kind}>`
   return `--${flag.name} ${value}`
 }
 
-function flagRight(flag: Flag): string {
+export function flagRight(flag: Flag): string {
   const notes: string[] = []
   if (flag.required) notes.push('required')
   if (flag.multiple) notes.push('can repeat')
@@ -66,20 +70,26 @@ function flagRight(flag: Flag): string {
   return [flag.description, note].filter(Boolean).join(' ')
 }
 
-export function commandHelp(command: Command): string {
-  const flags = flagsOf(command)
+export function usageOf(
+  command: Command,
+  flags: readonly Flag[] = flagsOf(command),
+): string {
   const positionals = (command.positionals ?? [])
     .map((key) => flags.find((flag) => flag.key === key))
     .filter((flag) => flag !== undefined)
     .map((flag) => (flag.required ? `<${flag.name}>` : `[${flag.name}]`))
 
-  const usage = ['loupe', command.name, ...positionals, '[options]'].join(' ')
+  return ['loupe', command.name, ...positionals, '[options]'].join(' ')
+}
+
+export function commandHelp(command: Command): string {
+  const flags = flagsOf(command)
   const options = columns([
     ...flags.map((flag) => [flagLeft(flag), flagRight(flag)] as const),
     ...SHARED_OPTIONS,
   ])
 
-  return `Usage: ${usage}
+  return `Usage: ${usageOf(command, flags)}
 
 ${command.summary}
 

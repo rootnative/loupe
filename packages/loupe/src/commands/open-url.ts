@@ -19,6 +19,9 @@ export const openUrlCommand = defineCommand({
       .regex(
         /^[A-Za-z][A-Za-z0-9+.-]*:\S+$/,
         'A URL starts with a scheme, for example https: or exp:, and has no spaces.',
+      )
+      .describe(
+        'The link to open: a deep link, such as myapp://settings, or a web page.',
       ),
     app: appField.describe(
       'The package of the app under test. Then only that app opens the link. A real device needs it. On an iOS simulator, its bundle id, and loupe needs it: loupe waits until that app is in front, and answers the "Open in …?" of iOS for that app only.',

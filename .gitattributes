@@ -1,2 +1,6 @@
 # The fixtures keep the bytes that the tools wrote, CRLF line ends included.
 packages/loupe/fixtures/** -text
+
+# A test compares the command reference with the text it makes, which has LF
+# line ends. Git on Windows would check the file out with CRLF.
+docs/commands.md text eol=lf

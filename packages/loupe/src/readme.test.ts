@@ -19,4 +19,10 @@ describe('the README of the package', () => {
   it.each(RULES)('explains the rule %s', (rule) => {
     expect(text).toContain(`| \`${rule}\` |`)
   })
+
+  it('links to the command reference', () => {
+    expect(text).toContain(
+      '(https://github.com/rootnative/loupe/blob/main/docs/commands.md)',
+    )
+  })
 })
