@@ -1362,6 +1362,37 @@ describe('sweep, a link that does not move the app', () => {
     })
   })
 
+  it('gives timeout with no restart when the last read failed or showed no route', async () => {
+    // A screen that never keeps still: one early read shows the route from
+    // before the link, and each read after the app moved fails.
+    const moving = fakeDriver({
+      probe: {
+        [A]: ['/a'],
+        [B]: ['/a', new LoupeError('not_idle', 'The tree moves.')],
+      },
+      coldProbe: { [B]: ['/b'] },
+    })
+    const noRoute = fakeDriver({
+      probe: { [A]: ['/a'], [B]: ['/a', undefined] },
+      coldProbe: { [B]: ['/b'] },
+    })
+
+    for (const { driver, calls } of [moving, noRoute]) {
+      const report = await sweep(driver, {
+        urls: [A, B],
+        out: path.join(out, 'lost-stale'),
+        ...lost,
+      })
+
+      expect(calls).not.toContain('reload')
+      expect(report.screens[1]).toMatchObject({
+        reloaded: false,
+        warnings: [],
+        error: { code: 'timeout' },
+      })
+    }
+  })
+
   it('gives timeout with no restart when the app shows another route, or loupe may not stop it', async () => {
     // The app sent the link to another route: a restart would do the same.
     const elsewhere = fakeDriver({

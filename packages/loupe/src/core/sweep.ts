@@ -326,6 +326,12 @@ interface RouteWait {
   seen: boolean
   /** True when the sweep stops the app each N-th link (`reloadEvery`). */
   reloads: boolean
+  /**
+   * The route of the last read of `waitForRoute`. Undefined when that read
+   * failed or showed no probe route: then the route that the screen keeps
+   * can be stale.
+   */
+  lastRead?: string
 }
 
 /**
@@ -370,11 +376,13 @@ async function waitForRoute(
 ): Promise<void> {
   const start = Date.now()
   let lastError: LoupeError | undefined
+  wait.lastRead = undefined
   for (;;) {
     throwIfCancelled(wait.signal)
     try {
       const shown = await driver.probeRoute(route)
       lastError = undefined
+      wait.lastRead = shown
       if (shown !== undefined) {
         wait.seen = true
         screen.route = shown
@@ -385,6 +393,7 @@ async function waitForRoute(
     } catch (error) {
       if (!isNotYet(error)) throw error
       lastError = error
+      wait.lastRead = undefined
     }
     const ms = Date.now() - start
     if (ms >= timeout) {
@@ -433,8 +442,10 @@ async function showsAnotherRouteThanRoot(
 }
 
 /**
- * True when the route of a link didn't come and the probe still shows the
- * route from before the link: the link didn't move the app. The system
+ * True when the route of a link didn't come and the last read of the wait
+ * showed the route from before the link: the link didn't move the app. A
+ * wait whose last read failed gives no `shown`: a screen that never keeps
+ * still can fail each read after the app moved. The system
  * gives the link to the app, but the app can drop it (on an iOS simulator
  * on a busy Mac, Expo Go got each of 3 sends of a link and stayed). The
  * link after it moves the app, and so does a new start of the app on it.
@@ -793,7 +804,7 @@ export async function sweep(
                       restarted: cold,
                     })
                   } catch (error) {
-                    const shown = top.route
+                    const shown = routeWait.lastRead
                     if (
                       !restartIfLost ||
                       shown === undefined ||
