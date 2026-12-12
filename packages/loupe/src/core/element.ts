@@ -3,6 +3,7 @@ import { LoupeError } from './errors'
 import { rectSchema, type UiNode, uiNodeSchema } from './ui'
 import {
   areaRect,
+  containsRect,
   intersection,
   type Point,
   type Rect,
@@ -222,6 +223,8 @@ export function elementsOnScreen(
   )
 }
 
+const TOUCH_ANOTHER_WAY = 'Touch one by its point, or by another selector.'
+
 /**
  * Finds the one element that the selector names, and the point to touch:
  * the centre of the part that is on the screen. Exactly one element must be
@@ -231,10 +234,33 @@ export function findElement(
   nodes: readonly UiNode[],
   selector: Selector,
   screen: Size | Rect,
-  whenAmbiguous = 'Touch one by its point, or by another selector.',
+  whenAmbiguous = TOUCH_ANOTHER_WAY,
 ): FoundElement {
-  const { node, part } = findOnScreen(nodes, selector, screen, whenAmbiguous)
+  return foundOf(findOnScreen(nodes, selector, screen, whenAmbiguous))
+}
+
+function foundOf({ node, part }: OnScreen): FoundElement {
   return { element: toElement(node), point: rectCentre(part) }
+}
+
+/** Frames come from whole px, so a frame can pass its holder by rounding. */
+const HOLD_TOLERANCE = 0.5
+
+/**
+ * For a touch: the match that takes a touch and holds each other match. A
+ * touch on any of them reaches it. Chrome can list a button with its text,
+ * and on the next read also the text view inside it, with the same text.
+ * None when no match or more than one match holds the others.
+ */
+function holderOf(visible: readonly OnScreen[]): OnScreen | undefined {
+  const holders = visible.filter(
+    ({ node }) =>
+      (node.clickable || node.longClickable) &&
+      visible.every((other) =>
+        containsRect(node.frame, other.node.frame, HOLD_TOLERANCE),
+      ),
+  )
+  return holders.length === 1 ? holders[0] : undefined
 }
 
 /** The id of iOS's bar of suggestions over the keys. */
@@ -273,6 +299,7 @@ export function screenAboveKeyboard(
  * `findElement` for a touch by name: the element must show above the
  * keyboard (`free`, from `screenAboveKeyboard`), and the point is the
  * centre of its part there. A touch under the keyboard reaches the keys.
+ * When one match takes a touch and holds each other match, it's the one.
  */
 export function findAboveKeyboard(
   nodes: readonly UiNode[],
@@ -280,9 +307,11 @@ export function findAboveKeyboard(
   screen: Size,
   free: Size,
 ): FoundElement {
-  if (free.height >= screen.height) return findElement(nodes, selector, screen)
+  const touch = (area: Size) =>
+    foundOf(findOnScreen(nodes, selector, area, TOUCH_ANOTHER_WAY, true))
+  if (free.height >= screen.height) return touch(screen)
   try {
-    return findElement(nodes, selector, free)
+    return touch(free)
   } catch (error) {
     if (
       !(error instanceof LoupeError) ||
@@ -313,6 +342,7 @@ function findOnScreen(
   selector: Selector,
   screen: Size | Rect,
   whenAmbiguous: string,
+  forTouch = false,
 ): OnScreen {
   const all = everyNode(nodes)
   if (!all.some((node) => matches(node, selector))) {
@@ -328,6 +358,8 @@ function findOnScreen(
       `The element with the ${describeSelector(selector)} is in the tree, but not on the screen. Scroll it into view first.`,
     )
   }
+  const holder = forTouch ? holderOf(visible) : undefined
+  if (holder) return holder
   if (visible.length > 1) {
     const list = visible
       .slice(0, SUGGESTIONS)

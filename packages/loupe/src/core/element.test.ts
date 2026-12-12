@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   describeElement,
   elementsOnScreen,
+  findAboveKeyboard,
   findElement,
   screenAboveKeyboard,
   targetOf,
@@ -250,5 +251,69 @@ describe('screenAboveKeyboard', () => {
     expect(screenAboveKeyboard([window()], PHONE)).toEqual(PHONE)
     // "Connect Hardware Keyboard" on, iOS 18.6.
     expect(screenAboveKeyboard([window(keys(946))], PHONE)).toEqual(PHONE)
+  })
+})
+
+describe('findAboveKeyboard', () => {
+  const byText = { by: 'text', value: 'Scroll the page' } as const
+  const BUTTON = { x: 16, y: 136.76, width: 380.95, height: 48.76 }
+  // Chrome can list a button with its text, and on a later read also the
+  // text view inside it, with the same text.
+  const textInside = node({
+    text: 'Scroll the page',
+    frame: { x: 16, y: 150.48, width: 380.95, height: 20.19 },
+  })
+  const button = (fields: Partial<UiNode> = {}, children = [textInside]) =>
+    node(
+      {
+        type: 'android.widget.Button',
+        text: 'Scroll the page',
+        frame: BUTTON,
+        clickable: true,
+        ...fields,
+      },
+      children,
+    )
+
+  it('touches the match that takes a touch and holds the other one', () => {
+    for (const free of [SCREEN, { width: 400, height: 500 }]) {
+      const found = findAboveKeyboard([button()], byText, SCREEN, free)
+
+      expect(found.element.type).toBe('android.widget.Button')
+      expect(found.point).toEqual({
+        x: BUTTON.x + BUTTON.width / 2,
+        y: BUTTON.y + BUTTON.height / 2,
+      })
+    }
+  })
+
+  it('takes a long press as a touch too', () => {
+    const tree = [button({ clickable: undefined, longClickable: true })]
+
+    expect(findAboveKeyboard(tree, byText, SCREEN, SCREEN).element.type).toBe(
+      'android.widget.Button',
+    )
+  })
+
+  it('keeps element_ambiguous when the outer match takes no touch', () => {
+    const tree = [button({ clickable: undefined })]
+
+    expect(
+      errorOf(() => findAboveKeyboard(tree, byText, SCREEN, SCREEN)),
+    ).toMatchObject({ code: 'element_ambiguous' })
+  })
+
+  it('keeps element_ambiguous for two buttons side by side', () => {
+    const tree = [button({}, []), button({ frame: { ...BUTTON, y: 300 } }, [])]
+
+    expect(
+      errorOf(() => findAboveKeyboard(tree, byText, SCREEN, SCREEN)),
+    ).toMatchObject({ code: 'element_ambiguous' })
+  })
+
+  it('keeps element_ambiguous for a lookup that is no touch', () => {
+    expect(
+      errorOf(() => findElement([button()], byText, SCREEN)),
+    ).toMatchObject({ code: 'element_ambiguous' })
   })
 })

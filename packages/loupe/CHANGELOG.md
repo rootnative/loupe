@@ -8,6 +8,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 - Each option has a help text, in `--help` and in the MCP input schema. Each field of a result has one in the MCP output schema, also a field inside another field.
 
+### Fixed
+
+- `tap`, `double-tap`, `hold` and `pinch` by text, label, hint or id: when one match takes a touch and holds each other match, such as a button and the text inside it, loupe touches that match. It gave `element_ambiguous` before. Matches side by side still give it.
+
 ## [0.0.1] - 2026-12-12
 
 The first stable version. loupe drives an emulator, a device, or a simulator, opens each screen of your React Native app, and measures it in dp (pt on iOS). Your agent then gives "pass" or "fail" with the numbers, not with a guess from a screenshot.
