@@ -4,10 +4,10 @@ import { rectSchema } from './ui'
 import { type Insets, round2, type Unit } from './units'
 
 export const insetsSchema = z.object({
-  top: z.number(),
-  right: z.number(),
-  bottom: z.number(),
-  left: z.number(),
+  top: z.number().describe('At the top edge.'),
+  right: z.number().describe('At the right edge.'),
+  bottom: z.number().describe('At the bottom edge.'),
+  left: z.number().describe('At the left edge.'),
 })
 
 export const insetsReadingSchema = displaySchema.extend({

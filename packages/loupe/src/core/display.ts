@@ -36,7 +36,10 @@ export interface RotateOptions {
   interval?: number
 }
 
-const sizeSchema = z.object({ width: z.number(), height: z.number() })
+const sizeSchema = z.object({
+  width: z.number().describe('From the left edge to the right edge.'),
+  height: z.number().describe('From the top edge to the bottom edge.'),
+})
 
 /** The unit of a result's sizes, for its text: pt on iOS, else dp. */
 export const unitField = z

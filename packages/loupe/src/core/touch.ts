@@ -4,7 +4,10 @@ import { describeElement, type Element, elementSchema } from './element'
 import { LoupeError } from './errors'
 import { type Point, round2, type Unit } from './units'
 
-export const pointSchema = z.object({ x: z.number(), y: z.number() })
+export const pointSchema = z.object({
+  x: z.number().describe('Across: a larger x is further to the right.'),
+  y: z.number().describe('Down: a larger y is further down.'),
+})
 
 /** An input field for one coordinate of a point. */
 export function coordinateField(axis: 'x' | 'y') {

@@ -47,9 +47,12 @@ export const shownSchema = z.object({
   link: z.string().describe('The link that loupe opened in Expo Go.'),
   app: z
     .object({
-      name: z.string().optional(),
-      slug: z.string().optional(),
-      sdkVersion: z.string().optional(),
+      name: z.string().optional().describe("The app's name."),
+      slug: z.string().optional().describe("The app's slug."),
+      sdkVersion: z
+        .string()
+        .optional()
+        .describe('The Expo SDK of the app, for example 58.0.0.'),
     })
     .describe(
       "The app in Metro's Expo manifest: its name, its slug and its Expo SDK.",

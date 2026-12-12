@@ -2,10 +2,10 @@ import { z } from 'zod'
 import { type Platform, type Rect, round2 } from './units'
 
 export const rectSchema = z.object({
-  x: z.number(),
-  y: z.number(),
-  width: z.number(),
-  height: z.number(),
+  x: z.number().describe('The left edge, from the left edge of the screen.'),
+  y: z.number().describe('The top edge, from the top edge of the screen.'),
+  width: z.number().describe('From the left edge to the right edge.'),
+  height: z.number().describe('From the top edge to the bottom edge.'),
 })
 
 /** A state shows only when it's true, to keep the tree short. */
@@ -39,21 +39,26 @@ export const uiNodeSchema = z.object({
   frame: rectSchema.describe(
     'In dp (pt on iOS), from the top-left corner of the screen.',
   ),
-  clickable: state,
-  longClickable: state,
-  checkable: state,
-  checked: state,
-  focusable: state,
-  focused: state,
-  scrollable: state,
+  clickable: state.describe('True when the view takes a tap.'),
+  longClickable: state.describe('True when the view takes a long press.'),
+  checkable: state.describe(
+    'True when the view can be checked, as a checkbox or a switch can.',
+  ),
+  checked: state.describe('True when the view is checked.'),
+  focusable: state.describe('True when the view can take the focus.'),
+  focused: state.describe('True when the view has the focus.'),
+  scrollable: state.describe('True when the view scrolls.'),
   scrolledToEnd: state.describe(
     'True for an iOS scroll view whose vertical scroll bar shows the end of its content: it can scroll no further down. The Android tree gives no scroll position.',
   ),
-  selected: state,
-  password: state,
-  disabled: state,
+  selected: state.describe('True when the view is selected, as a tab can be.'),
+  password: state.describe('True for a password field.'),
+  disabled: state.describe('True when the view is disabled.'),
   get children(): z.ZodOptional<z.ZodArray<typeof uiNodeSchema>> {
-    return z.array(uiNodeSchema).optional()
+    return z
+      .array(uiNodeSchema)
+      .optional()
+      .describe('The views inside this one, each in the same form.')
   },
 })
 

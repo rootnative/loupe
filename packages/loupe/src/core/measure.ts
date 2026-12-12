@@ -156,7 +156,10 @@ export const runSchema = z.object({
   to: z.number().describe('The end along the line, in dp.'),
   length: z.number().describe('In dp.'),
   pixels: z
-    .object({ from: z.number(), to: z.number() })
+    .object({
+      from: z.number().describe('The first pixel of the run.'),
+      to: z.number().describe('The pixel after the last one.'),
+    })
     .describe('The same run in px: from the first pixel to past the last.'),
   colour: z
     .string()
@@ -179,12 +182,14 @@ export function runInDp(run: PixelRun, scale: number): Run {
 }
 
 export const lineSchema = z.object({
-  axis: z.enum(['row', 'column']),
+  axis: z
+    .enum(['row', 'column'])
+    .describe('row for a line across, column for a line down.'),
   at: z
     .number()
     .describe('The row (y) or the column (x) in dp, at the whole pixel used.'),
   pixel: z.number().describe('The row or the column in px.'),
-  runs: z.array(runSchema),
+  runs: z.array(runSchema).describe('Each run of one colour along the line.'),
 })
 
 export type Line = z.infer<typeof lineSchema>
@@ -198,8 +203,8 @@ export const elementMeasureSchema = z.object({
   ),
   offCentre: z
     .object({
-      screen: pointSchema,
-      safeArea: pointSchema,
+      screen: pointSchema.describe('From the centre of the screen.'),
+      safeArea: pointSchema.describe('From the centre of the safe area.'),
     })
     .describe(
       "From the centre of the screen, and from the centre of the safe area, to the element's centre, in dp. Positive x is to the right, positive y is down.",

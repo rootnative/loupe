@@ -12,10 +12,10 @@ export const PROBE_PREFIX = 'loupe:'
 export const PROBE_FORMAT = 1
 
 const frameSchema = z.object({
-  x: z.number(),
-  y: z.number(),
-  width: z.number(),
-  height: z.number(),
+  x: z.number().describe('The left edge, from the left edge of the window.'),
+  y: z.number().describe('The top edge, from the top edge of the window.'),
+  width: z.number().describe('From the left edge to the right edge.'),
+  height: z.number().describe('From the top edge to the bottom edge.'),
 })
 
 export const hitSlopSchema = z.object({
@@ -54,11 +54,19 @@ export const probeReportSchema = z.object({
       "The app's safe-area insets, in dp (pt on iOS). Left out when the probe has no SafeAreaProvider above it.",
     ),
   window: z
-    .object({ width: z.number(), height: z.number() })
+    .object({
+      width: z.number().describe('From the left edge to the right edge.'),
+      height: z.number().describe('From the top edge to the bottom edge.'),
+    })
     .describe('The window size that the app gets, in dp (pt on iOS).'),
   scale: z.number().describe('Pixels per dp (pt on iOS), as the app sees it.'),
   direction: z.enum(['ltr', 'rtl']).describe('The layout direction.'),
-  colorScheme: z.enum(['light', 'dark']).optional(),
+  colorScheme: z
+    .enum(['light', 'dark'])
+    .optional()
+    .describe(
+      'The colour scheme that the app gets. Left out when React Native gives none.',
+    ),
   route: z
     .string()
     .optional()
@@ -70,7 +78,10 @@ export const probeReportSchema = z.object({
       "The views of the app with a hitSlop, which the UI tree doesn't show. Left out when the probe can't read them, and by an older probe.",
     ),
   origin: z
-    .object({ x: z.number(), y: z.number() })
+    .object({
+      x: z.number().describe('From the left edge of the window.'),
+      y: z.number().describe('From the top edge of the window.'),
+    })
     .optional()
     .describe(
       "The probe's own place in the app's window, in the unit of each hitSlop's frame. Left out when the probe can't measure itself, and by an older probe.",

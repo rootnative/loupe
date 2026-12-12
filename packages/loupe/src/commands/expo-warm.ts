@@ -29,8 +29,8 @@ export const expoWarmCommand = defineCommand({
       ),
     app: z
       .object({
-        name: z.string().optional(),
-        slug: z.string().optional(),
+        name: z.string().optional().describe("The app's name."),
+        slug: z.string().optional().describe("The app's slug."),
         sdkVersion: z
           .string()
           .optional()
@@ -53,7 +53,7 @@ export const expoWarmCommand = defineCommand({
           .describe(
             'How long the bundle took, in ms: seconds when cold, under a second when warm.',
           ),
-        bytes: z.number(),
+        bytes: z.number().describe('The size of the bundle, in bytes.'),
         sha256: z
           .string()
           .describe(

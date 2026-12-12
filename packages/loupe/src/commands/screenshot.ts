@@ -89,7 +89,10 @@ export const screenshotCommand = defineCommand({
   output: displaySchema.extend({
     file: z.string().describe('The PNG file, as an absolute path.'),
     image: z
-      .object({ width: z.number(), height: z.number() })
+      .object({
+        width: z.number().describe('From the left edge to the right edge.'),
+        height: z.number().describe('From the top edge to the bottom edge.'),
+      })
       .describe(
         'The size of the PNG file, in px: the screen, or the crop, after the scale.',
       ),

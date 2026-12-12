@@ -162,7 +162,7 @@ export const sweepScreenSchema = z.object({
     .describe(
       'The place of the link in the list, from 1: the number of its cell on each contact sheet, and of its screenshot file.',
     ),
-  url: z.string(),
+  url: z.string().describe('The link of the screen.'),
   route: z
     .string()
     .optional()
@@ -191,7 +191,12 @@ export const sweepScreenSchema = z.object({
     .optional()
     .describe('The result of each rule, as `check` gives it.'),
   error: z
-    .object({ code: z.enum(ERROR_CODES), message: z.string() })
+    .object({
+      code: z
+        .enum(ERROR_CODES)
+        .describe('The error code, as a command gives it.'),
+      message: z.string().describe('What went wrong, and what to do.'),
+    })
     .optional()
     .describe(
       'Why loupe could not check this screen. The sweep went on with the next one.',
@@ -200,7 +205,11 @@ export const sweepScreenSchema = z.object({
     .string()
     .optional()
     .describe('The file. Left out when loupe could take no screenshot.'),
-  warnings: z.array(z.string()),
+  warnings: z
+    .array(z.string())
+    .describe(
+      "What can make the check of this screen wrong, for example a screen that didn't change after its link. Empty when there is none.",
+    ),
   ms: z
     .number()
     .describe(
@@ -216,7 +225,7 @@ export const sweepVariantSchema = z.object({
     .describe(
       'The orientation and the theme, and the direction in a sweep with directions: portrait-dark, portrait-dark-rtl.',
     ),
-  orientation: z.enum(ORIENTATIONS),
+  orientation: z.enum(ORIENTATIONS).describe('The orientation of the screens.'),
   theme: z.string().describe('light or dark, or the setting of the device.'),
   direction: z
     .enum(SWEEP_DIRECTIONS)
@@ -236,7 +245,7 @@ export const sweepVariantSchema = z.object({
   screens: z
     .number()
     .describe('The screens checked: one for each link, and each scrolled one.'),
-  failed: z.number(),
+  failed: z.number().describe('How many screens of this variant failed.'),
 })
 
 export type SweepVariant = z.infer<typeof sweepVariantSchema>

@@ -90,7 +90,7 @@ export const CENTRE_TOLERANCE = 4
 export const CLEAR_GAP = 24
 
 export const findingSchema = z.object({
-  element: elementSchema,
+  element: elementSchema.describe('The element that the finding is about.'),
   message: z
     .string()
     .describe('What is wrong, with the numbers, for a person.'),
@@ -102,8 +102,10 @@ export const findingSchema = z.object({
 export type Finding = z.infer<typeof findingSchema>
 
 export const ruleResultSchema = z.object({
-  rule: z.enum(RULES),
-  passed: z.boolean(),
+  rule: z.enum(RULES).describe('The name of the rule.'),
+  passed: z
+    .boolean()
+    .describe('True when the rule ran and found nothing wrong.'),
   ran: z
     .boolean()
     .optional()
@@ -111,7 +113,9 @@ export const ruleResultSchema = z.object({
       "False when the rule couldn't run, for example inset on an iOS screen with no probe: then it doesn't pass, and its warning says why. Left out when it ran.",
     ),
   checked: z.number().describe('The elements that the rule looked at.'),
-  findings: z.array(findingSchema),
+  findings: z
+    .array(findingSchema)
+    .describe('Each element that breaks the rule, with its numbers.'),
   warnings: z
     .array(z.string())
     .optional()

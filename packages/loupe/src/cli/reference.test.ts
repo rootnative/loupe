@@ -25,6 +25,26 @@ function command(
 
 const device = z.string().optional().describe('The device.')
 
+type Schema = ReturnType<typeof outputJsonSchema>
+
+/** The path of each field under `node` that has no help text. */
+function untold(node: Schema['items'], path: string): string[] {
+  if (typeof node !== 'object' || Array.isArray(node)) return []
+  return [
+    ...untold(node.items, `${path}[]`),
+    ...[
+      ...(node.anyOf ?? []),
+      ...(node.oneOf ?? []),
+      ...(node.allOf ?? []),
+    ].flatMap((each) => untold(each, path)),
+    ...Object.entries(node.properties ?? {}).flatMap(([key, field]) => {
+      const at = path ? `${path}.${key}` : key
+      const told = typeof field === 'object' && Boolean(field.description)
+      return [...(told ? [] : [at]), ...untold(field, at)]
+    }),
+  ]
+}
+
 describe('the command reference', () => {
   // After a change of a command, write the page again with
   // `pnpm --filter @rootnative/loupe exec vitest run -u src/cli/reference.test.ts`.
@@ -45,12 +65,17 @@ describe('the command reference', () => {
     expect(missing).toEqual([])
   })
 
-  it('has a help text for each field of a result', () => {
-    const missing = registry.list().flatMap((each) =>
-      Object.entries(outputJsonSchema(each).properties ?? {})
-        .filter(([, field]) => typeof field !== 'object' || !field.description)
-        .map(([key]) => `${each.name} ${key}`),
-    )
+  it('has a help text for each field of a result, also inside a field', () => {
+    const missing = registry.list().flatMap((each) => {
+      const schema = outputJsonSchema(each)
+      // A schema that holds itself, as the tree of ui does, is in $defs.
+      return [
+        ...untold(schema, ''),
+        ...Object.entries(schema.$defs ?? {}).flatMap(([name, def]) =>
+          untold(def, `$defs.${name}`),
+        ),
+      ].map((path) => `${each.name} ${path}`)
+    })
 
     expect(missing).toEqual([])
   })

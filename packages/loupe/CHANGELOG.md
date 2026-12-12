@@ -6,7 +6,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Changed
 
-- Each option has a help text, in `--help` and in the MCP input schema. Each top-level field of a result has one in the MCP output schema.
+- Each option has a help text, in `--help` and in the MCP input schema. Each field of a result has one in the MCP output schema, also a field inside another field.
 
 ## [0.0.1] - 2026-12-12
 

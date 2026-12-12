@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { LoupeError } from './errors'
-import { rectSchema, type UiNode } from './ui'
+import { rectSchema, type UiNode, uiNodeSchema } from './ui'
 import {
   areaRect,
   intersection,
@@ -115,11 +115,11 @@ export function targetOf({
 }
 
 export const elementSchema = z.object({
-  type: z.string(),
-  text: z.string().optional(),
-  label: z.string().optional(),
-  hint: z.string().optional(),
-  id: z.string().optional(),
+  type: uiNodeSchema.shape.type,
+  text: uiNodeSchema.shape.text,
+  label: uiNodeSchema.shape.label,
+  hint: uiNodeSchema.shape.hint,
+  id: uiNodeSchema.shape.id,
   frame: rectSchema.describe('In dp (pt on iOS).'),
 })
 

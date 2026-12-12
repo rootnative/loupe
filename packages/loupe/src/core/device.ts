@@ -11,8 +11,10 @@ export const DEVICE_STATES = [
 ] as const
 
 export const deviceSchema = z.object({
-  platform: z.enum(['android', 'ios']),
-  kind: z.enum(['emulator', 'device', 'simulator']),
+  platform: z.enum(['android', 'ios']).describe('The platform of the device.'),
+  kind: z
+    .enum(['emulator', 'device', 'simulator'])
+    .describe('emulator or device on Android, simulator on iOS.'),
   serial: z
     .string()
     .optional()
@@ -25,7 +27,10 @@ export const deviceSchema = z.object({
     .string()
     .optional()
     .describe('The name of an iOS simulator, for example iPhone 16 Pro.'),
-  model: z.string().optional(),
+  model: z
+    .string()
+    .optional()
+    .describe('The model that adb gives for an Android device.'),
   state: z
     .enum(DEVICE_STATES)
     .describe(

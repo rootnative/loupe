@@ -115,10 +115,18 @@ export const pinchSchema = z.object({
     .optional()
     .describe('The element that loupe pinched, when the input named one.'),
   fingers: z
-    .array(z.object({ from: pointSchema, to: pointSchema }))
+    .array(
+      z.object({
+        from: pointSchema.describe('Where the finger touched.'),
+        to: pointSchema.describe('Where the finger lifted.'),
+      }),
+    )
     .describe('Where each finger touched and where it lifted, in dp.'),
   span: z
-    .object({ from: z.number(), to: z.number() })
+    .object({
+      from: z.number().describe('At the start.'),
+      to: z.number().describe('At the end.'),
+    })
     .describe(
       'The span between the fingers at the start and at the end, in dp.',
     ),
