@@ -7,10 +7,6 @@ your app, and gives your agent exact numbers: element frames, safe areas,
 cutouts, and edges, in dp (pt on iOS). Your agent can then say "pass" or
 "fail" with evidence, not with a guess from a screenshot.
 
-> loupe is in alpha. On an iOS simulator, each command works but `pinch`
-> and `drag --shot`. A new version can change the commands, their options,
-> and their JSON.
-
 ## The packages
 
 | Package | What it is |

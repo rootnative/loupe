@@ -7,12 +7,6 @@ your app, and gives your agent exact numbers: element frames, safe areas,
 cutouts, and edges, in dp (pt on iOS). Your agent can then say "pass" or
 "fail" with evidence, not with a guess from a screenshot.
 
-> loupe is in alpha. On an iOS simulator, each command works but `pinch`
-> and `drag --shot`, which give `unsupported`. Each command on a simulator
-> that reads or touches the screen needs `--app`: the bundle id of the app
-> in front, or `com.apple.springboard` for the home screen. A new version
-> can change the commands, their options, and their JSON.
-
 ## What you need
 
 - Node.js 22.13 or later.
@@ -20,7 +14,9 @@ cutouts, and edges, in dp (pt on iOS). Your agent can then say "pass" or
   in `$ANDROID_HOME/platform-tools`, and an emulator or a device with
   Android 11 (API level 30) or later.
 - For iOS: a Mac with Xcode 16.4 or later, and a simulator with iOS 18.5 or
-  later. loupe doesn't drive an iPhone yet. loupe reads the buttons that
+  later. Each command that reads or touches the screen there needs `--app`:
+  the bundle id of the app in front, or `com.apple.springboard` for the home
+  screen. loupe doesn't drive an iPhone yet. loupe reads the buttons that
   close an alert in English: on a simulator in another language, `dismiss`
   closes no alert. It finds the scroll bars by their English name, or else
   by their shape and place in the scroll view.
@@ -290,6 +286,15 @@ loading.
 | `mirrored` | In RTL, an element sits where LTR puts it. Save the other direction with `ui --out <file>`, then run `check --mirror-of <file>`. |
 
 Each finding gives the element and its numbers in dp.
+
+## Known limits
+
+- A screen that waits for data and shows a still skeleton can pass:
+  `sweep` and `check` take a screen that keeps still as ready. Look at the
+  contact sheet. To check such a screen again, run `wait --text` with a
+  text of the loaded screen, then `check`.
+- On an iOS simulator, `pinch` and `drag --shot` give `unsupported`.
+- The web build has limits of its own: see [The web build](#the-web-build).
 
 ## The commands
 

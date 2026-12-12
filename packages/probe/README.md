@@ -7,8 +7,6 @@ insets of the current orientation, the window size, the layout direction,
 and the `hitSlop` of each view. The probe reports them to loupe, in
 development only.
 
-> The probe is in alpha, as loupe is. A new version can change its report.
-
 ## Install
 
 ```sh
