@@ -39,6 +39,8 @@ export const themeCommand = defineCommand({
   name: 'theme',
   summary:
     "Set the system theme to light or dark, and wait until the app shows it. With no theme, read it, and the app's theme from its probe",
+  details:
+    "When the app's probe keeps the other scheme, it gives `timeout` and puts the setting back. The app's theme is `appTheme` in the result. On an iOS simulator, a read of the setting needs nothing, but a read of the app's theme and a change need `--app`.",
   input: z.object({
     theme: z
       .enum(THEMES)

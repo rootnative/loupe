@@ -13,6 +13,8 @@ import { selectDevice } from '../drivers/select'
 export const openUrlCommand = defineCommand({
   name: 'open-url',
   summary: 'Open a link (a deep link or a web page), and wait until it opens',
+  details:
+    'On Android, a web link to `localhost` with a port first gives that port to the device (`adb reverse`), and Chrome opens loupe\'s web links in one tab. On an iOS simulator, loupe waits until the app of `--app` is in front, and answers the "Open in …?" of iOS for that app.',
   input: z.object({
     url: z
       .string()

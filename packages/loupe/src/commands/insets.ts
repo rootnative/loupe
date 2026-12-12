@@ -11,6 +11,8 @@ export const insetsCommand = defineCommand({
   name: 'insets',
   summary:
     'Read the safe-area insets and the cutout of the current orientation',
+  details:
+    'On an iOS simulator, it reads the safe area from the probe only. With Chrome or Safari in front, the safe area is the web page\'s (`source: "page"`).',
   readOnly: true,
   input: z.object({
     app: appField.describe(

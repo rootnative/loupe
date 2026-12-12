@@ -15,6 +15,7 @@ export const pinchCommand = defineCommand({
   name: 'pinch',
   summary:
     'Pinch or spread two fingers around a point or an element, and turn them (Android emulator only)',
+  details: 'A real device and an iOS simulator give `unsupported`.',
   input: z.object({
     x: coordinateField('x').optional(),
     y: coordinateField('y').optional(),

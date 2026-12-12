@@ -22,6 +22,7 @@ export const dragCommand = defineCommand({
   name: 'drag',
   summary:
     'Touch, hold, move, hold and lift, with a screenshot while the touch is down',
+  details: 'On an iOS simulator, `--shot` gives `unsupported`.',
   input: z.object({
     fromX: coordinateField('x'),
     fromY: coordinateField('y'),

@@ -67,6 +67,8 @@ export const dismissCommand = defineCommand({
   name: 'dismiss',
   summary:
     "Close the top layer over the app: the keyboard, a dialog, the app's own menu or sheet, a system sheet or the notification shade. With --all, each layer",
+  details:
+    "On an iOS simulator, it closes an alert of iOS or of the app, the share sheet, Safari's search intro, and the app's own menu or sheet, with a tap on its scrim where no item is. It doesn't close the keyboard there: iOS can't hide it with a key.",
   input: z.object({
     all: z
       .boolean()

@@ -28,6 +28,8 @@ export const rtlCommand = defineCommand({
   name: 'rtl',
   summary:
     'Turn RTL on or off for the app, then start it again in that direction',
+  details:
+    "It starts the app on the route of `reload`. loupe keeps the flag in the app's data on Android, and in the app's defaults on an iOS simulator. When the probe shows the other direction after the start, loupe writes the flag and starts the app once more. An app whose own config sets the direction gives `unsupported`.",
   input: z.object({
     rtl: z
       .enum(RTL_MODES)

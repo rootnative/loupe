@@ -14,6 +14,7 @@ import { selectDevice } from '../drivers/select'
 export const keyCommand = defineCommand({
   name: 'key',
   summary: 'Press one key, for example back, home or enter',
+  details: 'On an iOS simulator, only home, enter, tab, space and delete.',
   input: z.object({
     key: z
       .enum(KEY_NAMES)

@@ -37,6 +37,8 @@ export const measureCommand = defineCommand({
   name: 'measure',
   summary:
     'Measure the colour runs along a row or a column, or where an element sits on the screen and in the safe area',
+  details:
+    'On an iOS simulator with no probe, it takes the whole screen as the safe area (`safeAreaSource: "none"`).',
   readOnly: true,
   input: z.object({
     row: lineField('row', 'y'),

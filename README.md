@@ -25,7 +25,8 @@ claude mcp add loupe -- npx -y @rootnative/loupe mcp
 Then ask your agent to check your screens, for example: "Sweep the settings
 and the profile screens of my app in portrait and landscape, and tell me
 each layout failure." The [package README](packages/loupe#readme) has the
-setup for other clients, the skill, the CLI, and each command.
+setup for other clients, the skill and the CLI. The
+[command reference](docs/commands.md) has each command.
 
 loupe needs Node.js 22.13 or later. For Android, it needs `adb` from the
 Android SDK platform tools, and an emulator or a device with Android 11

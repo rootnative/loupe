@@ -183,7 +183,7 @@ gives the JSON shape, and what to do for each error code.
 ## Docs
 
 - [Command reference](https://github.com/rootnative/loupe/blob/main/docs/commands.md):
-  each command and its options.
+  each command, what it does on each platform, and its options.
 - [The rules](https://github.com/rootnative/loupe/blob/main/docs/rules.md):
   when each rule fails.
 - [Check many screens](https://github.com/rootnative/loupe/blob/main/docs/sweep.md):
@@ -196,45 +196,6 @@ gives the JSON shape, and what to do for each error code.
   the runner, the probe, and the limits on iOS.
 - [The web build](https://github.com/rootnative/loupe/blob/main/docs/web.md):
   the pages of your app in Chrome and Safari.
-
-## The commands
-
-The [command reference](https://github.com/rootnative/loupe/blob/main/docs/commands.md)
-gives the options of each command.
-
-| Command | What it does |
-| --- | --- |
-| `devices` | List the Android emulators and devices, the AVDs that don't run, and on a Mac the iOS simulators. |
-| `open-url` | Open a link (a deep link or a web page), and wait until it opens. On Android, a web link to `localhost` with a port first gives that port to the device (`adb reverse`), and Chrome opens loupe's web links in one tab. On an iOS simulator, with `--app`: loupe waits until that app is in front, and answers iOS's "Open in …?" for it. |
-| `reload` | Stop the app (`--app`) and start it again, so its JavaScript starts again, and wait until it shows and its screen stays the same for 1 s. It opens the route that the probe showed, with a link of the app's own scheme, which loupe reads from the device. `--route` opens another route, and `--link` opens your own link. With no route or no scheme, loupe starts the app from its launcher. On Android, loupe first gives Metro's port to the device with `adb reverse`. For Expo Go, it does what `expo-reload` does. It works on an iOS simulator too. |
-| `rtl` | Turn RTL `on` or `off` for the app (`--app`), then start it again in that direction, on the route of `reload`. loupe sets React Native's forceRTL flag while the app is stopped, and `off` removes it: in the app's data on Android, which needs a debug build, and in the app's defaults on an iOS simulator. When the probe shows the other direction after the start, loupe writes the flag and starts the app once more. An app whose own config sets the direction gives `unsupported`. For Expo Go, it does what `expo-rtl` does. |
-| `warm` | Ask Metro for the app's bundle, so that the first start is fast, and give the SHA-256 of the bundle: the same hash after an edit means that Metro didn't see the edit. It takes the bundle of the device's platform, or of `--platform`. With an Expo manifest (`npx expo start`), it takes the launch bundle that the manifest names; with none (`npx react-native start`), `index.bundle`, or `--entry`. |
-| `check` | Check the screen for layout defects with the rules above. With Chrome or Safari in front, it checks the web page alone, as if the page were the screen: not the browser's bars. It works on an iOS simulator too, with `--app`; there the `inset` rule needs the probe. |
-| `sweep` | Open each link in each orientation and theme, check each screen, and write a report, the screenshots, and a contact sheet of each variant. It takes the pages of a web build too: each page's probe shows the path of its link, and each screenshot holds the page only. It works on an iOS simulator too, with `--app`. |
-| `screenshot` | Save the screen as a PNG file, upright in each orientation. With Chrome or Safari in front, the file holds the web page only, with no browser bars, so it shows no other tab and no address; `--full` saves the whole screen. It works on an iOS simulator too, with `--app`. |
-| `ui` | Read the accessibility tree of the screen, with frames in dp (pt on iOS). With Chrome or Safari in front, it also gives the web page on the screen. It works on an iOS simulator too, with `--app`. |
-| `insets` | Read the safe-area insets and the cutout of the current orientation. On an iOS simulator, with `--app`, it reads the safe area from the probe only. With Chrome or Safari in front, the safe area is the web page's (`source: "page"`). |
-| `measure` | Measure the colour runs along a row or a column, or where an element sits on the screen and in the safe area. It works on an iOS simulator too, with `--app`; there the safe area needs the probe. |
-| `wait` | Wait until the screen keeps still, or until an element is on the screen. It works on an iOS simulator too, with `--app`. |
-| `rotate` | Turn the screen, and wait until it has turned. It works on an iOS simulator too, with `--app`. |
-| `theme` | Set the system theme to light or dark, and wait until the app shows it. When the app's probe keeps the other scheme, it gives `timeout` and puts the setting back. With no theme, read it, and the app's theme from its probe (`appTheme`). It works on an iOS simulator too: reading the setting needs nothing, reading the app's theme and setting need `--app`. |
-| `tap` | Tap one point, or the element with a text, label, hint, or id. The hint is the placeholder of an empty field, as on a web page. It works on an iOS simulator too, with `--app`. |
-| `double-tap` | Tap one point or element twice. It works on an iOS simulator too, with `--app`. |
-| `hold` | Touch one point or element and hold it: a long press. It works on an iOS simulator too, with `--app`. |
-| `swipe` | Move one touch in a straight line from one point to another. It works on an iOS simulator too, with `--app`. |
-| `drag` | Touch, hold, move, hold, and lift, with a screenshot while the touch is down. It works on an iOS simulator too, with `--app`, but with no screenshot. |
-| `pinch` | Pinch or spread two fingers around a point or an element, and turn them. On an Android emulator only: a real device and an iOS simulator give `unsupported`. |
-| `scroll-to` | Scroll until the element with a text, label, hint, or id is in view, and give its frame. In view means above the keyboard when one shows, and clear of the browser's bars with Chrome or Safari in front. It works on an iOS simulator too, with `--app`. |
-| `type` | Type text into the field that has the focus. It works on an iOS simulator too, with `--app`, and takes any text there. On iOS it reads the field after it types, and gives `timeout` when the text didn't reach it. |
-| `key` | Press one key, for example `back`, `home`, or `enter`. On an iOS simulator, with `--app`: only home, enter, tab, space and delete. |
-| `dismiss` | Close the top layer over the app: the keyboard, a dialog, a menu or a sheet of the app, a system sheet, or the notification shade. On an iOS simulator, with `--app`: an alert of iOS or of the app, the share sheet, Safari's search intro, and the app's own menu or sheet (a tap on its scrim where no item is); not the keyboard, which iOS can't hide with a key. |
-| `background` | Send the app in front to the background. With `--for`, bring it back after that time. It works on an iOS simulator too, with `--app`. |
-| `foreground` | Bring an app back to the front, as a person does from Recents. On an iOS simulator, XCUITest brings the app back as it was. |
-| `expo-open` | Open the app in Expo Go at a route, close Expo Go's onboarding sheet and developer menu, and wait until the app shows and its screen stays the same for 1 s. It works on an iOS simulator too, and answers the "Open in “Expo Go”?" of iOS. |
-| `expo-reload` | Stop Expo Go and open the app again, so its JavaScript starts again. Keep the route when the app has the probe. It works on an iOS simulator too. |
-| `expo-rtl` | Turn RTL on or off in the app.json of the app, and open the app again in that direction. `off` puts app.json back as it was. It works on an iOS simulator too. There, it turns only what React Native lays out: a native UIKit part, such as a native tab bar, keeps the direction of the simulator's language. To check such a part in RTL, set an RTL language on the simulator. Then two kinds of English names stop working: see [Language and RTL](https://github.com/rootnative/loupe/blob/main/docs/ios-simulator.md#language-and-rtl). |
-| `expo-warm` | Ask Metro (`npx expo start`) for the app and its bundle, so that the first open in Expo Go is fast. Give the SHA-256 of the bundle. |
-| `version` | Print the loupe version and the host it runs on. |
 
 ## The probe
 

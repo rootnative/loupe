@@ -15,6 +15,8 @@ export const reloadCommand = defineCommand({
   name: 'reload',
   summary:
     'Stop the app and start it again, so its JavaScript starts again, and wait until it shows',
+  details:
+    'With no route or no scheme, loupe starts the app from its launcher. Then it waits until the app shows and its screen stays the same for 1 s.',
   input: z.object({
     app: appField
       .unwrap()

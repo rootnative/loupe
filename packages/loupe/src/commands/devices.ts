@@ -36,6 +36,7 @@ export const devicesCommand = defineCommand({
   name: 'devices',
   summary:
     "List the Android emulators and devices, the iOS simulators, and the AVDs that don't run",
+  details: 'It lists the iOS simulators only on a Mac.',
   readOnly: true,
   input: z.object({}),
   output: z.object({

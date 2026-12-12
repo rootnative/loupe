@@ -13,6 +13,8 @@ export const warmCommand = defineCommand({
   name: 'warm',
   summary:
     "Ask Metro for the app's bundle of one platform, so that the first start is fast, and give the hash of the bundle",
+  details:
+    "The hash is the SHA-256 of the bundle: the same hash after an edit means that Metro didn't see the edit. With an Expo manifest (`npx expo start`), loupe takes the launch bundle that the manifest names. With none (`npx react-native start`), it takes the bundle of `--entry`.",
   readOnly: true,
   input: z.object({
     platform: z

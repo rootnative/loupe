@@ -13,6 +13,7 @@ export const expoReloadCommand = defineCommand({
   name: 'expo-reload',
   summary:
     'Stop Expo Go and open the app again, so its JavaScript starts again, and wait until it shows',
+  details: 'It keeps the route when the app has the probe.',
   input: z.object({
     route: z
       .string()

@@ -13,6 +13,8 @@ import { selectDevice } from '../drivers/select'
 export const typeCommand = defineCommand({
   name: 'type',
   summary: 'Type text into the field that has the focus',
+  details:
+    "On an iOS simulator, loupe reads the field after it types, and gives `timeout` when the text didn't reach it.",
   input: z.object({
     text: z
       .string()

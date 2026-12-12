@@ -6,6 +6,8 @@ Each command of loupe, with its options. Run a command as `npx @rootnative/loupe
 
 The MCP server (`loupe mcp`) gives each command as a tool with the same name. A tool takes each option as a field, with its name in camel case: `--wait-text` is `waitText`.
 
+Each command works on Android and on an iOS simulator, unless its section says otherwise. On an iOS simulator, a command that reads or touches the screen needs `--app`.
+
 In a usage line, `<url>` is the option `--url`, which you can also give with no flag: `loupe open-url myapp://settings`. A name in square brackets, such as `[route]`, is an option that you can leave out.
 
 | Command | What it does |
@@ -91,6 +93,8 @@ It also takes these [shared options](#shared-options): `--wait-still`, `--wait-t
 
 Check the screen for layout defects: elements under an inset, cut at an edge, off centre, too small to touch, or not mirrored in the other direction.
 
+It runs the [rules](rules.md). With Chrome or Safari in front, it checks the web page alone, as if the page were the screen: not the browser's bars. On an iOS simulator, the `inset` rule needs the probe.
+
 It changes nothing on the device.
 
 ```sh
@@ -111,6 +115,8 @@ It also takes these [shared options](#shared-options): `--app`, `--device`.
 
 List the Android emulators and devices, the iOS simulators, and the AVDs that don't run.
 
+It lists the iOS simulators only on a Mac.
+
 It changes nothing on the device.
 
 ```sh
@@ -122,6 +128,8 @@ It has no options of its own.
 ## `dismiss`
 
 Close the top layer over the app: the keyboard, a dialog, the app's own menu or sheet, a system sheet or the notification shade. With --all, each layer.
+
+On an iOS simulator, it closes an alert of iOS or of the app, the share sheet, Safari's search intro, and the app's own menu or sheet, with a tap on its scrim where no item is. It doesn't close the keyboard there: iOS can't hide it with a key.
 
 ```sh
 loupe dismiss [options]
@@ -147,6 +155,8 @@ It takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--lab
 
 Touch, hold, move, hold and lift, with a screenshot while the touch is down.
 
+On an iOS simulator, `--shot` gives `unsupported`.
+
 ```sh
 loupe drag <from-x> <from-y> <to-x> <to-y> [options]
 ```
@@ -169,6 +179,8 @@ It also takes these [shared options](#shared-options): `--wait-still`, `--wait-t
 
 Open the app in Expo Go on the device, at a route, and wait until it shows.
 
+It closes Expo Go's onboarding sheet and developer menu, and waits until the app's screen stays the same for 1 s. On an iOS simulator, it answers the "Open in “Expo Go”?" of iOS.
+
 ```sh
 loupe expo-open [route] [options]
 ```
@@ -183,6 +195,8 @@ It also takes these [shared options](#shared-options): `--port`, `--timeout`, `-
 
 Stop Expo Go and open the app again, so its JavaScript starts again, and wait until it shows.
 
+It keeps the route when the app has the probe.
+
 ```sh
 loupe expo-reload [route] [options]
 ```
@@ -196,6 +210,8 @@ It also takes these [shared options](#shared-options): `--port`, `--timeout`, `-
 ## `expo-rtl`
 
 Turn RTL on or off in the app.json of the app in Expo Go, then open the app again in that direction.
+
+`off` puts app.json back as it was. On an iOS simulator, it turns only what React Native lays out: a native UIKit part, such as a native tab bar, keeps the direction of the simulator's language. See [Language and RTL](ios-simulator.md#language-and-rtl).
 
 ```sh
 loupe expo-rtl <rtl> [route] [options]
@@ -212,6 +228,8 @@ It also takes these [shared options](#shared-options): `--port`, `--timeout`, `-
 
 Ask Metro for the app and its bundle, so that the first open in Expo Go is fast, and give the hash of the bundle.
 
+Metro is `npx expo start`. The hash is the SHA-256 of the bundle.
+
 It changes nothing on the device.
 
 ```sh
@@ -227,6 +245,8 @@ It also takes these [shared options](#shared-options): `--port`.
 ## `foreground`
 
 Bring an app back to the front: its most recent task, as a person does from Recents.
+
+On an iOS simulator, XCUITest brings the app back as it was.
 
 ```sh
 loupe foreground <app> [options]
@@ -256,6 +276,8 @@ It also takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `
 
 Read the safe-area insets and the cutout of the current orientation.
 
+On an iOS simulator, it reads the safe area from the probe only. With Chrome or Safari in front, the safe area is the web page's (`source: "page"`).
+
 It changes nothing on the device.
 
 ```sh
@@ -272,6 +294,8 @@ It also takes these [shared options](#shared-options): `--device`.
 
 Press one key, for example back, home or enter.
 
+On an iOS simulator, only home, enter, tab, space and delete.
+
 ```sh
 loupe key <key> [options]
 ```
@@ -285,6 +309,8 @@ It also takes these [shared options](#shared-options): `--wait-still`, `--wait-t
 ## `measure`
 
 Measure the colour runs along a row or a column, or where an element sits on the screen and in the safe area.
+
+On an iOS simulator with no probe, it takes the whole screen as the safe area (`safeAreaSource: "none"`).
 
 It changes nothing on the device.
 
@@ -308,6 +334,8 @@ It also takes these [shared options](#shared-options): `--app`, `--device`.
 
 Open a link (a deep link or a web page), and wait until it opens.
 
+On Android, a web link to `localhost` with a port first gives that port to the device (`adb reverse`), and Chrome opens loupe's web links in one tab. On an iOS simulator, loupe waits until the app of `--app` is in front, and answers the "Open in …?" of iOS for that app.
+
 ```sh
 loupe open-url <url> [options]
 ```
@@ -322,6 +350,8 @@ It also takes these [shared options](#shared-options): `--wait-still`, `--wait-t
 ## `pinch`
 
 Pinch or spread two fingers around a point or an element, and turn them (Android emulator only).
+
+A real device and an iOS simulator give `unsupported`.
 
 ```sh
 loupe pinch [x] [y] [options]
@@ -340,6 +370,8 @@ It also takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `
 ## `reload`
 
 Stop the app and start it again, so its JavaScript starts again, and wait until it shows.
+
+With no route or no scheme, loupe starts the app from its launcher. Then it waits until the app shows and its screen stays the same for 1 s.
 
 ```sh
 loupe reload [route] [options]
@@ -373,6 +405,8 @@ It also takes these [shared options](#shared-options): `--app`, `--device`.
 
 Turn RTL on or off for the app, then start it again in that direction.
 
+It starts the app on the route of `reload`. loupe keeps the flag in the app's data on Android, and in the app's defaults on an iOS simulator. When the probe shows the other direction after the start, loupe writes the flag and starts the app once more. An app whose own config sets the direction gives `unsupported`.
+
 ```sh
 loupe rtl <rtl> [route] [options]
 ```
@@ -389,6 +423,8 @@ It also takes these [shared options](#shared-options): `--port`, `--timeout`, `-
 ## `screenshot`
 
 Save the screen as a PNG file, upright in each orientation.
+
+With Chrome or Safari in front, the file holds the web page only, with no browser bars, so it shows no other tab and no address. `--full` saves the whole screen.
 
 It changes nothing on the device.
 
@@ -409,6 +445,8 @@ It also takes these [shared options](#shared-options): `--app`, `--device`.
 
 Scroll until the element with a text, label, hint or id is in view, and give its frame.
 
+In view means above the keyboard when one shows, and clear of the browser's bars with Chrome or Safari in front.
+
 ```sh
 loupe scroll-to [options]
 ```
@@ -428,6 +466,8 @@ It also takes these [shared options](#shared-options): `--app`, `--device`.
 ## `sweep`
 
 Open each link in each orientation, theme and direction, check each screen, and write a report, the screenshots and a contact sheet for each variant.
+
+It takes the pages of a web build too: each page's probe shows the path of its link, and each screenshot holds the page only. [Check many screens](sweep.md) says how it waits for each screen.
 
 ```sh
 loupe sweep [options]
@@ -471,6 +511,8 @@ It also takes these [shared options](#shared-options): `--wait-still`, `--wait-t
 
 Tap one point of the screen, or the element with a text, label, hint or id.
 
+The hint is the placeholder of an empty field, as on a web page.
+
 ```sh
 loupe tap [x] [y] [options]
 ```
@@ -480,6 +522,8 @@ It takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--lab
 ## `theme`
 
 Set the system theme to light or dark, and wait until the app shows it. With no theme, read it, and the app's theme from its probe.
+
+When the app's probe keeps the other scheme, it gives `timeout` and puts the setting back. The app's theme is `appTheme` in the result. On an iOS simulator, a read of the setting needs nothing, but a read of the app's theme and a change need `--app`.
 
 ```sh
 loupe theme [theme] [options]
@@ -496,6 +540,8 @@ It also takes these [shared options](#shared-options): `--wait-still`, `--wait-t
 
 Type text into the field that has the focus.
 
+On an iOS simulator, loupe reads the field after it types, and gives `timeout` when the text didn't reach it.
+
 ```sh
 loupe type <text> [options]
 ```
@@ -509,6 +555,8 @@ It also takes these [shared options](#shared-options): `--wait-still`, `--wait-t
 ## `ui`
 
 Read the accessibility tree of the screen, with frames in dp (pt on iOS).
+
+With Chrome or Safari in front, it also gives the web page on the screen.
 
 It changes nothing on the device.
 
@@ -559,6 +607,8 @@ It also takes these [shared options](#shared-options): `--app`, `--device`.
 ## `warm`
 
 Ask Metro for the app's bundle of one platform, so that the first start is fast, and give the hash of the bundle.
+
+The hash is the SHA-256 of the bundle: the same hash after an edit means that Metro didn't see the edit. With an Expo manifest (`npx expo start`), loupe takes the launch bundle that the manifest names. With none (`npx react-native start`), it takes the bundle of `--entry`.
 
 It changes nothing on the device.
 

@@ -23,6 +23,7 @@ export const tapCommand = defineCommand({
   name: 'tap',
   summary:
     'Tap one point of the screen, or the element with a text, label, hint or id',
+  details: 'The hint is the placeholder of an empty field, as on a web page.',
   input: z.object({
     x: coordinateField('x').optional(),
     y: coordinateField('y').optional(),

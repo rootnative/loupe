@@ -89,6 +89,8 @@ export const expoRtlCommand = defineCommand({
   name: 'expo-rtl',
   summary:
     'Turn RTL on or off in the app.json of the app in Expo Go, then open the app again in that direction',
+  details:
+    "`off` puts app.json back as it was. On an iOS simulator, it turns only what React Native lays out: a native UIKit part, such as a native tab bar, keeps the direction of the simulator's language. See [Language and RTL](ios-simulator.md#language-and-rtl).",
   input: expoRtlInput,
   positionals: ['rtl', 'route'],
   output: expoRtlOutput,

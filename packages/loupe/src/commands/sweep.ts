@@ -151,6 +151,8 @@ export const sweepCommand = defineCommand({
   name: 'sweep',
   summary:
     'Open each link in each orientation, theme and direction, check each screen, and write a report, the screenshots and a contact sheet for each variant',
+  details:
+    "It takes the pages of a web build too: each page's probe shows the path of its link, and each screenshot holds the page only. [Check many screens](sweep.md) says how it waits for each screen.",
   input: z.object({
     url: z
       .array(

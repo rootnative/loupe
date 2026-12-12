@@ -6,6 +6,7 @@ export const expoWarmCommand = defineCommand({
   name: 'expo-warm',
   summary:
     'Ask Metro for the app and its bundle, so that the first open in Expo Go is fast, and give the hash of the bundle',
+  details: 'Metro is `npx expo start`. The hash is the SHA-256 of the bundle.',
   readOnly: true,
   input: z.object({
     port: portField,

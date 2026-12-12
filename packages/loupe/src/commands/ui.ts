@@ -14,6 +14,8 @@ export const uiCommand = defineCommand({
   name: 'ui',
   summary:
     'Read the accessibility tree of the screen, with frames in dp (pt on iOS)',
+  details:
+    'With Chrome or Safari in front, it also gives the web page on the screen.',
   readOnly: true,
   input: z.object({
     out: z

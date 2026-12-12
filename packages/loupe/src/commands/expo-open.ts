@@ -328,6 +328,8 @@ export const expoOpenCommand = defineCommand({
   name: 'expo-open',
   summary:
     'Open the app in Expo Go on the device, at a route, and wait until it shows',
+  details:
+    'It closes Expo Go\'s onboarding sheet and developer menu, and waits until the app\'s screen stays the same for 1 s. On an iOS simulator, it answers the "Open in “Expo Go”?" of iOS.',
   input: z.object({
     route: z
       .string()

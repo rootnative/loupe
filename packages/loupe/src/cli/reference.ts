@@ -49,20 +49,27 @@ function sharedFlags(entries: readonly Entry[]): Shared[] {
 }
 
 // In a table, GitHub ends a cell at each `|`, also inside a code span, unless
-// it has a backslash. Outside a code span, it drops `<word>` as an HTML tag.
+// it has a backslash.
 function cell(text: string): string {
   return text.replace(/\|/g, '\\|')
 }
 
+// Outside a code span, GitHub drops `<word>` as an HTML tag. Inside one, a
+// backslash shows as it is.
 function prose(text: string): string {
-  return cell(text).replace(/</g, '\\<')
+  return text
+    .split(/(`[^`]*`)/)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(/</g, '\\<')))
+    .join('')
 }
 
 function table(rows: readonly (readonly [string, string])[]): string[] {
   return [
     '| Option | Description |',
     '| --- | --- |',
-    ...rows.map(([left, right]) => `| \`${cell(left)}\` | ${prose(right)} |`),
+    ...rows.map(
+      ([left, right]) => `| \`${cell(left)}\` | ${cell(prose(right))} |`,
+    ),
   ]
 }
 
@@ -80,6 +87,9 @@ function section(entry: Entry, sharedKeys: ReadonlySet<string>): string[] {
   const shared = flags.filter((flag) => sharedKeys.has(keyOf(flag)))
 
   const lines = [`## \`${command.name}\``, '', prose(sentence(command.summary))]
+  if (command.details) {
+    lines.push('', prose(command.details))
+  }
   if (command.readOnly) {
     lines.push('', 'It changes nothing on the device.')
   }
@@ -122,13 +132,15 @@ export function commandReference(registry: Registry): string {
     '',
     'The MCP server (`loupe mcp`) gives each command as a tool with the same name. A tool takes each option as a field, with its name in camel case: `--wait-text` is `waitText`.',
     '',
+    'Each command works on Android and on an iOS simulator, unless its section says otherwise. On an iOS simulator, a command that reads or touches the screen needs `--app`.',
+    '',
     'In a usage line, `<url>` is the option `--url`, which you can also give with no flag: `loupe open-url myapp://settings`. A name in square brackets, such as `[route]`, is an option that you can leave out.',
     '',
     '| Command | What it does |',
     '| --- | --- |',
     ...entries.map(
       ({ command }) =>
-        `| [\`${command.name}\`](#${command.name}) | ${prose(sentence(command.summary))} |`,
+        `| [\`${command.name}\`](#${command.name}) | ${cell(prose(sentence(command.summary)))} |`,
     ),
     '',
     '## Shared options',

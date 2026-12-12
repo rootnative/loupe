@@ -74,4 +74,23 @@ describe('the command reference', () => {
       '| `--to left\\|right` | Files go to \\<dir>/\\<n>.png. (required) |',
     )
   })
+
+  it('gives the details after the summary, with a code span as it is', () => {
+    const page = commandReference(
+      createRegistry([
+        defineCommand({
+          name: 'save',
+          summary: 'Save the screen',
+          details: 'It writes `<out>.png`, not <out>.jpg.',
+          input: z.object({}),
+          output: z.object({}),
+          run: () => ({}),
+        }),
+      ]),
+    )
+
+    expect(page).toContain(
+      '## `save`\n\nSave the screen.\n\nIt writes `<out>.png`, not \\<out>.jpg.\n',
+    )
+  })
 })

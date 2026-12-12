@@ -50,6 +50,7 @@ export const foregroundCommand = defineCommand({
   name: 'foreground',
   summary:
     'Bring an app back to the front: its most recent task, as a person does from Recents',
+  details: 'On an iOS simulator, XCUITest brings the app back as it was.',
   input: z.object({
     app: appField
       .unwrap()

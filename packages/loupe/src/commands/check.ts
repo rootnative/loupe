@@ -122,6 +122,8 @@ export const checkCommand = defineCommand({
   name: 'check',
   summary:
     'Check the screen for layout defects: elements under an inset, cut at an edge, off centre, too small to touch, or not mirrored in the other direction',
+  details:
+    "It runs the [rules](rules.md). With Chrome or Safari in front, it checks the web page alone, as if the page were the screen: not the browser's bars. On an iOS simulator, the `inset` rule needs the probe.",
   readOnly: true,
   input: z.object({
     rules: z

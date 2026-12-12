@@ -48,6 +48,8 @@ async function readWebPage(
 export const screenshotCommand = defineCommand({
   name: 'screenshot',
   summary: 'Save the screen as a PNG file, upright in each orientation',
+  details:
+    'With Chrome or Safari in front, the file holds the web page only, with no browser bars, so it shows no other tab and no address. `--full` saves the whole screen.',
   readOnly: true,
   input: z.object({
     out: z

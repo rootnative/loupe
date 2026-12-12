@@ -13,6 +13,11 @@ export interface Command<
   name: string
   /** One line for the help text and the MCP tool description. */
   summary: string
+  /**
+   * More for the command reference, in Markdown: what the summary leaves
+   * out, and where the command differs on a platform.
+   */
+  details?: string
   input: I
   output: O
   /**

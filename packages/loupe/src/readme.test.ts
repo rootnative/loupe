@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
-import { registry } from './commands'
 import { RULES } from './core/check'
 
 // Git on Windows checks out text files with CRLF line ends.
@@ -9,13 +8,6 @@ const text = (
 ).replace(/\r\n/g, '\n')
 
 describe('the README of the package', () => {
-  it.each(registry.list().map((command) => command.name))(
-    'lists the command %s',
-    (name) => {
-      expect(text).toContain(`| \`${name}\` |`)
-    },
-  )
-
   it.each(RULES)('names the rule %s', (rule) => {
     expect(text).toContain(`- \`${rule}\`: `)
   })
