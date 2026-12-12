@@ -183,7 +183,7 @@ gives the JSON shape, and what to do for each error code.
 ## Docs
 
 - [Command reference](https://github.com/rootnative/loupe/blob/main/docs/commands.md):
-  each command, what it does on each platform, and its options.
+  each command, what it does on each platform, its options and its result.
 - [The rules](https://github.com/rootnative/loupe/blob/main/docs/rules.md):
   when each rule fails.
 - [Check many screens](https://github.com/rootnative/loupe/blob/main/docs/sweep.md):

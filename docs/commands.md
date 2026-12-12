@@ -2,13 +2,15 @@
 
 # loupe commands
 
-Each command of loupe, with its options. Run a command as `npx @rootnative/loupe <command>`. `npx @rootnative/loupe <command> --help` gives the same options in a terminal.
+Each command of loupe, with its options and its result. Run a command as `npx @rootnative/loupe <command>`. `npx @rootnative/loupe <command> --help` gives the same options in a terminal.
 
 The MCP server (`loupe mcp`) gives each command as a tool with the same name. A tool takes each option as a field, with its name in camel case: `--wait-text` is `waitText`.
 
 Each command works on Android and on an iOS simulator, unless its section says otherwise. On an iOS simulator, a command that reads or touches the screen needs `--app`.
 
 In a usage line, `<url>` is the option `--url`, which you can also give with no flag: `loupe open-url myapp://settings`. A name in square brackets, such as `[route]`, is an option that you can leave out.
+
+The result of a command is the `data` of its JSON output, and the structured content of its MCP tool result: see [The output and the errors](output.md). A `?` after the name of a field marks a field that can be left out. The tables give the top-level fields. The MCP output schema of each tool also has the fields inside them.
 
 | Command | What it does |
 | --- | --- |
@@ -75,6 +77,25 @@ Many commands take the options below. The section of each command names the ones
 | `--x <number>` | Across from the top-left corner of the screen, in dp (pt on iOS), not px. |
 | `--y <number>` | Down from the top-left corner of the screen, in dp (pt on iOS), not px. |
 
+## Shared result fields
+
+Many results have the fields below. The section of each command names the ones that its result has.
+Each result can have `runnerStartMs`.
+
+| Field | Description |
+| --- | --- |
+| `runnerStartMs?: number` | The time in ms that loupe took to start its iOS runner on the simulator before this command. The command's own times and limits, such as ms and timeout, leave it out. Left out when the runner ran already. |
+| `waited?: object` | The wait after the action, from the wait options. Left out with no wait option. |
+| `unit?: "dp" \| "pt"` | The unit of each size and point: pt on an iOS simulator. Left out on Android, where it is dp. |
+| `orientation: "portrait" \| "landscape-left" \| "portrait-upside-down" \| "landscape-right"` | landscape-left: the device is turned to the left (counter-clockwise), so its top edge is on the left. landscape-right is the other way. |
+| `pixels: object` | The screen in the current orientation, in px. |
+| `scale: number` | Pixels per dp (pt on iOS). |
+| `size: object` | The screen in the current orientation, in dp (pt on iOS). |
+| `direction?: "ltr" \| "rtl"` | The layout direction that the app's probe shows. |
+| `duration?: number` | In milliseconds. |
+| `points: object[]` | The points of the touch, in dp. |
+| `route?: string` | The route that the app's probe shows. |
+
 ## `background`
 
 Send the app in front to the background with HOME, and with --for bring it back after that time.
@@ -88,6 +109,16 @@ loupe background [options]
 | `--for <number>` | Milliseconds in the background. Then loupe brings the app back, as the foreground command does. With no value, the app stays in the background. |
 
 It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `app: string` | The package that went to the background. |
+| `away?: number` | Milliseconds from HOME to the first step back. Left out with no --for. |
+| `back?: object` | How the app came back. |
+
+Its result also has these [shared fields](#shared-result-fields): `waited`.
 
 ## `check`
 
@@ -111,6 +142,19 @@ loupe check [options]
 
 It also takes these [shared options](#shared-options): `--app`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `app?: string` | The package of the window in the tree. |
+| `safeAreaSource: "probe" \| "dumpsys" \| "page" \| "none"` | Where the safe area comes from, as in `insets`. none: an iOS screen with no probe, where the inset rule doesn't run. page: a web page, where the rules take the page as the screen. |
+| `empty?: boolean` | True when no element on the screen has text, a label or a touch: a blank, loading or not yet drawn screen. Then the check doesn't pass. Left out when the screen has one. |
+| `passed: boolean` | True when every rule passed. |
+| `results: object[]` | The result of each rule that ran: whether it passed, the elements it checked, its findings with their numbers in dp, and its warnings. |
+| `warnings: string[]` | What can make the check wrong, about the screen and not one rule: for example a safe area that the probe and the system give differently. Empty when there is none. |
+
+Its result also has these [shared fields](#shared-result-fields): `orientation`, `size`, `pixels`, `scale`, `unit`.
+
 ## `devices`
 
 List the Android emulators and devices, the iOS simulators, and the AVDs that don't run.
@@ -124,6 +168,13 @@ loupe devices [options]
 ```
 
 It has no options of its own.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `devices: object[]` | Each Android emulator or device, each AVD that doesn't run, and on a Mac each iOS simulator. |
+| `warnings: string[]` | Each platform that loupe couldn't list, with the reason. Empty when there is none. |
 
 ## `dismiss`
 
@@ -141,6 +192,17 @@ loupe dismiss [options]
 
 It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `app?: string` | The package under the layers. Left out when a layer still shows and the input has no app. |
+| `closed: object[]` | Each layer that loupe closed, from the top. Empty when nothing was open: then loupe sent no key. |
+| `next?: string` | The layer that shows now, when loupe stopped before the app: one call closes one layer, and --all stops after 5. |
+| `warnings?: string[]` | What loupe couldn't do or check, for example an app screen that didn't keep still long enough to read. Left out when there is none. |
+
+Its result also has these [shared fields](#shared-result-fields): `waited`.
+
 ## `double-tap`
 
 Tap one point or element twice, as a double-tap, by text, label, hint or id.
@@ -150,6 +212,17 @@ loupe double-tap [x] [y] [options]
 ```
 
 It takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `orientation: "portrait" \| "landscape-left" \| "portrait-upside-down" \| "landscape-right"` | The orientation that the points are in. |
+| `pixels: object[]` | The same points in px, as loupe sent them. |
+| `element?: object` | The element that loupe touched, when the input named one. |
+| `gap?: number` | Milliseconds between the two taps: on an emulator, measured on the host through the emulator console; on a real device, measured on the device. Left out on iOS: XCUITest makes the double-tap with the system's time. |
+
+Its result also has these [shared fields](#shared-result-fields): `unit`, `points`, `duration`, `waited`.
 
 ## `drag`
 
@@ -175,6 +248,19 @@ loupe drag <from-x> <from-y> <to-x> <to-y> [options]
 
 It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `orientation: "portrait" \| "landscape-left" \| "portrait-upside-down" \| "landscape-right"` | The orientation that the points are in. |
+| `pixels: object[]` | The same points in px, as loupe sent them. |
+| `holdStart: number` | Milliseconds that loupe held the touch before it moved. |
+| `holdEnd: number` | Milliseconds that loupe held the touch at the end, before it lifted. |
+| `moveTime?: number` | Milliseconds that the move took, with a screenshot in the move: on an emulator, measured on the host through the emulator console; on a real device, measured on the device. Left out on iOS: XCUITest moves at one speed and measures nothing. |
+| `shot?: string` | The PNG file, as an absolute path. |
+
+Its result also has these [shared fields](#shared-result-fields): `unit`, `points`, `duration`, `waited`.
+
 ## `expo-open`
 
 Open the app in Expo Go on the device, at a route, and wait until it shows.
@@ -190,6 +276,23 @@ loupe expo-open [route] [options]
 | `--route <string>` | The route to open, for example /settings. The root by default. When the app has the probe, loupe waits until the probe shows this route. |
 
 It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `link: string` | The link that loupe opened in Expo Go. |
+| `app: object` | The app in Metro's Expo manifest: its name, its slug and its Expo SDK. |
+| `expoGo?: string` | The version of Expo Go on the device. |
+| `launchState?: string` | cold, warm or hot, as Android measured the first open. |
+| `opens: number` | How many times loupe opened the link. Expo Go can lose a link while it starts. |
+| `reopens: string[]` | What the last read saw before each time that loupe opened the link again. |
+| `closed: string[]` | The Expo Go sheets that loupe closed: the onboarding sheet of the first open, and the developer menu. |
+| `ms: number` | From the open until the app showed, in ms. |
+| `probe: boolean` | True when the app has the probe. With no probe, loupe waited until the screen had text, a label or a touch, kept still, and then still showed no Expo Go screen. |
+| `warnings: string[]` | What can make the result wrong, for example an Expo Go of another SDK, or a start that wasn't cold. Empty when there is none. |
+
+Its result also has these [shared fields](#shared-result-fields): `route`, `direction`.
 
 ## `expo-reload`
 
@@ -207,6 +310,23 @@ loupe expo-reload [route] [options]
 
 It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `link: string` | The link that loupe opened in Expo Go. |
+| `app: object` | The app in Metro's Expo manifest: its name, its slug and its Expo SDK. |
+| `expoGo?: string` | The version of Expo Go on the device. |
+| `launchState?: string` | cold, warm or hot, as Android measured the first open. |
+| `opens: number` | How many times loupe opened the link. Expo Go can lose a link while it starts. |
+| `reopens: string[]` | What the last read saw before each time that loupe opened the link again. |
+| `closed: string[]` | The Expo Go sheets that loupe closed: the onboarding sheet of the first open, and the developer menu. |
+| `ms: number` | From the open until the app showed, in ms. |
+| `probe: boolean` | True when the app has the probe. With no probe, loupe waited until the screen had text, a label or a touch, kept still, and then still showed no Expo Go screen. |
+| `warnings: string[]` | What can make the result wrong, for example an Expo Go of another SDK, or a start that wasn't cold. Empty when there is none. |
+
+Its result also has these [shared fields](#shared-result-fields): `route`, `direction`.
+
 ## `expo-rtl`
 
 Turn RTL on or off in the app.json of the app in Expo Go, then open the app again in that direction.
@@ -223,6 +343,26 @@ loupe expo-rtl <rtl> [route] [options]
 | `--route <string>` | The route to open after the change, for example /settings. By default the route that the probe shows before it, else the root. |
 
 It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `link: string` | The link that loupe opened in Expo Go. |
+| `app: object` | The app in Metro's Expo manifest: its name, its slug and its Expo SDK. |
+| `expoGo?: string` | The version of Expo Go on the device. |
+| `launchState?: string` | cold, warm or hot, as Android measured the first open. |
+| `opens: number` | How many times loupe opened the link. Expo Go can lose a link while it starts. |
+| `reopens: string[]` | What the last read saw before each time that loupe opened the link again. |
+| `closed: string[]` | The Expo Go sheets that loupe closed: the onboarding sheet of the first open, and the developer menu. |
+| `ms: number` | From the open until the app showed, in ms. |
+| `probe: boolean` | True when the app has the probe. With no probe, loupe waited until the screen had text, a label or a touch, kept still, and then still showed no Expo Go screen. |
+| `warnings: string[]` | What can make the result wrong, for example an Expo Go of another SDK, or a start that wasn't cold. Empty when there is none. |
+| `rtl: "on" \| "off"` | on or off, as in the input. |
+| `file: string` | The app.json of the app, as an absolute path. |
+| `changed: boolean` | True when loupe wrote app.json. |
+
+Its result also has these [shared fields](#shared-result-fields): `route`, `direction`.
 
 ## `expo-warm`
 
@@ -242,6 +382,16 @@ loupe expo-warm [options]
 
 It also takes these [shared options](#shared-options): `--port`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `server: string` | The Metro server that loupe asked. |
+| `link: string` | The link that opens the app in Expo Go on Android, after adb reverse of the port. |
+| `app: object` | The app in Metro's Expo manifest. |
+| `projectRoot?: string` | The folder of the app on this machine, as Metro gives it. |
+| `bundle: object` | The launch bundle that loupe asked Metro for. |
+
 ## `foreground`
 
 Bring an app back to the front: its most recent task, as a person does from Recents.
@@ -258,6 +408,18 @@ loupe foreground <app> [options]
 
 It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `way: "in-front" \| "recents" \| "task-lock" \| "activate" \| "home"` | How the app came back. in-front: it was in front already. recents: the Recents key two times, as a person does. task-lock: am task lock on its task, then lock stop; Android shows an "App unpinned" toast for a few seconds. activate (iOS): XCUITest brings the app back as it was, as the app switcher does. home (iOS): the home button, for the home screen. |
+| `tried: string[]` | Each way that loupe tried, in order. |
+| `task?: number` | The id of the task that came back. |
+| `ms: number` | Milliseconds from the first key or command until the app had the focus. |
+| `app: string` | The package or the bundle id of the app that loupe brought to the front. |
+
+Its result also has these [shared fields](#shared-result-fields): `waited`.
+
 ## `hold`
 
 Touch one point or element and hold it (a long press), by text, label, hint or id.
@@ -271,6 +433,16 @@ loupe hold [x] [y] [options]
 | `--duration <number>` | Milliseconds to hold the touch. (default: 1000) |
 
 It also takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `orientation: "portrait" \| "landscape-left" \| "portrait-upside-down" \| "landscape-right"` | The orientation that the points are in. |
+| `pixels: object[]` | The same points in px, as loupe sent them. |
+| `element?: object` | The element that loupe touched, when the input named one. |
+
+Its result also has these [shared fields](#shared-result-fields): `unit`, `points`, `duration`, `waited`.
 
 ## `insets`
 
@@ -290,6 +462,19 @@ loupe insets [options]
 
 It also takes these [shared options](#shared-options): `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `source: "probe" \| "dumpsys" \| "page"` | Where the safe area comes from: "probe" is the app's own numbers, from the \<LoupeProbe /> on the screen; "dumpsys" is the system's, on Android only; "page" is a web page in a browser: the page's frame, and the probe's inset of each side where the page reaches the screen's edge. On Android the system bars and the cutout always come from the system. On iOS loupe reads only the probe. |
+| `safeArea: object` | Per edge, in dp: what a safe-area view gets. From the app's probe, or else the system bars and the cutout together. |
+| `systemBars?: object` | The status bar and the navigation bar, per edge, in dp. Left out on iOS. |
+| `cutout?: object` | The cutout, per edge, in dp. Left out on iOS. |
+| `cutoutRects?: object[]` | The cutout shapes as rectangles, in dp. Empty with no cutout. Left out on iOS. |
+| `warnings: string[]` | For example a safe area that the probe and the system give differently, or a read that took the system's numbers because loupe couldn't read the probe. Empty when there is none. |
+
+Its result also has these [shared fields](#shared-result-fields): `orientation`, `size`, `pixels`, `scale`, `unit`.
+
 ## `key`
 
 Press one key, for example back, home or enter.
@@ -305,6 +490,14 @@ loupe key <key> [options]
 | `--key back\|home\|recents\|enter\|tab\|space\|delete\|forward-delete\|escape\|up\|down\|left\|right\|page-up\|page-down\|menu\|search\|volume-up\|volume-down` | On iOS, only home, enter, tab, space and delete: an iPhone has no other keys. (required) |
 
 It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `key: string` | The key that loupe pressed. |
+
+Its result also has these [shared fields](#shared-result-fields): `waited`.
 
 ## `measure`
 
@@ -330,6 +523,16 @@ loupe measure [options]
 
 It also takes these [shared options](#shared-options): `--app`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `line?: object` | The colour runs, from the left or the top. They cover the whole line. |
+| `element?: object` | Where the element sits on the screen and in the safe area, in dp. Left out for a row or a column. |
+| `warnings: string[]` | The warnings of the safe-area read, as in insets. Empty when there is none. |
+
+Its result also has these [shared fields](#shared-result-fields): `orientation`, `size`, `pixels`, `scale`, `unit`.
+
 ## `open-url`
 
 Open a link (a deep link or a web page), and wait until it opens.
@@ -346,6 +549,20 @@ loupe open-url <url> [options]
 | `--app <string>` | The package of the app under test. Then only that app opens the link. A real device needs it. On an iOS simulator, its bundle id, and loupe needs it: loupe waits until that app is in front, and answers the "Open in …?" of iOS for that app only. |
 
 It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `url: string` | The link that loupe opened. |
+| `activity?: string` | The activity that opened the link: package/activity. |
+| `launchState?: string` | cold, warm or hot. |
+| `totalTime?: number` | Milliseconds, as Android measured the start. |
+| `reversed?: number` | On Android, for a web link to localhost with a port: the port that loupe gave to the device with adb reverse. |
+| `warnings?: string[]` | For example, Chrome's first-run screens in front of the page, or on Android a start that ran past Android's wait. Left out when there is none. |
+| `alert?: string` | On iOS, the question that iOS asked before the link opened the app, and that loupe answered with Open. |
+
+Its result also has these [shared fields](#shared-result-fields): `waited`.
 
 ## `pinch`
 
@@ -367,6 +584,23 @@ loupe pinch [x] [y] [options]
 
 It also takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `orientation: "portrait" \| "landscape-left" \| "portrait-upside-down" \| "landscape-right"` | The orientation that the points are in. |
+| `centre: object` | The centre of the pinch, in dp. |
+| `element?: object` | The element that loupe pinched, when the input named one. |
+| `fingers: object[]` | Where each finger touched and where it lifted, in dp. |
+| `span: object` | The span between the fingers at the start and at the end, in dp. |
+| `scale: number` | The span at the end ÷ the span at the start, as in the input. |
+| `angle: number` | The line between the fingers at the start, in degrees clockwise from across the screen. |
+| `turn: number` | In degrees, clockwise. |
+| `duration: number` | In milliseconds. |
+| `moveTime: number` | Milliseconds that the move took, measured on the host. |
+
+Its result also has these [shared fields](#shared-result-fields): `waited`.
+
 ## `reload`
 
 Stop the app and start it again, so its JavaScript starts again, and wait until it shows.
@@ -386,6 +620,20 @@ loupe reload [route] [options]
 
 It also takes these [shared options](#shared-options): `--timeout`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `app: string` | The package or the bundle id of the app that loupe started again. |
+| `link?: string` | The link that started the app. With none, loupe started it from its launcher icon. |
+| `launchState?: string` | cold, warm or hot, as Android measured the start. |
+| `ms: number` | From the start until the app showed, in ms. |
+| `probe: boolean` | True when the app has the probe. With no probe, loupe waited until the screen kept still. |
+| `expoGo?: string` | In Expo Go, the version of Expo Go on the device. |
+| `warnings: string[]` | What can make the result wrong, for example an app with no link scheme, which loupe started from its launcher, or a start that wasn't cold. Empty when there is none. |
+
+Its result also has these [shared fields](#shared-result-fields): `route`, `direction`.
+
 ## `rotate`
 
 Turn the screen, and wait until it has turned.
@@ -400,6 +648,8 @@ loupe rotate <to> [options]
 | `--timeout <number>` | Milliseconds to wait for the screen to turn. (default: 5000) |
 
 It also takes these [shared options](#shared-options): `--app`, `--device`.
+
+Its result has these [shared fields](#shared-result-fields): `orientation`, `size`, `pixels`, `scale`, `unit`.
 
 ## `rtl`
 
@@ -419,6 +669,24 @@ loupe rtl <rtl> [route] [options]
 | `--link <string>` | The link to open after the stop, in place of route, as for reload. |
 
 It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `app: string` | The package or the bundle id of the app that loupe started again. |
+| `link?: string` | The link that started the app. With none, loupe started it from its launcher icon. |
+| `launchState?: string` | cold, warm or hot, as Android measured the start. |
+| `ms: number` | From the start until the app showed, in ms. |
+| `probe: boolean` | True when the app has the probe. With no probe, loupe waited until the screen kept still. |
+| `expoGo?: string` | In Expo Go, the version of Expo Go on the device. |
+| `warnings: string[]` | What can make the result wrong, for example an app with no link scheme, which loupe started from its launcher, or a start that wasn't cold. Empty when there is none. |
+| `rtl: "on" \| "off"` | on or off, as in the input. |
+| `changed: boolean` | True when loupe changed what holds the app's direction: React Native's forceRTL flag, or app.json in Expo Go. |
+| `setting: string` | What holds the app's direction: React Native's forceRTL flag in the app's shared preferences (Android) or defaults (iOS), or the app.json of the app in Expo Go. |
+| `starts: number` | How many times loupe started the app: 2 when the first start set the flag back. |
+
+Its result also has these [shared fields](#shared-result-fields): `route`, `direction`.
 
 ## `screenshot`
 
@@ -441,6 +709,18 @@ loupe screenshot <out> [options]
 
 It also takes these [shared options](#shared-options): `--app`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `file: string` | The PNG file, as an absolute path. |
+| `image: object` | The size of the PNG file, in px: the screen, or the crop, after the scale. |
+| `crop?: object` | The part of the screen in the file, in dp, snapped to whole pixels: the crop, or the web page. Left out for the whole screen. |
+| `web?: object` | Left out for an app, and with crop or full. With a browser in front: the browser and the page, which the file holds. |
+| `warnings?: string[]` | For example, a web page that loupe can't find: then the file holds the whole screen. Left out when there is none. |
+
+Its result also has these [shared fields](#shared-result-fields): `orientation`, `size`, `pixels`, `scale`, `unit`.
+
 ## `scroll-to`
 
 Scroll until the element with a text, label, hint or id is in view, and give its frame.
@@ -462,6 +742,17 @@ loupe scroll-to [options]
 | `--in <string>` | The id of the scroll view to drag. By default, the innermost scroll view on the screen that scrolls along the direction; the largest one when there are more. |
 
 It also takes these [shared options](#shared-options): `--app`, `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `element: object` | The element, as it shows at the end. |
+| `direction: "down" \| "up" \| "left" \| "right"` | Where the content was, as in the input: down showed what is below. |
+| `scrolls: number` | The drags that loupe made: 0 when the element was in view. |
+| `scrollView?: object` | The scroll view of the last drag. Left out with no drag. |
+
+Its result also has these [shared fields](#shared-result-fields): `orientation`, `size`, `pixels`, `scale`, `unit`.
 
 ## `sweep`
 
@@ -489,6 +780,20 @@ loupe sweep [options]
 
 It also takes these [shared options](#shared-options): `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `out: string` | The folder with each file of the sweep. |
+| `report: string` | report.json: each screen with its number, link, variant, the result of each rule with its numbers, and its screenshot. |
+| `passed: boolean` | True when every screen passed. |
+| `screens: number` | Links × variants, and each scrolled screen. |
+| `failed: number` | How many screens failed: each one is in failures. |
+| `variants: object[]` | Each orientation, theme and direction of the sweep, with its contact sheet. |
+| `failures: object[]` | The screens that failed, each with its findings or its error, and the warnings that say why when no finding does: the screen's, its check's (an empty screen), and those of a rule that didn't run. The report also has the screens that passed, and the warnings of each rule. |
+| `warned: object[]` | The screens that passed with a warning about the screen itself, for example that it didn't change after its link: then its check can be of the screen before. The warnings of each rule are in the report. |
+| `warnings: string[]` | What can make the whole sweep wrong, not one screen: for example links whose route loupe couldn't confirm, or a setting that loupe couldn't put back at the end. Empty when there is none. |
+
 ## `swipe`
 
 Move one touch in a straight line from one point to another.
@@ -507,6 +812,15 @@ loupe swipe <from-x> <from-y> <to-x> <to-y> [options]
 
 It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `orientation: "portrait" \| "landscape-left" \| "portrait-upside-down" \| "landscape-right"` | The orientation that the points are in. |
+| `pixels: object[]` | The same points in px, as loupe sent them. |
+
+Its result also has these [shared fields](#shared-result-fields): `unit`, `points`, `duration`, `waited`.
+
 ## `tap`
 
 Tap one point of the screen, or the element with a text, label, hint or id.
@@ -518,6 +832,16 @@ loupe tap [x] [y] [options]
 ```
 
 It takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `orientation: "portrait" \| "landscape-left" \| "portrait-upside-down" \| "landscape-right"` | The orientation that the points are in. |
+| `pixels: object[]` | The same points in px, as loupe sent them. |
+| `element?: object` | The element that loupe touched, when the input named one. |
+
+Its result also has these [shared fields](#shared-result-fields): `unit`, `points`, `duration`, `waited`.
 
 ## `theme`
 
@@ -536,6 +860,19 @@ loupe theme [theme] [options]
 
 It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `theme: "light" \| "dark" \| "auto" \| "custom"` | The system theme setting now. |
+| `was?: "light" \| "dark" \| "auto" \| "custom"` | The setting before. Left out when loupe only read it. |
+| `appTheme?: "light" \| "dark"` | From a read: the theme that the app's probe shows. Left out with no probe on the screen, and on an iOS simulator with no app. |
+| `source?: "probe" \| "setting"` | What showed the theme: probe, the app's probe on the screen; setting, the system setting alone (no probe on the screen). A probe that keeps the other scheme gives timeout, and loupe puts the setting back. |
+| `ms?: number` | Milliseconds from the write until the source showed it. |
+| `warnings: string[]` | For example a setting that the app's probe doesn't show: the app keeps one theme, or its own theme state. Empty when there is none. |
+
+Its result also has these [shared fields](#shared-result-fields): `waited`.
+
 ## `type`
 
 Type text into the field that has the focus.
@@ -551,6 +888,14 @@ loupe type <text> [options]
 | `--text <string>` | The text to type. On Android, printable ASCII only; on iOS, any text. Press Enter with the key command. (required) |
 
 It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `characters: number` | The characters that loupe typed. |
+
+Its result also has these [shared fields](#shared-result-fields): `waited`.
 
 ## `ui`
 
@@ -570,6 +915,20 @@ loupe ui [options]
 
 It also takes these [shared options](#shared-options): `--app`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `app?: string` | The package of the window in the tree, or the bundle id of the app on iOS. |
+| `nodes: object[]` | The tree of the window in front. A system sheet, for example the share sheet, takes the place of the app below it. On iOS, the windows of the app: an alert and the share sheet are in them. |
+| `probe?: object` | The report of the app's \<LoupeProbe />, when the screen shows one. The probe's own node isn't in nodes. |
+| `probeFrame?: object` | The frame of the probe's own node, in dp (pt on iOS). The probe sits at the top-left of the view that holds it: on a web page, at the page's top-left. Left out when the screen shows no probe. |
+| `web?: object` | Left out for an app. With a browser in front, the screen is a web page: the browser, and the page on the screen. |
+| `warnings?: string[]` | What can make the result wrong, such as a probe that loupe can't read, or a page that loupe can't find. Left out when there is none. |
+| `file?: string` | The JSON file, as an absolute path. Left out with no out. |
+
+Its result also has these [shared fields](#shared-result-fields): `orientation`, `size`, `pixels`, `scale`, `unit`.
+
 ## `version`
 
 Print the loupe version and the host it runs on.
@@ -581,6 +940,15 @@ loupe version [options]
 ```
 
 It has no options of its own.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `loupe: string` | The version of loupe. |
+| `node: string` | The version of Node.js that runs loupe. |
+| `platform: string` | The operating system of this machine, as Node.js names it: darwin, linux or win32. |
+| `arch: string` | The processor of this machine, as Node.js names it: arm64 or x64. |
 
 ## `wait`
 
@@ -604,6 +972,16 @@ loupe wait [options]
 
 It also takes these [shared options](#shared-options): `--app`, `--device`.
 
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `ms: number` | How long the wait took, in ms. |
+| `frames?: number` | The screenshots taken until the screen kept still. |
+| `reads?: number` | The reads of the tree until the element was on the screen. |
+| `element?: object` | The first element on the screen with the text, label, hint or id. |
+| `warnings?: string[]` | What can make the screen after the wait wrong, such as a touch that didn't change the screen. |
+
 ## `warm`
 
 Ask Metro for the app's bundle of one platform, so that the first start is fast, and give the hash of the bundle.
@@ -624,3 +1002,14 @@ loupe warm [options]
 | `--timeout <number>` | How long to wait at most, in ms, for the manifest, then for the bundle. 300000 by default: a cold bundle of a large app can take minutes. |
 
 It also takes these [shared options](#shared-options): `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `server: string` | The Metro server that loupe asked. |
+| `platform: "android" \| "ios"` | The platform of the bundle that loupe warmed. |
+| `expo: boolean` | True when Metro gives an Expo manifest (the dev server of the Expo CLI). Then loupe warmed the launch bundle that the manifest names. |
+| `app?: object` | The app of the Expo manifest. Left out with no manifest. |
+| `projectRoot?: string` | The folder of the app on this machine, as the manifest gives it. |
+| `bundle: object` | The bundle that loupe asked Metro for. |

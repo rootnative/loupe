@@ -9,12 +9,16 @@ import {
 import { flagsOf } from './flags'
 import { commandReference } from './reference'
 
-function command(name: string, input: Record<string, z.ZodType>) {
+function command(
+  name: string,
+  input: Record<string, z.ZodType>,
+  output: Record<string, z.ZodType> = {},
+) {
   return defineCommand({
     name,
     summary: `Run ${name}`,
     input: z.object(input),
-    output: z.object({}),
+    output: z.object(output),
     run: () => ({}),
   })
 }
@@ -51,13 +55,13 @@ describe('the command reference', () => {
     expect(missing).toEqual([])
   })
 
-  it('lists an option of 3 commands once, in the shared table', () => {
+  it('lists an option of 4 commands once, in the shared table', () => {
     const page = commandReference(
-      createRegistry([
-        command('one', { device }),
-        command('two', { device }),
-        command('three', { device }),
-      ]),
+      createRegistry(
+        ['one', 'two', 'three', 'four'].map((name) =>
+          command(name, { device }),
+        ),
+      ),
     )
 
     expect(page.match(/\| `--device <string>` \|/g)).toHaveLength(1)
@@ -66,13 +70,49 @@ describe('the command reference', () => {
     )
   })
 
-  it('keeps an option of 2 commands in the table of each one', () => {
+  it('keeps an option of 3 commands in the table of each one', () => {
     const page = commandReference(
-      createRegistry([command('one', { device }), command('two', { device })]),
+      createRegistry(
+        ['one', 'two', 'three'].map((name) => command(name, { device })),
+      ),
     )
 
-    expect(page.match(/\| `--device <string>` \|/g)).toHaveLength(2)
+    expect(page.match(/\| `--device <string>` \|/g)).toHaveLength(3)
     expect(page).not.toContain('takes these [shared options]')
+  })
+
+  it('gives the type of each result field, with a ? when it can be left out', () => {
+    const page = commandReference(
+      createRegistry([
+        command(
+          'read',
+          {},
+          {
+            source: z.enum(['probe', 'page']).describe('Where it comes from.'),
+            ms: z.number().int().optional().describe('How long it took.'),
+            notes: z.array(z.string()).describe('The notes.'),
+          },
+        ),
+      ]),
+    )
+
+    expect(page).toContain(
+      '| `source: "probe" \\| "page"` | Where it comes from. |',
+    )
+    expect(page).toContain('| `ms?: number` | How long it took. |')
+    expect(page).toContain('| `notes: string[]` | The notes. |')
+  })
+
+  it('names a field of every result once, not in each section', () => {
+    const page = commandReference(
+      createRegistry(
+        ['one', 'two', 'three', 'four'].map((name) => command(name, {})),
+      ),
+    )
+
+    expect(page).toContain('Each result can have `runnerStartMs`.')
+    expect(page.match(/\| `runnerStartMs\?: number` \|/g)).toHaveLength(1)
+    expect(page).not.toContain('(#shared-result-fields): `runnerStartMs`')
   })
 
   it('escapes a pipe in a cell and an angle bracket in a text', () => {
