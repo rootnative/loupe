@@ -32,7 +32,7 @@ const expoRtlInput = z.object({
 })
 
 const expoRtlOutput = shownSchema.extend({
-  rtl: z.enum(['on', 'off']),
+  rtl: z.enum(['on', 'off']).describe('on or off, as in the input.'),
   file: z.string().describe('The app.json of the app, as an absolute path.'),
   changed: z.boolean().describe('True when loupe wrote app.json.'),
 })

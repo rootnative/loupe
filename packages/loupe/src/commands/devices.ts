@@ -40,8 +40,16 @@ export const devicesCommand = defineCommand({
   readOnly: true,
   input: z.object({}),
   output: z.object({
-    devices: z.array(deviceSchema),
-    warnings: z.array(z.string()),
+    devices: z
+      .array(deviceSchema)
+      .describe(
+        "Each Android emulator or device, each AVD that doesn't run, and on a Mac each iOS simulator.",
+      ),
+    warnings: z
+      .array(z.string())
+      .describe(
+        "Each platform that loupe couldn't list, with the reason. Empty when there is none.",
+      ),
   }),
   run: (_input, context) => listDevices(context),
   format: ({ devices, warnings }) => {

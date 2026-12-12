@@ -164,6 +164,13 @@ export const waitedSchema = z.object({
 
 export type Waited = z.infer<typeof waitedSchema>
 
+/** The `waited` field of an action's result. */
+export const waitedField = waitedSchema
+  .optional()
+  .describe(
+    'The wait after the action, from the wait options. Left out with no wait option.',
+  )
+
 export interface WaitOptions {
   timeout: number
   interval: number

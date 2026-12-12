@@ -71,20 +71,22 @@ export const warmCommand = defineCommand({
       .describe(
         'The folder of the app on this machine, as the manifest gives it.',
       ),
-    bundle: z.object({
-      path: z.string().describe('The path and query of the bundle on Metro.'),
-      ms: z
-        .number()
-        .describe(
-          'How long the bundle took, in ms: seconds when cold, under a second when warm.',
-        ),
-      bytes: z.number(),
-      sha256: z
-        .string()
-        .describe(
-          "The SHA-256 of the bundle. After an edit of the app's code, the same hash means that Metro didn't see the edit.",
-        ),
-    }),
+    bundle: z
+      .object({
+        path: z.string().describe('The path and query of the bundle on Metro.'),
+        ms: z
+          .number()
+          .describe(
+            'How long the bundle took, in ms: seconds when cold, under a second when warm.',
+          ),
+        bytes: z.number(),
+        sha256: z
+          .string()
+          .describe(
+            "The SHA-256 of the bundle. After an edit of the app's code, the same hash means that Metro didn't see the edit.",
+          ),
+      })
+      .describe('The bundle that loupe asked Metro for.'),
   }),
   run: async (
     {

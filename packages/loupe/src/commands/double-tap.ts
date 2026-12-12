@@ -7,7 +7,7 @@ import {
   coordinateField,
   describeTouched,
 } from '../core/touch'
-import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
+import { waitedField, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { aimAndroid } from '../drivers/android/element'
 import { doubleTapAndroid } from '../drivers/android/gesture'
 import {
@@ -37,7 +37,7 @@ export const doubleTapCommand = defineCommand({
       .describe(
         "Milliseconds between the two taps: on an emulator, measured on the host through the emulator console; on a real device, measured on the device. Left out on iOS: XCUITest makes the double-tap with the system's time.",
       ),
-    waited: waitedSchema.optional(),
+    waited: waitedField,
   }),
   run: async ({ app, device, ...input }, context) => {
     const touchTarget = targetOf(input)

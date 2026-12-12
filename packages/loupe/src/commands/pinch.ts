@@ -4,7 +4,7 @@ import { appField, deviceField } from '../core/device'
 import { selectorFields, targetOf } from '../core/element'
 import { describePinch, pinchFields, pinchSchema } from '../core/pinch'
 import { coordinateField, durationField } from '../core/touch'
-import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
+import { waitedField, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { LoupeError } from '../core/errors'
 import { aimAndroid } from '../drivers/android/element'
 import { pinchAndroid } from '../drivers/android/pinch'
@@ -30,7 +30,7 @@ export const pinchCommand = defineCommand({
     device: deviceField,
   }),
   positionals: ['x', 'y'],
-  output: pinchSchema.extend({ waited: waitedSchema.optional() }),
+  output: pinchSchema.extend({ waited: waitedField }),
   run: async (
     {
       app,

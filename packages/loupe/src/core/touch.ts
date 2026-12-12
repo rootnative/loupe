@@ -26,7 +26,9 @@ export function durationField(byDefault: number, what: string) {
 }
 
 export const touchSchema = z.object({
-  orientation: z.enum(ORIENTATIONS),
+  orientation: z
+    .enum(ORIENTATIONS)
+    .describe('The orientation that the points are in.'),
   unit: unitField,
   points: z.array(pointSchema).describe('The points of the touch, in dp.'),
   pixels: z

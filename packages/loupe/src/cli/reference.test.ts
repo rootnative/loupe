@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { registry } from '../commands'
-import { createRegistry, defineCommand } from '../core/command'
+import {
+  createRegistry,
+  defineCommand,
+  outputJsonSchema,
+} from '../core/command'
 import { flagsOf } from './flags'
 import { commandReference } from './reference'
 
@@ -32,6 +36,16 @@ describe('the command reference', () => {
       flagsOf(each)
         .filter((flag) => !flag.description)
         .map((flag) => `${each.name} --${flag.name}`),
+    )
+
+    expect(missing).toEqual([])
+  })
+
+  it('has a help text for each field of a result', () => {
+    const missing = registry.list().flatMap((each) =>
+      Object.entries(outputJsonSchema(each).properties ?? {})
+        .filter(([, field]) => typeof field !== 'object' || !field.description)
+        .map(([key]) => `${each.name} ${key}`),
     )
 
     expect(missing).toEqual([])

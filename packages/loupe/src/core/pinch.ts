@@ -107,7 +107,9 @@ export function planPinch(
 }
 
 export const pinchSchema = z.object({
-  orientation: z.enum(ORIENTATIONS),
+  orientation: z
+    .enum(ORIENTATIONS)
+    .describe('The orientation that the points are in.'),
   centre: pointSchema.describe('The centre of the pinch, in dp.'),
   element: elementSchema
     .optional()
@@ -120,7 +122,9 @@ export const pinchSchema = z.object({
     .describe(
       'The span between the fingers at the start and at the end, in dp.',
     ),
-  scale: z.number(),
+  scale: z
+    .number()
+    .describe('The span at the end ÷ the span at the start, as in the input.'),
   angle: z
     .number()
     .describe(

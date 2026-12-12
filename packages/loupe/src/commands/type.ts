@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
-import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
+import { waitedField, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { typeAndroid } from '../drivers/android/keys'
 import { waitAfterAction } from '../drivers/android/wait'
 import { requireIosApp } from '../drivers/ios/display'
@@ -29,8 +29,8 @@ export const typeCommand = defineCommand({
   positionals: ['text'],
   // The output has no text: it can be a password.
   output: z.object({
-    characters: z.number().int(),
-    waited: waitedSchema.optional(),
+    characters: z.number().int().describe('The characters that loupe typed.'),
+    waited: waitedField,
   }),
   run: async ({ text, app, device, ...input }, context) => {
     const wait = waitInputOf(input)

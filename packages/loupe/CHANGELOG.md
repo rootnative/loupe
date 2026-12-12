@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Changed
+
+- Each option has a help text, in `--help` and in the MCP input schema. Each top-level field of a result has one in the MCP output schema.
+
 ## [0.0.1] - 2026-12-12
 
 The first stable version. loupe drives an emulator, a device, or a simulator, opens each screen of your React Native app, and measures it in dp (pt on iOS). Your agent then gives "pass" or "fail" with the numbers, not with a guess from a screenshot.

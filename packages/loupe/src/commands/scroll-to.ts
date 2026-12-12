@@ -62,7 +62,11 @@ export const scrollToCommand = defineCommand({
   }),
   output: displaySchema.extend({
     element: elementSchema.describe('The element, as it shows at the end.'),
-    direction: z.enum(DIRECTIONS),
+    direction: z
+      .enum(DIRECTIONS)
+      .describe(
+        'Where the content was, as in the input: down showed what is below.',
+      ),
     scrolls: z
       .number()
       .describe('The drags that loupe made: 0 when the element was in view.'),

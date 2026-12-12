@@ -45,11 +45,15 @@ export const showTimeoutField = z
 /** The output of `expo-open`, `expo-reload` and `expo-rtl`. */
 export const shownSchema = z.object({
   link: z.string().describe('The link that loupe opened in Expo Go.'),
-  app: z.object({
-    name: z.string().optional(),
-    slug: z.string().optional(),
-    sdkVersion: z.string().optional(),
-  }),
+  app: z
+    .object({
+      name: z.string().optional(),
+      slug: z.string().optional(),
+      sdkVersion: z.string().optional(),
+    })
+    .describe(
+      "The app in Metro's Expo manifest: its name, its slug and its Expo SDK.",
+    ),
   expoGo: z
     .string()
     .optional()
@@ -87,7 +91,11 @@ export const shownSchema = z.object({
     .describe(
       'True when the app has the probe. With no probe, loupe waited until the screen had text, a label or a touch, kept still, and then still showed no Expo Go screen.',
     ),
-  warnings: z.array(z.string()),
+  warnings: z
+    .array(z.string())
+    .describe(
+      "What can make the result wrong, for example an Expo Go of another SDK, or a start that wasn't cold. Empty when there is none.",
+    ),
 })
 
 export type Shown = z.infer<typeof shownSchema>

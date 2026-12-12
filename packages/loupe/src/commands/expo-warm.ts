@@ -27,36 +27,40 @@ export const expoWarmCommand = defineCommand({
       .describe(
         'The link that opens the app in Expo Go on Android, after adb reverse of the port.',
       ),
-    app: z.object({
-      name: z.string().optional(),
-      slug: z.string().optional(),
-      sdkVersion: z
-        .string()
-        .optional()
-        .describe(
-          'The Expo SDK of the app, for example 58.0.0. Expo Go must have the same major version.',
-        ),
-    }),
+    app: z
+      .object({
+        name: z.string().optional(),
+        slug: z.string().optional(),
+        sdkVersion: z
+          .string()
+          .optional()
+          .describe(
+            'The Expo SDK of the app, for example 58.0.0. Expo Go must have the same major version.',
+          ),
+      })
+      .describe("The app in Metro's Expo manifest."),
     projectRoot: z
       .string()
       .optional()
       .describe('The folder of the app on this machine, as Metro gives it.'),
-    bundle: z.object({
-      path: z
-        .string()
-        .describe('The path and query of the launch bundle on Metro.'),
-      ms: z
-        .number()
-        .describe(
-          'How long the bundle took, in ms: seconds when cold, under a second when warm.',
-        ),
-      bytes: z.number(),
-      sha256: z
-        .string()
-        .describe(
-          "The SHA-256 of the bundle. After an edit of the app's code, the same hash means that Metro didn't see the edit.",
-        ),
-    }),
+    bundle: z
+      .object({
+        path: z
+          .string()
+          .describe('The path and query of the launch bundle on Metro.'),
+        ms: z
+          .number()
+          .describe(
+            'How long the bundle took, in ms: seconds when cold, under a second when warm.',
+          ),
+        bytes: z.number(),
+        sha256: z
+          .string()
+          .describe(
+            "The SHA-256 of the bundle. After an edit of the app's code, the same hash means that Metro didn't see the edit.",
+          ),
+      })
+      .describe('The launch bundle that loupe asked Metro for.'),
   }),
   run: (input, context) => warmExpo(context, input),
   format: ({ server, app, bundle }) =>

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { LoupeError } from '../core/errors'
-import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
+import { waitedField, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { backgroundAndroid } from '../drivers/android/app-switch'
 import { waitAfterAction } from '../drivers/android/wait'
 import { backgroundIos } from '../drivers/ios/app-switch'
@@ -39,7 +39,7 @@ export const backgroundCommand = defineCommand({
         'Milliseconds from HOME to the first step back. Left out with no --for.',
       ),
     back: backSchema.optional().describe('How the app came back.'),
-    waited: waitedSchema.optional(),
+    waited: waitedField,
   }),
   run: async (input, context) => {
     const waitInput = waitInputOf(input)

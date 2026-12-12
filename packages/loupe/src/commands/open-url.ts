@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
-import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
+import { waitedField, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { openUrlAndroid } from '../drivers/android/open-url'
 import { waitAfterAction } from '../drivers/android/wait'
 import { requireIosApp } from '../drivers/ios/display'
@@ -33,7 +33,7 @@ export const openUrlCommand = defineCommand({
   }),
   positionals: ['url'],
   output: z.object({
-    url: z.string(),
+    url: z.string().describe('The link that loupe opened.'),
     activity: z
       .string()
       .optional()
@@ -61,7 +61,7 @@ export const openUrlCommand = defineCommand({
       .describe(
         'On iOS, the question that iOS asked before the link opened the app, and that loupe answered with Open.',
       ),
-    waited: waitedSchema.optional(),
+    waited: waitedField,
   }),
   run: async ({ url, app, device, ...input }, context) => {
     const wait = waitInputOf(input)

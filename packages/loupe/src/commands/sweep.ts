@@ -236,8 +236,14 @@ export const sweepCommand = defineCommand({
       ),
     passed: z.boolean().describe('True when every screen passed.'),
     screens: z.number().describe('Links × variants, and each scrolled screen.'),
-    failed: z.number(),
-    variants: z.array(sweepVariantSchema),
+    failed: z
+      .number()
+      .describe('How many screens failed: each one is in failures.'),
+    variants: z
+      .array(sweepVariantSchema)
+      .describe(
+        'Each orientation, theme and direction of the sweep, with its contact sheet.',
+      ),
     failures: z
       .array(failureSchema)
       .describe(
@@ -248,7 +254,11 @@ export const sweepCommand = defineCommand({
       .describe(
         "The screens that passed with a warning about the screen itself, for example that it didn't change after its link: then its check can be of the screen before. The warnings of each rule are in the report.",
       ),
-    warnings: z.array(z.string()),
+    warnings: z
+      .array(z.string())
+      .describe(
+        "What can make the whole sweep wrong, not one screen: for example links whose route loupe couldn't confirm, or a setting that loupe couldn't put back at the end. Empty when there is none.",
+      ),
   }),
   run: async (input, context) => {
     const rules = input.rules === undefined ? SWEEP_RULES : rulesOf(input.rules)

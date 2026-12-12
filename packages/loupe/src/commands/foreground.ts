@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
-import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
+import { waitedField, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { foregroundAndroid, WAYS_BACK } from '../drivers/android/app-switch'
 import { waitAfterAction } from '../drivers/android/wait'
 import { foregroundIos, IOS_WAYS_BACK } from '../drivers/ios/app-switch'
@@ -62,8 +62,12 @@ export const foregroundCommand = defineCommand({
   }),
   positionals: ['app'],
   output: backSchema.extend({
-    app: z.string(),
-    waited: waitedSchema.optional(),
+    app: z
+      .string()
+      .describe(
+        'The package or the bundle id of the app that loupe brought to the front.',
+      ),
+    waited: waitedField,
   }),
   run: async ({ app, device, ...input }, context) => {
     const waitInput = waitInputOf(input)

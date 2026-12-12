@@ -39,7 +39,11 @@ export const reloadedSchema = z.object({
     .string()
     .optional()
     .describe('In Expo Go, the version of Expo Go on the device.'),
-  warnings: z.array(z.string()),
+  warnings: z
+    .array(z.string())
+    .describe(
+      "What can make the result wrong, for example an app with no link scheme, which loupe started from its launcher, or a start that wasn't cold. Empty when there is none.",
+    ),
 })
 
 export type Reloaded = z.infer<typeof reloadedSchema>

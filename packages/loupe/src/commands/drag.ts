@@ -8,7 +8,7 @@ import {
   durationField,
   touchSchema,
 } from '../core/touch'
-import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
+import { waitedField, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { LoupeError } from '../core/errors'
 import { dragAndroid } from '../drivers/android/gesture'
 import { waitAfterAction } from '../drivers/android/wait'
@@ -55,8 +55,14 @@ export const dragCommand = defineCommand({
   }),
   positionals: ['fromX', 'fromY', 'toX', 'toY'],
   output: touchSchema.extend({
-    holdStart: z.number(),
-    holdEnd: z.number(),
+    holdStart: z
+      .number()
+      .describe('Milliseconds that loupe held the touch before it moved.'),
+    holdEnd: z
+      .number()
+      .describe(
+        'Milliseconds that loupe held the touch at the end, before it lifted.',
+      ),
     moveTime: z
       .number()
       .optional()
@@ -64,7 +70,7 @@ export const dragCommand = defineCommand({
         'Milliseconds that the move took, with a screenshot in the move: on an emulator, measured on the host through the emulator console; on a real device, measured on the device. Left out on iOS: XCUITest moves at one speed and measures nothing.',
       ),
     shot: z.string().optional().describe('The PNG file, as an absolute path.'),
-    waited: waitedSchema.optional(),
+    waited: waitedField,
   }),
   run: async (
     {

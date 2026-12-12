@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
-import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
+import { waitedField, waitFields, waitInputOf, withWaited } from '../core/wait'
 import {
   THEME_SETTINGS,
   themeReadOf,
@@ -82,8 +82,12 @@ export const themeCommand = defineCommand({
       .number()
       .optional()
       .describe('Milliseconds from the write until the source showed it.'),
-    warnings: z.array(z.string()),
-    waited: waitedSchema.optional(),
+    warnings: z
+      .array(z.string())
+      .describe(
+        "For example a setting that the app's probe doesn't show: the app keeps one theme, or its own theme state. Empty when there is none.",
+      ),
+    waited: waitedField,
   }),
   run: async ({ theme, timeout, app, device, ...input }, context) => {
     const wait = waitInputOf(input)

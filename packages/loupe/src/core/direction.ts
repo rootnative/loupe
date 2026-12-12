@@ -7,7 +7,7 @@ export type RtlSwitch = (typeof RTL_MODES)[number]
 
 /** The output of `rtl`. */
 export const rtlResultSchema = reloadedSchema.extend({
-  rtl: z.enum(RTL_MODES),
+  rtl: z.enum(RTL_MODES).describe('on or off, as in the input.'),
   changed: z
     .boolean()
     .describe(

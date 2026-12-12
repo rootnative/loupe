@@ -86,8 +86,15 @@ export const measureCommand = defineCommand({
             'Where the safe area comes from, as in `insets`. none: an iOS screen with no probe; then the safe area is the whole screen. page: a web page, from its frame.',
           ),
       })
-      .optional(),
-    warnings: z.array(z.string()),
+      .optional()
+      .describe(
+        'Where the element sits on the screen and in the safe area, in dp. Left out for a row or a column.',
+      ),
+    warnings: z
+      .array(z.string())
+      .describe(
+        'The warnings of the safe-area read, as in insets. Empty when there is none.',
+      ),
   }),
   run: async (input, context) => {
     const { tolerance = DEFAULT_TOLERANCE, minLength = DEFAULT_MIN_LENGTH } =

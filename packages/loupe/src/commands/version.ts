@@ -8,10 +8,18 @@ export const versionCommand = defineCommand({
   readOnly: true,
   input: z.object({}),
   output: z.object({
-    loupe: z.string(),
-    node: z.string(),
-    platform: z.string(),
-    arch: z.string(),
+    loupe: z.string().describe('The version of loupe.'),
+    node: z.string().describe('The version of Node.js that runs loupe.'),
+    platform: z
+      .string()
+      .describe(
+        'The operating system of this machine, as Node.js names it: darwin, linux or win32.',
+      ),
+    arch: z
+      .string()
+      .describe(
+        'The processor of this machine, as Node.js names it: arm64 or x64.',
+      ),
   }),
   run: () => ({
     loupe: version,

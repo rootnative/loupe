@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
-import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
+import { waitedField, waitFields, waitInputOf, withWaited } from '../core/wait'
 import {
   type Closed,
   describeClosed,
@@ -97,8 +97,13 @@ export const dismissCommand = defineCommand({
       .describe(
         `The layer that shows now, when loupe stopped before the app: one call closes one layer, and --all stops after ${MAX_LAYERS}.`,
       ),
-    waited: waitedSchema.optional(),
-    warnings: z.array(z.string()).optional(),
+    waited: waitedField,
+    warnings: z
+      .array(z.string())
+      .optional()
+      .describe(
+        "What loupe couldn't do or check, for example an app screen that didn't keep still long enough to read. Left out when there is none.",
+      ),
   }),
   run: async ({ all, app, device, ...input }, context) => {
     const wait = waitInputOf(input)

@@ -33,7 +33,11 @@ export const insetsReadingSchema = displaySchema.extend({
     .describe(
       'The cutout shapes as rectangles, in dp. Empty with no cutout. Left out on iOS.',
     ),
-  warnings: z.array(z.string()),
+  warnings: z
+    .array(z.string())
+    .describe(
+      "For example a safe area that the probe and the system give differently, or a read that took the system's numbers because loupe couldn't read the probe. Empty when there is none.",
+    ),
 })
 
 export type InsetsReading = z.infer<typeof insetsReadingSchema>

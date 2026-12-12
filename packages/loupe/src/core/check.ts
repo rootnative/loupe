@@ -137,8 +137,16 @@ export const screenCheckSchema = displaySchema.extend({
       "True when no element on the screen has text, a label or a touch: a blank, loading or not yet drawn screen. Then the check doesn't pass. Left out when the screen has one.",
     ),
   passed: z.boolean().describe('True when every rule passed.'),
-  results: z.array(ruleResultSchema),
-  warnings: z.array(z.string()),
+  results: z
+    .array(ruleResultSchema)
+    .describe(
+      'The result of each rule that ran: whether it passed, the elements it checked, its findings with their numbers in dp, and its warnings.',
+    ),
+  warnings: z
+    .array(z.string())
+    .describe(
+      'What can make the check wrong, about the screen and not one rule: for example a safe area that the probe and the system give differently. Empty when there is none.',
+    ),
 })
 
 export type ScreenCheck = z.infer<typeof screenCheckSchema>

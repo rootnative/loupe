@@ -8,7 +8,7 @@ import {
   describeTouched,
   durationField,
 } from '../core/touch'
-import { waitedSchema, waitFields, waitInputOf, withWaited } from '../core/wait'
+import { waitedField, waitFields, waitInputOf, withWaited } from '../core/wait'
 import { aimAndroid } from '../drivers/android/element'
 import { holdAndroid } from '../drivers/android/touch'
 import {
@@ -32,7 +32,7 @@ export const holdCommand = defineCommand({
     device: deviceField,
   }),
   positionals: ['x', 'y'],
-  output: aimedTouchSchema.extend({ waited: waitedSchema.optional() }),
+  output: aimedTouchSchema.extend({ waited: waitedField }),
   run: async ({ duration, app, device, ...input }, context) => {
     const touchTarget = targetOf(input)
     const waitInput = waitInputOf(input)
