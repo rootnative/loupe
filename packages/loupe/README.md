@@ -16,10 +16,8 @@ cutouts, and edges, in dp (pt on iOS). Your agent can then say "pass" or
 - For iOS: a Mac with Xcode 16.4 or later, and a simulator with iOS 18.5 or
   later. Each command that reads or touches the screen there needs `--app`:
   the bundle id of the app in front, or `com.apple.springboard` for the home
-  screen. loupe doesn't drive an iPhone yet. loupe reads the buttons that
-  close an alert in English: on a simulator in another language, `dismiss`
-  closes no alert. It finds the scroll bars by their English name, or else
-  by their shape and place in the scroll view.
+  screen. loupe doesn't drive an iPhone yet. See
+  [The iOS simulator](https://github.com/rootnative/loupe/blob/main/docs/ios-simulator.md).
 
 ### Your app
 
@@ -47,7 +45,7 @@ loupe works with React Native apps. Pick the part for your app:
   pages, such as `http://localhost:8081/settings`. The app id is the
   browser: `com.android.chrome` on an Android emulator, and
   `com.apple.mobilesafari` on an iOS simulator. See
-  [The web build](#the-web-build).
+  [The web build](https://github.com/rootnative/loupe/blob/main/docs/web.md).
 
 Outside Expo Go, the app id is the app's package name on Android and its
 bundle id on iOS. To open a screen by a link, the app needs a link scheme.
@@ -55,48 +53,6 @@ On Android, `rtl` and `sweep --direction` need a debug build.
 
 In each kind of app, render the [probe](#the-probe), so that loupe gets the
 app's own safe area and route.
-
-### The web build
-
-loupe checks the web build of a React Native app in Chrome on an Android
-emulator and in Safari on an iOS simulator. It works with react-native-web
-and with `@rootnative/web`.
-
-- **The dev server only.** The probe renders only in a development build,
-  so use the web dev server, not an export. With no probe, loupe finds the
-  page in Chrome, and in Safari when the page doesn't scroll its document,
-  but it can't wait for the route of a link.
-- **The page is the screen.** With a browser in front, `ui` gives the page
-  on the screen (`web`), `check` and `sweep` look only at the page's own
-  elements and measure against the page, and a screenshot holds the page
-  only. `--full` on `screenshot` gives the whole screen.
-- **The safe area is the page's** (`source: "page"`). A browser keeps its
-  page out of most insets. In Safari in landscape, the page reaches the
-  home indicator, so `inset` finds an element there.
-- **Chrome 85 or later.** The emulator image of API 30 has Chrome 83, which
-  shows a blank page for an Expo SDK 58 app. Use the image of API 36.
-- **On Android, loupe needs an accessibility service for a page.** Chrome
-  takes a page out of its accessibility tree while no service is on. On an
-  emulator, loupe turns on Select to Speak for the read, and puts the
-  settings back. On a real phone, turn a service on yourself.
-- **Give each control a role.** Chrome gives a `Pressable` with no
-  `accessibilityRole` as plain text. Then `touch-target` doesn't see it,
-  and `centred` can skip a title between such controls.
-- **A button that is a link.** Safari's tree gives a link the frame of its
-  text, not of its box, so a button that renders as a link looks as small
-  as its text. With the probe of this version on the page, `touch-target`
-  takes the link's box from the probe. With no probe, or an older one, a
-  finding on a link in Safari gets a warning that says so.
-- **The page's element first.** A text, label or id that the page and the
-  browser both have, such as "Share", names the page's element in `tap` and
-  the waits. A name that only the browser has names the browser's own, and
-  a wait for it gives a warning: the page can still be loading.
-- **`localhost` works on both.** On Android, `open-url` gives the port of a
-  `localhost` link to the device (`adb reverse`).
-- **Known limits.** In Safari, `overflow` doesn't find an element that the
-  page's edge cuts. In Chrome, `@rootnative/web` joins sibling texts into
-  one element, so a rule can't measure each text there. RTL
-  (`sweep --direction`, `rtl`) doesn't work for a page.
 
 ## Use it with an agent
 
@@ -138,25 +94,8 @@ In another MCP client:
 ```
 
 When adb isn't on your `PATH`, set `ANDROID_HOME` in the server's `env`.
-loupe uses the adb server on port 5037, or on the port in
-`ANDROID_ADB_SERVER_PORT`: set it in the server's `env` too, or in your
-shell for the CLI. When an adb call times out, the message says how to move
-to a second adb server.
-With more than one device, set `ANDROID_SERIAL`, or let the agent give
-`device` in each call.
-
-The server loads loupe's code once, when it starts. When that code changes
-on disk after the start, for example after a global install of a new
-version, each tool result says so in an extra text block. Reconnect the
-server to run the new code.
-
-With no version, `npx` runs the newest loupe, or the one in your project's
-dependencies. To stay on one version, give it after the package name:
-`npx -y @rootnative/loupe@<version> mcp`.
-
-The server runs one call at a time, because two touches at the same time
-lose events. A sweep sends its progress, and a cancelled call stops at a
-safe point. `screenshot` and `sweep` also give their images in the result.
+[The MCP server and the skill](https://github.com/rootnative/loupe/blob/main/docs/mcp.md)
+says how to pick a device and pin a version, and how the server runs calls.
 
 ### The skill
 
@@ -164,28 +103,9 @@ safe point. `screenshot` and `sweep` also give their images in the result.
 rules, and what to do for each error. It also tells the agent to ask you
 before it starts an emulator or opens an app.
 
-The server serves the skill, so your agent gets the skill of the server's
-version, in each project:
-
-- A client with the MCP skills extension loads it as a skill. In Claude
-  Code, [where it supports MCP skills](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers),
-  that's `loupe:loupe`.
-- In another client, the server's instructions tell the agent to read the
-  skill from the server, as the resource `skill://loupe/SKILL.md`.
-
-An agent that reads neither gets the skill from a copy in its skills
-folder. For Claude Code with npm:
-
-```sh
-npm install --save-dev @rootnative/loupe
-mkdir -p .claude/skills
-cp -R node_modules/@rootnative/loupe/skills/loupe .claude/skills/
-```
-
-With pnpm, install it with `pnpm add -D @rootnative/loupe`. With Yarn,
-install it with `yarn add -D @rootnative/loupe`. The copy reads the skill
-from `node_modules`. When you pin a version for the server, install the
-same version here, so that the skill matches the server.
+The server serves the skill to your agent. When your client reads no skill
+from the server, copy the skill into your skills folder: see
+[The skill](https://github.com/rootnative/loupe/blob/main/docs/mcp.md#the-skill).
 
 ## Use it from the command line
 
@@ -224,77 +144,58 @@ npx @rootnative/loupe sweep \
 ```
 
 A sweep writes `loupe-sweep/report.json`, a screenshot of each screen, and a
-contact sheet of each variant. A red frame on the contact sheet marks a
-screen that failed. At the end, loupe puts the orientation and the theme
-back. When the app's probe gives its `route`, loupe waits after each link
-until the app shows the route of that link, so each check is of the right
-screen. The route of a link is its path: `myapp://settings` and
-`exp://127.0.0.1:8081/--/settings` both give `/settings`. A web link gives
-no route. With no probe route, loupe waits only until the screen changes
-after each link. For a long list, `--reload-every 10` stops the app before
-each 10th link, so stacked screens don't slow it down. After each restart,
-loupe waits up to 2 minutes for the route of the link. An app can also drop
-a link and stay on the screen before it. With `--app`, when the route of a
-link doesn't come and the probe still shows the route from before the
-link, loupe stops the app and opens the link again; the screen gets
-`reloaded` and a warning. With `--app`,
-`--direction ltr,rtl` checks each screen in both layout directions. In Expo
-Go, loupe sets each one in `app.json`, as `expo-rtl` does, and puts the
-file back at the end. For another React Native app, loupe sets React
-Native's forceRTL flag, as `rtl` does, and removes the flag at the end. On
-Android that needs a debug build.
+contact sheet of each variant.
+[Check many screens](https://github.com/rootnative/loupe/blob/main/docs/sweep.md)
+says how it waits for each screen, and how it checks both layout
+directions.
+
+## What loupe checks
+
+`check` and `sweep` run these rules:
+
+- `inset`: an element under a system bar or the cutout, or outside the safe
+  area.
+- `overflow`: an element that a screen edge cuts.
+- `centred`: a text between two elements, off the centre of its container.
+- `touch-target`: an element too small to touch.
+- `mirrored`: in RTL, an element on the side where LTR puts it.
+
+Each finding gives the element and its numbers in dp.
+[The rules](https://github.com/rootnative/loupe/blob/main/docs/rules.md)
+say when each rule fails.
 
 ## The output
 
-- Each position and size is in dp, from the top-left corner of the current
-  orientation. Each reading gives `scale`, the pixels in one dp.
-- Through a pipe, each command prints JSON: `{ "ok": true, "command": …,
-  "data": … }`, or `"ok": false` with `"error": { "code": …, "message": …
-  }`. In a terminal, it prints text. `--json` and `--no-json` choose.
-- A long command (`sweep`, and the Expo commands) prints its progress to
-  stderr, one line for each step or screen: in a terminal by default, and
-  with JSON when you add `--progress`. stdout keeps only the result.
-- On an iOS simulator, the first command starts loupe's runner, which can
-  take minutes. Its result then gives `runnerStartMs`. The command's own
-  times and limits, such as `ms` and `--timeout`, leave that time out.
-  To pay that time before a test, in the background, run one cheap call
-  first, such as a screenshot of the home screen:
-  `loupe screenshot home.png --device <udid> --app com.apple.springboard`.
-  The runner then stays for the next calls, and stops after 10 minutes
-  with no call.
-- On a slow or busy Mac, an iOS command can take minutes, and the
-  progress lines show that it still runs. When a link moves the app late,
-  `expo-open` opens it again (`opens` and `reopens` in its result), and
-  `sweep` gives that screen `timeout`. Then give a longer `--timeout` or
-  `--wait-timeout`.
-- Exit codes: 0 passed, 1 failed (also a check that ran and found a
-  defect), 2 a wrong command or option, 130 cancelled.
-
-## The rules
-
-`check` and `sweep` run these rules. They look only at what shows: an
-element that its scroll view hides isn't checked. A screen with no element
-that has text, a label or a touch fails the check: it can be blank or
-loading.
-
-| Rule | Fails when |
-| --- | --- |
-| `inset` | An element with text, a label, or a touch sits under a system bar or the cutout, or outside the safe area. Inside a scroll view, the edges along its axis don't count, because content scrolls under the bars; on iOS the bottom edge counts again when the view shows the end of its content. On iOS it runs only with the probe: with none, it doesn't run, and the check fails. |
-| `overflow` | An element at a screen edge is shorter than the elements like it in its row or column: the edge cuts it. |
-| `centred` | A text with an element on each side is more than 4 dp from the centre of its container. A caption centred under or over its item doesn't count, nor does a text aligned to the start or the end of a box that fills the space between its neighbours, or an entry of a list beside another one. |
-| `touch-target` | An element that you can press is smaller than 48 × 48 dp (44 × 44 pt on iOS). With the probe, loupe adds the `hitSlop` of each view to its size. When the probe stopped at its limit of views with a `hitSlop`, or gave none for a screen with a finding, loupe also gives a warning. With no probe, from 40 dp, loupe gives a warning: a `hitSlop` can make it whole. The elements of one size share a warning line. A target in a sentence gets a warning, not a finding: WCAG 2.5.8 exempts it from the size rule. loupe takes an element as in a sentence when a text holds its frame and holds its name with more words. When views with different `hitSlop`s share the element's name, loupe takes the view whose frame is the element's, from the probe of this version in the New Architecture or on the web. An element whose name the tree doesn't show, such as a switch with no label, gets the `hitSlop` of the view at its frame too. Else, when only the largest `hitSlop` makes it whole, loupe gives a warning, not a finding. For a text field, loupe measures the input, not the box around it. In Safari, a link takes the size of its box from the page's probe: Safari's tree gives it the frame of its text. |
-| `mirrored` | In RTL, an element sits where LTR puts it. Save the other direction with `ui --out <file>`, then run `check --mirror-of <file>`. |
-
-Each finding gives the element and its numbers in dp.
+Through a pipe, each command prints JSON. In a terminal, it prints text.
+Exit codes: 0 passed, 1 failed, 2 a wrong command or option, 130 cancelled.
+[The output and the errors](https://github.com/rootnative/loupe/blob/main/docs/output.md)
+gives the JSON shape, and what to do for each error code.
 
 ## Known limits
 
-- A screen that waits for data and shows a still skeleton can pass:
-  `sweep` and `check` take a screen that keeps still as ready. Look at the
-  contact sheet. To check such a screen again, run `wait --text` with a
-  text of the loaded screen, then `check`.
-- On an iOS simulator, `pinch` and `drag --shot` give `unsupported`.
-- The web build has limits of its own: see [The web build](#the-web-build).
+- A screen that waits for data and shows a still skeleton can pass. See
+  [How loupe waits for each screen](https://github.com/rootnative/loupe/blob/main/docs/sweep.md#how-loupe-waits-for-each-screen).
+- On an iOS simulator, `pinch` and `drag --shot` give `unsupported`. See
+  [The iOS simulator](https://github.com/rootnative/loupe/blob/main/docs/ios-simulator.md#known-limits).
+- The web build has limits of its own. See
+  [The web build](https://github.com/rootnative/loupe/blob/main/docs/web.md#known-limits).
+
+## Docs
+
+- [Command reference](https://github.com/rootnative/loupe/blob/main/docs/commands.md):
+  each command and its options.
+- [The rules](https://github.com/rootnative/loupe/blob/main/docs/rules.md):
+  when each rule fails.
+- [Check many screens](https://github.com/rootnative/loupe/blob/main/docs/sweep.md):
+  `sweep` and its waits.
+- [The output and the errors](https://github.com/rootnative/loupe/blob/main/docs/output.md):
+  the JSON, the exit codes and each error code.
+- [The MCP server and the skill](https://github.com/rootnative/loupe/blob/main/docs/mcp.md):
+  adb, versions, and the skill.
+- [The iOS simulator](https://github.com/rootnative/loupe/blob/main/docs/ios-simulator.md):
+  the runner, the probe, and the limits on iOS.
+- [The web build](https://github.com/rootnative/loupe/blob/main/docs/web.md):
+  the pages of your app in Chrome and Safari.
 
 ## The commands
 
@@ -331,7 +232,7 @@ gives the options of each command.
 | `foreground` | Bring an app back to the front, as a person does from Recents. On an iOS simulator, XCUITest brings the app back as it was. |
 | `expo-open` | Open the app in Expo Go at a route, close Expo Go's onboarding sheet and developer menu, and wait until the app shows and its screen stays the same for 1 s. It works on an iOS simulator too, and answers the "Open in “Expo Go”?" of iOS. |
 | `expo-reload` | Stop Expo Go and open the app again, so its JavaScript starts again. Keep the route when the app has the probe. It works on an iOS simulator too. |
-| `expo-rtl` | Turn RTL on or off in the app.json of the app, and open the app again in that direction. `off` puts app.json back as it was. It works on an iOS simulator too. There, it turns only what React Native lays out: a native UIKit part, such as a native tab bar, keeps the direction of the simulator's language. To check such a part in RTL, set an RTL language on the simulator. Then two kinds of English names stop working: see "What you need". |
+| `expo-rtl` | Turn RTL on or off in the app.json of the app, and open the app again in that direction. `off` puts app.json back as it was. It works on an iOS simulator too. There, it turns only what React Native lays out: a native UIKit part, such as a native tab bar, keeps the direction of the simulator's language. To check such a part in RTL, set an RTL language on the simulator. Then two kinds of English names stop working: see [Language and RTL](https://github.com/rootnative/loupe/blob/main/docs/ios-simulator.md#language-and-rtl). |
 | `expo-warm` | Ask Metro (`npx expo start`) for the app and its bundle, so that the first open in Expo Go is fast. Give the SHA-256 of the bundle. |
 | `version` | Print the loupe version and the host it runs on. |
 

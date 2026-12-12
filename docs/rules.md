@@ -1,0 +1,72 @@
+# The rules
+
+`check` and `sweep` run these rules. They look only at what shows: an
+element that its scroll view hides isn't checked. A screen with no element
+that has text, a label or a touch fails the check: it can be blank or
+loading.
+
+Each finding gives the element and its numbers in dp (pt on iOS). To run
+only some rules, give `--rules`, for example `--rules inset,overflow`.
+
+## `inset`
+
+An element with text, a label, or a touch fails when it sits under a system
+bar or the cutout, or outside the safe area.
+
+- Inside a scroll view, the edges along its axis don't count, because
+  content scrolls under the bars. On iOS the bottom edge counts again when
+  the view shows the end of its content.
+- On iOS the rule runs only with the
+  [probe](../packages/probe/README.md): with none, it doesn't run, and the
+  check fails.
+
+## `overflow`
+
+An element at a screen edge fails when it's shorter than the elements like
+it in its row or column: the edge cuts it.
+
+## `centred`
+
+A text with an element on each side fails when it's more than 4 dp from the
+centre of its container. These don't count:
+
+- A caption centred under or over its item.
+- A text aligned to the start or the end of a box that fills the space
+  between its neighbours.
+- An entry of a list beside another one.
+
+To check one element whatever sits beside it, give `check` its text with
+`--centred`, its label with `--centred-label`, or its id with
+`--centred-id`.
+
+## `touch-target`
+
+An element that you can press fails when it's smaller than 48 × 48 dp
+(44 × 44 pt on iOS).
+
+- With the probe, loupe adds the `hitSlop` of each view to its size. When
+  the probe stopped at its limit of views with a `hitSlop`, or gave none for
+  a screen with a finding, loupe also gives a warning.
+- With no probe, from 40 dp, loupe gives a warning: a `hitSlop` can make it
+  whole.
+- The elements of one size share a warning line.
+- A target in a sentence gets a warning, not a finding: WCAG 2.5.8 exempts
+  it from the size rule. loupe takes an element as in a sentence when a
+  text holds its frame and holds its name with more words.
+- When views with different `hitSlop`s share the element's name, loupe
+  takes the view whose frame is the element's, from the probe of this
+  version in the New Architecture or on the web. An element whose name the
+  tree doesn't show, such as a switch with no label, gets the `hitSlop` of
+  the view at its frame too. Else, when only the largest `hitSlop` makes it
+  whole, loupe gives a warning, not a finding.
+- For a text field, loupe measures the input, not the box around it.
+- In Safari, a link takes the size of its box from the page's probe:
+  Safari's tree gives it the frame of its text.
+
+## `mirrored`
+
+In RTL, an element fails when it sits where LTR puts it. The rule runs only
+with a saved screen of the other direction:
+
+1. Save the screen in the other direction with `ui --out <file>`.
+2. Run `check --mirror-of <file>`.
