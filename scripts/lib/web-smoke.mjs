@@ -297,14 +297,20 @@ function checkDocumentScroll({ loupe, app, deviceArgs, label, check, note }) {
 
   const before = loupe('ui', '--app', app, ...deviceArgs)
   note(`${label} /document-scroll before: ${JSON.stringify(before.data?.web)}`)
-  // Chrome gives the button's accessibility label as its text; Safari as
-  // its label.
+  // Chrome gives the button's HTML id (its nativeID) as the node's id, and
+  // its accessibility label as its text; Safari gives the label. The id
+  // comes first: on some reads Chrome also lists the text inside the button,
+  // with the same text.
   let tapped
-  for (const selector of ['--label', '--text']) {
+  for (const [selector, value] of [
+    ['--id', 'scroll-page'],
+    ['--label', 'Scroll the page'],
+    ['--text', 'Scroll the page'],
+  ]) {
     tapped = loupe(
       'tap',
       selector,
-      'Scroll the page',
+      value,
       '--wait-still',
       '--app',
       app,

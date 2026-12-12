@@ -32,8 +32,12 @@ export function DocumentScrollScreen() {
       ]}
     >
       <Text testID="caption">document scroll</Text>
+      {/* On the web, testID becomes data-testid, which no browser's tree
+          gives, and nativeID becomes the HTML id, which Chrome gives as
+          the node's id. The smoke taps the button by that id. */}
       <Pressable
         testID="scroll-page"
+        nativeID="scroll-page"
         accessibilityRole="button"
         accessibilityLabel="Scroll the page"
         onPress={() => scrollDocumentTo(2 * height)}
