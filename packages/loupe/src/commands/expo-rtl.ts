@@ -3,7 +3,7 @@ import { defineCommand } from '../core/command'
 import { type CommandContext } from '../core/context'
 import { deviceField } from '../core/device'
 import { LoupeError } from '../core/errors'
-import { RECORD_PATH, type RtlChange } from '../expo/app-config'
+import { RECORD_TEXT, type RtlChange } from '../expo/app-config'
 import { DEFAULT_PORT, portField } from '../expo/metro'
 import { directionOf, switchRtl } from '../expo/rtl'
 import {
@@ -18,7 +18,7 @@ const expoRtlInput = z.object({
   rtl: z
     .enum(['on', 'off'])
     .describe(
-      `on: supportsRTL and forcesRTL in the extra of app.json; loupe keeps app.json as it was in ${RECORD_PATH}. off: app.json as it was before on.`,
+      `on: supportsRTL and forcesRTL in the extra of app.json; loupe keeps app.json as it was in ${RECORD_TEXT}. off: app.json as it was before on.`,
     ),
   route: z
     .string()

@@ -80,11 +80,9 @@ const failureSchema = sweepScreenSchema
     rules: z.array(z.string()).describe('The rules that failed.'),
     findings: z
       .array(
-        findingSchema
-          .pick({ element: true, message: true })
-          .extend({
-            rule: z.enum(RULES).describe('The rule that the element breaks.'),
-          }),
+        findingSchema.pick({ element: true, message: true }).extend({
+          rule: z.enum(RULES).describe('The rule that the element breaks.'),
+        }),
       )
       .describe(
         'Each finding of those rules: the element, and a message with the numbers in dp. The report also has the numbers by name.',

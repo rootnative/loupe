@@ -8,8 +8,16 @@ export type RtlMode = 'on' | 'off'
 /** The keys of `extra` that Expo Go reads each time it loads the app. */
 const KEYS = ['supportsRTL', 'forcesRTL'] as const
 
+const RECORD = ['.expo', 'loupe-rtl.json'] as const
+
 /** Where `on` keeps app.json as it was, in the git-ignored folder of Expo. */
-export const RECORD_PATH = path.join('.expo', 'loupe-rtl.json')
+export const RECORD_PATH = path.join(...RECORD)
+
+/**
+ * The same path for a help text. It has `/` on each platform, so the command
+ * reference, which a test makes on Windows too, stays the same.
+ */
+export const RECORD_TEXT = RECORD.join('/')
 
 const recordSchema = z.object({ original: z.string(), written: z.string() })
 type RtlRecord = z.infer<typeof recordSchema>
