@@ -150,20 +150,73 @@ function describeSelector({ by, value }: Selector): string {
   return `${by} ${JSON.stringify(value)}`
 }
 
-function notFound(all: readonly UiNode[], selector: Selector): LoupeError {
+/**
+ * The kinds of name that a person reads on the screen. A near match of a
+ * text can be a label, and the other way round: an app builds a label from
+ * the texts that the element shows.
+ */
+const SHOWN_KINDS: readonly Selector['by'][] = ['text', 'label', 'hint']
+
+interface NearMatch {
+  by: Selector['by']
+  value: string
+  frame: Rect
+}
+
+const WORD = /[\p{L}\p{N}]+/gu
+
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().match(WORD) ?? []
+}
+
+/**
+ * The names close to the selector's value: the ones that hold the whole
+ * value, in any case. When none does, the ones with a word that starts with
+ * the first word of the value (two characters at least): a guess of a label
+ * that an app built, such as "Sin City. ★ 7.5 · 2005" for "Sin City, ★ 7.5,
+ * 2005", holds no part of the other in full.
+ */
+function nearMatches(all: readonly UiNode[], selector: Selector): NearMatch[] {
+  const kinds: readonly Selector['by'][] =
+    selector.by === 'id' ? ['id'] : SHOWN_KINDS
+  const names = all.flatMap((node) =>
+    kinds.flatMap((by) => {
+      const value = valueOf(node, by)
+      return value ? [{ by, value, frame: node.frame }] : []
+    }),
+  )
   const query = selector.value.toLowerCase()
-  const close = [
-    ...new Set(
-      all
-        .map((node) => valueOf(node, selector.by))
-        .filter((own): own is string =>
-          Boolean(own?.toLowerCase().includes(query)),
-        ),
-    ),
-  ].slice(0, SUGGESTIONS)
+  const holding = names.filter(({ value }) =>
+    value.toLowerCase().includes(query),
+  )
+  const first = wordsOf(selector.value).find((word) => word.length >= 2)
+  const near =
+    holding.length > 0 || first === undefined
+      ? holding
+      : names.filter(({ value }) =>
+          wordsOf(value).some((word) => word.startsWith(first)),
+        )
+  const seen = new Set<string>()
+  return near
+    .filter(({ by, value, frame }) => {
+      const key = `${by} ${value} ${describeFrame(frame)}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .slice(0, SUGGESTIONS)
+}
+
+function notFound(all: readonly UiNode[], selector: Selector): LoupeError {
+  const near = nearMatches(all, selector)
   const nearby =
-    close.length > 0
-      ? ` Close ones: ${close.map((own) => JSON.stringify(own)).join(', ')}.`
+    near.length > 0
+      ? ` Close ones: ${near
+          .map(
+            ({ by, value, frame }) =>
+              `${by} ${JSON.stringify(value)} at ${describeFrame(frame)}`,
+          )
+          .join('; ')}.`
       : ''
   return new LoupeError(
     'element_not_found',

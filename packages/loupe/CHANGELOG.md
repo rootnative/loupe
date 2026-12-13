@@ -16,6 +16,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 - `expo-open`, `reload` and `rtl` on an iOS simulator: loupe waits up to 120 s for the folder of the app, with a progress note every 10 s. Right after a cold boot on a busy Mac, `simctl` took more than the 30 s that loupe gave it, and `timeout` didn't change that limit.
 - `expo-open`, `expo-reload` and `expo-rtl` with a route, for an app with no probe: a warning that loupe can't tell that the app shows the route. A cold start of Expo Go can drop the route and show the root. Before, the result had only `probe: false`.
 - `warm`, `expo-warm`, `expo-open`, `expo-reload` and `expo-rtl`: when nothing answers on the port, loupe asks again for up to 20 s, with a progress note, so a Metro that is starting can answer. Before, it gave `no_server` at once and told the agent to ask the user. In `warm` and `expo-warm`, a `timeout` under 20 s makes the wait shorter.
+- `element_not_found`: the close names come from the text, the label and the hint of each element (for an id, from the ids), each with its kind and its frame. When no name holds the whole value, loupe names the ones with a word that starts with the first word of the value. Before, a label that differed from the guess only in its marks gave no close name.
 
 ## [0.0.1] - 2026-12-12
 

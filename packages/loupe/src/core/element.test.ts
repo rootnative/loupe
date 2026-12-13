@@ -141,8 +141,52 @@ describe('findElement', () => {
     expect(() =>
       findElement(tree, { by: 'text', value: 'network' }, SCREEN),
     ).toThrow(
-      'No element on the screen has the text "network". Close ones: "Network & internet".',
+      'No element on the screen has the text "network". Close ones: text "Network & internet" at (20, 100) 200 × 40.',
     )
+  })
+
+  it('names a text that holds the label of the query, and an id only for an id', () => {
+    expect(() =>
+      findElement(tree, { by: 'label', value: 'connected' }, SCREEN),
+    ).toThrow(
+      'No element on the screen has the label "connected". Close ones: text "Connected devices" at (20, 200) 200 × 40.',
+    )
+    expect(() =>
+      findElement(tree, { by: 'id', value: 'Connected' }, SCREEN),
+    ).toThrow(/^No element on the screen has the id "Connected"\.$/)
+  })
+
+  it('names the names with a word that starts as the first word of the query, when none holds it', () => {
+    // A label that the app built from the texts of a card: the guess had
+    // other marks between the parts.
+    const cards = [
+      node({
+        label: 'Sin City, ★ 7.5, 2005',
+        frame: { x: 16, y: 400, width: 120, height: 180 },
+      }),
+      node({
+        label: 'Using the app',
+        frame: { x: 16, y: 600, width: 120, height: 40 },
+      }),
+      node({
+        text: 'Singles',
+        frame: { x: 160, y: 400, width: 120, height: 40 },
+      }),
+    ]
+
+    expect(() =>
+      findElement(
+        cards,
+        { by: 'label', value: 'Sin City. ★ 7.5 · 2005' },
+        SCREEN,
+      ),
+    ).toThrow(
+      'No element on the screen has the label "Sin City. ★ 7.5 · 2005". Close ones: label "Sin City, ★ 7.5, 2005" at (16, 400) 120 × 180; text "Singles" at (160, 400) 120 × 40.',
+    )
+    // No word of two characters: no guess.
+    expect(() =>
+      findElement(cards, { by: 'label', value: '★ 7 5' }, SCREEN),
+    ).toThrow(/^No element on the screen has the label "★ 7 5"\.$/)
   })
 
   it('says when the element is off the screen', () => {

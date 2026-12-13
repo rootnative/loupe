@@ -104,7 +104,7 @@ describe('touches on an element', () => {
     const { code, err } = await runCli(['tap', '--text', 'network'])
 
     expect(code).toBe(1)
-    expect(err).toContain('Close ones: "Network & internet".')
+    expect(err).toMatch(/Close ones: text "Network & internet" at \(/)
   })
 
   it.each([
