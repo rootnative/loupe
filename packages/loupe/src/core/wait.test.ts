@@ -391,6 +391,29 @@ describe('waitForElement', () => {
       /^no element with the text "Title" came on the screen in \d+ ms \(1 reads\)\. The last read said: Still moving\.$/,
     )
   })
+
+  it('drops an error that a later read passed, so the message quotes no older read', async () => {
+    let reads = 0
+    const result = await waitForElement(
+      async () => {
+        reads += 1
+        if (reads === 1) {
+          throw new LoupeError(
+            'app_not_in_front',
+            'Safari runs in front of iPhone 16 Pro, but has no window after 5 s.',
+          )
+        }
+        return undefined
+      },
+      { timeout: 20, interval: 1 },
+    )
+
+    expect(result.reads).toBeGreaterThan(1)
+    expect(result.lastError).toBeUndefined()
+    expect(noElement('text "Title"', result)).toMatch(
+      /^no element with the text "Title" came on the screen in \d+ ms \(\d+ reads\)\.$/,
+    )
+  })
 })
 
 describe('the words', () => {

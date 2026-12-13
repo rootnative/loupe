@@ -11,6 +11,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 ### Fixed
 
 - `tap`, `double-tap`, `hold` and `pinch` by text, label, hint or id: when one match takes a touch and holds each other match, such as a button and the text inside it, loupe touches that match. It gave `element_ambiguous` before. Matches side by side still give it.
+- `wait`, and the wait after an action: when no element comes in time, the message quotes an error only when the last read failed. Before, it gave the error of an earlier read as the last read's, also when each read after it worked. So it could say that the app has no window while the app showed.
 
 ## [0.0.1] - 2026-12-12
 

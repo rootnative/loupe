@@ -324,7 +324,7 @@ export interface ElementResult {
   element?: Element
   reads: number
   ms: number
-  /** The last error that the wait went past, for the message. */
+  /** The error of the last read, when that read failed: for the message. */
   lastError?: LoupeError
   /** What can make the element wrong, such as a button of the browser. */
   warnings?: string[]
@@ -371,6 +371,9 @@ export async function waitForElement(
     try {
       const element = await find()
       seen = true
+      // The message quotes the last read: an error that a later read
+      // passed says nothing of the screen now.
+      lastError = undefined
       if (element) return { element, reads, ms: Date.now() - start }
     } catch (error) {
       if (seen && error instanceof LoupeError && error.stopped) {
