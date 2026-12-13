@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { runCommand } from '../core/run-command'
 import { type FakeCall } from '../testing/fake-exec'
-import { fakeFetch, refused } from '../testing/fake-fetch'
+import { fakeFetch } from '../testing/fake-fetch'
 import { expoDump as dump, expoEmulator, opensOf } from '../testing/expo-go'
 import { recorded } from '../testing/fixtures'
 import { registry } from './index'
@@ -150,9 +150,13 @@ describe('expo-reload', () => {
     })
   })
 
-  it("gives no_server and doesn't stop Expo Go when Metro doesn't run", async () => {
+  it("gives no_server and doesn't stop Expo Go when no Metro answers on the port", async () => {
     const { context, calls } = expoEmulator(36, [])
-    const { fetch } = fakeFetch({ '/status': refused() })
+    // Another server: a port with nothing on it gives the same, after a
+    // wait for a Metro that is starting.
+    const { fetch } = fakeFetch({
+      '/status': { status: 404, body: '<html>Not found</html>' },
+    })
 
     const result = await runCommand(
       registry,

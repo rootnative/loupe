@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { defineCommand } from '../core/command'
-import { DEFAULT_BUNDLE_TIMEOUT, portField, warmExpo } from '../expo/metro'
+import {
+  DEFAULT_BUNDLE_TIMEOUT,
+  METRO_START_MS,
+  portField,
+  warmExpo,
+} from '../expo/metro'
 
 export const expoWarmCommand = defineCommand({
   name: 'expo-warm',
@@ -17,7 +22,7 @@ export const expoWarmCommand = defineCommand({
       .max(600_000)
       .optional()
       .describe(
-        `How long to wait at most, in ms, for the manifest, then for the bundle. ${DEFAULT_BUNDLE_TIMEOUT} by default: a cold bundle of a large app can take minutes.`,
+        `How long to wait at most, in ms, for Metro to answer (${METRO_START_MS / 1000} s at most, for a Metro that is starting), then for the manifest, then for the bundle. ${DEFAULT_BUNDLE_TIMEOUT} by default: a cold bundle of a large app can take minutes.`,
       ),
   }),
   output: z.object({

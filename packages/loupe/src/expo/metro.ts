@@ -147,7 +147,9 @@ async function askMetro<T>(
         `Metro on port ${port} didn't give ${what} in ${Math.round(timeout / 1000)} s.`,
       )
     }
-    if (isRefused(error)) throw new LoupeError('no_server', noServer(port))
+    if (isRefused(error)) {
+      throw new LoupeError('no_server', noServer(port), { cause: error })
+    }
     throw new LoupeError(
       'tool_failed',
       `loupe couldn't get ${what} from Metro on port ${port}: ${error instanceof Error ? error.message : String(error)}`,
@@ -156,16 +158,64 @@ async function askMetro<T>(
   }
 }
 
-/** Checks that Metro answers on the port. */
+/**
+ * How long loupe waits for Metro to answer on a port where nothing
+ * listens: an agent can start Metro and call loupe at once, and Metro
+ * answered a few seconds after that.
+ */
+export const METRO_START_MS = 20_000
+const METRO_START_POLL_MS = 500
+const METRO_START_NOTE_MS = 10_000
+
+/** The status of Metro, while nothing listens on the port: up to `startWait` ms. */
+async function untilMetroAnswers(
+  context: CommandContext,
+  port: number,
+  startWait: number,
+): Promise<string> {
+  const start = Date.now()
+  let noted: number | undefined
+  for (;;) {
+    try {
+      return await askMetro(
+        context,
+        { port, path: '/status', what: 'its status', timeout: REQUEST_TIMEOUT },
+        (response) => response.text(),
+      )
+    } catch (error) {
+      if (!(error instanceof LoupeError && isRefused(error.cause))) throw error
+      const waited = Date.now() - start
+      if (waited >= startWait) {
+        throw new LoupeError(
+          'no_server',
+          `Nothing answers on port ${port} after ${Math.round(waited / 1000)} s. When Metro is starting, wait until it prints its address, then try again. Else ask the user to start Metro in the folder of the app ("npx expo start", or "npx react-native start" in an app with no Expo), or give the port of Metro.`,
+          { cause: error.cause },
+        )
+      }
+      if (noted === undefined || Date.now() - noted >= METRO_START_NOTE_MS) {
+        noted = Date.now()
+        context.progress?.({
+          progress: Math.max(waited, 1) / startWait,
+          message: `Nothing answers on port ${port} yet: loupe waits up to ${Math.round(startWait / 1000)} s for Metro to start.`,
+        })
+      }
+    }
+    // askMetro stops a cancelled call before the next try.
+    await sleep(METRO_START_POLL_MS)
+  }
+}
+
+/**
+ * Checks that Metro answers on the port. While nothing listens there, it
+ * asks again for up to `startWait` ms, so a Metro that is starting can
+ * answer.
+ */
 export async function readMetroStatus(
   context: CommandContext,
   port: number,
+  startWait = METRO_START_MS,
 ): Promise<void> {
-  const status = await askMetro(
-    context,
-    { port, path: '/status', what: 'its status', timeout: REQUEST_TIMEOUT },
-    (response) => response.text(),
-  )
+  const status = await untilMetroAnswers(context, port, startWait)
   if (!status.includes('packager-status:running')) {
     throw new LoupeError(
       'no_server',
@@ -321,8 +371,9 @@ export interface WarmOptions {
 /**
  * Asks Metro for its status, the manifest and the launch bundle, as Expo
  * Go does on its first open. Then Metro has the bundle ready, and Expo Go
- * doesn't wait for a cold one. `timeout` is the limit for the manifest,
- * then for the bundle. These are the first 3 of `total` progress steps.
+ * doesn't wait for a cold one. `timeout` is the limit for Metro to answer
+ * (`METRO_START_MS` at most), then for the manifest, then for the bundle.
+ * These are the first 3 of `total` progress steps.
  */
 export async function warmExpo(
   context: CommandContext,
@@ -333,7 +384,7 @@ export async function warmExpo(
   }: WarmOptions,
   total = 3,
 ) {
-  await readMetroStatus(context, port)
+  await readMetroStatus(context, port, Math.min(timeout, METRO_START_MS))
   context.progress?.({ progress: 1, total, message: 'Metro runs.' })
   const app = await readExpoApp(context, port, platform, timeout)
   context.progress?.({
@@ -382,14 +433,15 @@ export interface MetroWarmOptions {
  * server of the Expo CLI: Expo Go or a development build), the launch
  * bundle that it names, as `warmExpo` does. With none (React Native CLI's
  * Metro answers `/` with a page), `/<entry>.bundle` of the platform.
- * `timeout` is the limit for the manifest, then for the bundle.
+ * `timeout` is the limit for Metro to answer (`METRO_START_MS` at most),
+ * then for the manifest, then for the bundle.
  */
 export async function warmMetro(
   context: CommandContext,
   { port, timeout, platform, entry }: MetroWarmOptions,
 ) {
   const total = 3
-  await readMetroStatus(context, port)
+  await readMetroStatus(context, port, Math.min(timeout, METRO_START_MS))
   context.progress?.({ progress: 1, total, message: 'Metro runs.' })
   const app = await expoAppOrNone(context, port, platform, timeout)
   context.progress?.({

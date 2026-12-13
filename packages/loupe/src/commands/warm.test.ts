@@ -146,7 +146,7 @@ describe('warm', () => {
     const result = await runCommand(
       registry,
       'warm',
-      { platform: 'android' },
+      { platform: 'android', timeout: 1000 },
       context,
     )
 

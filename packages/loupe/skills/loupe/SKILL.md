@@ -381,7 +381,7 @@ to do. The codes:
 | `orientation_locked` | The app sets its own orientation. Check the orientations it allows. |
 | `timeout` | The screen didn't get there in time. The message says whether the action ran. When adb itself timed out, the message says how to move to a second adb server: tell the user, because the MCP server needs their reconnect. |
 | `no_handler` | No app on the device opens that link, or the app isn't on the device. With no Expo Go, ask the user to install it: press "a" in `npx expo start`. For another app, ask the user to install a debug build of it. |
-| `no_server` | Nothing answers on the port, or it isn't Metro. Ask the user to run `npx expo start` (`npx react-native start` for a React Native CLI app), or give `port`. |
+| `no_server` | Nothing answers on the port after a wait of up to 20 s, or it isn't Metro. When you started Metro, wait until it prints its address, then try again. Else ask the user to run `npx expo start` (`npx react-native start` for a React Native CLI app), or give `port`. |
 | `invalid_input` | Fix the input. The message names the field. |
 | `unsupported` | loupe can't do this on this device or API level, or with this server. The message says why. |
 | `cancelled` | The call was cancelled. loupe stopped at a safe point. |

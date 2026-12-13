@@ -378,7 +378,7 @@ loupe expo-warm [options]
 
 | Option | Description |
 | --- | --- |
-| `--timeout <number>` | How long to wait at most, in ms, for the manifest, then for the bundle. 300000 by default: a cold bundle of a large app can take minutes. |
+| `--timeout <number>` | How long to wait at most, in ms, for Metro to answer (20 s at most, for a Metro that is starting), then for the manifest, then for the bundle. 300000 by default: a cold bundle of a large app can take minutes. |
 
 It also takes these [shared options](#shared-options): `--port`.
 
@@ -999,7 +999,7 @@ loupe warm [options]
 | `--platform android\|ios` | The platform of the bundle. By default the platform of the device: the only one that runs, or device. |
 | `--entry <string>` | The entry of the bundle when Metro gives no Expo manifest, with no extension: index by default, as the React Native template's index.js. |
 | `--port <number>` | The port of Metro on this machine: of npx expo start, or of npx react-native start. 8081 by default. |
-| `--timeout <number>` | How long to wait at most, in ms, for the manifest, then for the bundle. 300000 by default: a cold bundle of a large app can take minutes. |
+| `--timeout <number>` | How long to wait at most, in ms, for Metro to answer (20 s at most, for a Metro that is starting), then for the manifest, then for the bundle. 300000 by default: a cold bundle of a large app can take minutes. |
 
 It also takes these [shared options](#shared-options): `--device`.
 

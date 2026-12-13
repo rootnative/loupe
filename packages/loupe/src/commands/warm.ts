@@ -5,6 +5,7 @@ import { selectDevice } from '../drivers/select'
 import {
   DEFAULT_BUNDLE_TIMEOUT,
   DEFAULT_PORT,
+  METRO_START_MS,
   portField,
   warmMetro,
 } from '../expo/metro'
@@ -43,7 +44,7 @@ export const warmCommand = defineCommand({
       .max(600_000)
       .optional()
       .describe(
-        `How long to wait at most, in ms, for the manifest, then for the bundle. ${DEFAULT_BUNDLE_TIMEOUT} by default: a cold bundle of a large app can take minutes.`,
+        `How long to wait at most, in ms, for Metro to answer (${METRO_START_MS / 1000} s at most, for a Metro that is starting), then for the manifest, then for the bundle. ${DEFAULT_BUNDLE_TIMEOUT} by default: a cold bundle of a large app can take minutes.`,
       ),
     device: deviceField,
   }),

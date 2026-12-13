@@ -35,7 +35,7 @@ what to do.
 | `orientation_locked` | The app sets its own orientation. Check the orientations it allows. |
 | `timeout` | The screen didn't get there in time. The message says whether the action ran. When adb itself timed out, the message says how to move to a second adb server. |
 | `no_handler` | No app on the device opens that link, or the app isn't on the device. For Expo Go, press `a` (Android) or `i` (iOS) in `npx expo start`: Expo CLI installs it. For another app, install a debug build of it. |
-| `no_server` | Nothing answers on the port, or it isn't Metro. Run `npx expo start` (`npx react-native start` for a React Native CLI app), or give `--port`. |
+| `no_server` | Nothing answers on the port after a wait of up to 20 s, or it isn't Metro. When Metro is starting, wait until it prints its address, then try again. Else run `npx expo start` (`npx react-native start` for a React Native CLI app), or give `--port`. |
 | `unsupported` | loupe can't do this on this device or API level, or with this server. The message says why. |
 | `invalid_input` | Fix the option that the message names. The exit code is 2. |
 | `unknown_command` | There's no command with that name. Run `loupe --help` for the list. The exit code is 2. |

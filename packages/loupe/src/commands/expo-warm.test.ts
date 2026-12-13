@@ -13,7 +13,9 @@ import {
 } from '../testing/metro'
 import { registry } from './index'
 
-function contextWith(routes: Record<string, FakeRoute>): {
+function contextWith(
+  routes: Record<string, FakeRoute | readonly FakeRoute[]>,
+): {
   context: CommandContext
   requests: ReturnType<typeof fakeFetch>['requests']
 } {
@@ -104,18 +106,57 @@ describe('expo-warm', () => {
     })
   })
 
-  it('gives no_server when nothing answers on the port', async () => {
-    const { context } = contextWith({ '/status': refused() })
+  it('gives no_server when nothing answers on the port in the time', async () => {
+    const { context, requests } = contextWith({ '/status': refused() })
 
-    const result = await runCommand(registry, 'expo-warm', {}, context)
+    const result = await runCommand(
+      registry,
+      'expo-warm',
+      { timeout: 1000 },
+      context,
+    )
 
     expect(result).toMatchObject({
       ok: false,
       error: {
         code: 'no_server',
-        message: expect.stringContaining('npx expo start'),
+        message: expect.stringMatching(
+          /^Nothing answers on port 8081 after 1 s\. When Metro is starting, wait until it prints its address, then try again\. Else .*"npx expo start"/,
+        ),
       },
     })
+    // It asked again while it waited.
+    expect(requests.length).toBeGreaterThan(1)
+  })
+
+  it('waits for a Metro that is starting, with a progress note', async () => {
+    const updates: ProgressUpdate[] = []
+    const { context, requests } = contextWith({
+      ...metroRoutes(),
+      '/status': [refused(), refused(), { body: STATUS }],
+    })
+
+    const result = await runCommand(
+      registry,
+      'expo-warm',
+      {},
+      { ...context, progress: (update) => updates.push(update) },
+    )
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: { app: { name: 'Probe app' } },
+    })
+    expect(
+      requests.filter((request) => request.url.endsWith('/status')),
+    ).toHaveLength(3)
+    expect(updates[0]).toMatchObject({
+      progress: expect.any(Number),
+      message:
+        'Nothing answers on port 8081 yet: loupe waits up to 20 s for Metro to start.',
+    })
+    expect(updates[0]?.progress).toBeLessThan(1)
+    expect(updates.slice(1).map((update) => update.progress)).toEqual([1, 2, 3])
   })
 
   it('gives no_server when another server answers on the port', async () => {
