@@ -5,6 +5,7 @@ import { recordedIosText } from '../../testing/fixtures'
 import { type IosTarget } from '../select'
 import { readExpoGoVersionIos, showInExpoGoIos } from './expo'
 import { type RunnerClient, type RunnerRequest } from './runner-client'
+import { APP_CONTAINER_TIMEOUT_MS } from './simctl'
 
 const TARGET: IosTarget = {
   udid: 'AAAAAAAA-0000-4000-8000-000000000001',
@@ -450,7 +451,7 @@ describe('showInExpoGoIos, an app on another route', () => {
 
 describe('readExpoGoVersionIos', () => {
   it('reads the version of Expo Go', async () => {
-    const { context } = fakeContext(
+    const { context, calls } = fakeContext(
       byCommand({
         [`xcrun simctl get_app_container ${TARGET.udid} ${EXPO_GO}`]: {
           stdout: '/path/Exponent.app\n',
@@ -461,6 +462,8 @@ describe('readExpoGoVersionIos', () => {
     )
 
     expect(await readExpoGoVersionIos(context, TARGET)).toBe('58.0.7')
+    // After a cold boot this step can take more than a tool call's 30 s.
+    expect(calls[0]?.options?.timeout).toBe(APP_CONTAINER_TIMEOUT_MS)
   })
 
   it("gives no version when Info.plist doesn't have one", async () => {

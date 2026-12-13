@@ -16,7 +16,7 @@ import {
 import { type IosTarget } from '../select'
 import { answerLinkAlert, openLinkIos } from './open-url'
 import { type RunnerClient } from './runner-client'
-import { createSimctl } from './simctl'
+import { createSimctl, readAppContainer } from './simctl'
 import { tapIos } from './touch'
 import { type IosUi, readIosUi } from './ui'
 import { waitStillIos } from './wait'
@@ -54,12 +54,9 @@ export async function readExpoGoVersionIos(
   context: CommandContext,
   target: IosTarget,
 ): Promise<string | undefined> {
-  const simctl = createSimctl(context)
   let folder: string
   try {
-    folder = (
-      await simctl.text(['get_app_container', target.udid, EXPO_GO_IOS])
-    ).trim()
+    folder = await readAppContainer(context, target, EXPO_GO_IOS)
   } catch (error) {
     if (!(error instanceof LoupeError && error.code === 'tool_failed')) {
       throw error

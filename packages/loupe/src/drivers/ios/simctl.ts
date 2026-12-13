@@ -1,6 +1,7 @@
 import { type CommandContext } from '../../core/context'
 import { LoupeError } from '../../core/errors'
 import { describeToolFailure, type ExecOptions } from '../../core/exec'
+import { type IosTarget } from '../select'
 
 export interface Simctl {
   /** Runs `xcrun simctl` and returns its stdout as text. */
@@ -46,5 +47,49 @@ export function createSimctl({ exec }: CommandContext): Simctl {
       }
       return result.stdout.toString('utf8')
     },
+  }
+}
+
+/**
+ * How long loupe waits for `simctl get_app_container`, longer than the
+ * 30 s of a tool call: right after a cold boot on a busy Mac it went past
+ * 30 s two times in a row, then took 23.7 s.
+ */
+export const APP_CONTAINER_TIMEOUT_MS = 120_000
+
+export interface AppContainerOptions {
+  /** The data folder of the app, in place of its app folder. */
+  data?: boolean
+  /** Milliseconds between two progress notes while simctl runs. Default: 10 000. */
+  noteEvery?: number
+}
+
+/**
+ * The folder of `app` on the simulator. A progress note goes out while
+ * simctl runs, so a client with a short limit for one call sees that it
+ * runs. Its value stays under 1: a command counts its own steps from 1.
+ */
+export async function readAppContainer(
+  context: CommandContext,
+  target: IosTarget,
+  app: string,
+  { data = false, noteEvery = 10_000 }: AppContainerOptions = {},
+): Promise<string> {
+  const started = Date.now()
+  const timer = setInterval(() => {
+    const ms = Date.now() - started
+    context.progress?.({
+      progress: ms / APP_CONTAINER_TIMEOUT_MS,
+      message: `simctl looks for the folder of ${app} on ${target.name}: ${Math.round(ms / 1000)} s so far. Right after a boot, or on a busy Mac, this can take more than 30 s.`,
+    })
+  }, noteEvery)
+  try {
+    const folder = await createSimctl(context).text(
+      ['get_app_container', target.udid, app, ...(data ? ['data'] : [])],
+      { timeout: APP_CONTAINER_TIMEOUT_MS },
+    )
+    return folder.trim()
+  } finally {
+    clearInterval(timer)
   }
 }

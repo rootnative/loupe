@@ -1,7 +1,7 @@
 import { type CommandContext } from '../../core/context'
 import { LoupeError } from '../../core/errors'
 import { type IosTarget } from '../select'
-import { createSimctl } from './simctl'
+import { createSimctl, readAppContainer } from './simctl'
 
 /** React Native's key of `I18nManager.forceRTL` in the app's defaults. */
 export const FORCE_RTL = 'RCTI18nUtil_forceRTL'
@@ -19,14 +19,7 @@ async function defaultsDomain(
 ): Promise<string> {
   let data: string
   try {
-    data = (
-      await createSimctl(context).text([
-        'get_app_container',
-        target.udid,
-        app,
-        'data',
-      ])
-    ).trim()
+    data = await readAppContainer(context, target, app, { data: true })
   } catch (error) {
     if (error instanceof LoupeError && error.code === 'tool_failed') {
       throw new LoupeError(

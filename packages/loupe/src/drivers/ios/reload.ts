@@ -10,7 +10,7 @@ import { isInFrontIos } from './display'
 import { openUrlIos } from './open-url'
 import { parseUrlSchemes } from './parse'
 import { type RunnerClient } from './runner-client'
-import { createSimctl } from './simctl'
+import { createSimctl, readAppContainer } from './simctl'
 import { readIosUi } from './ui'
 import { waitStillIos } from './wait'
 
@@ -32,9 +32,7 @@ async function appBundleIos(
   app: string,
 ): Promise<string> {
   try {
-    return (
-      await createSimctl(context).text(['get_app_container', target.udid, app])
-    ).trim()
+    return await readAppContainer(context, target, app)
   } catch (error) {
     if (error instanceof LoupeError && error.code === 'tool_failed') {
       throw new LoupeError(
