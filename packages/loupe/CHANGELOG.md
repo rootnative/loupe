@@ -4,6 +4,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-13
+
 ### Changed
 
 - Each option has a help text, in `--help` and in the MCP input schema. Each field of a result has one in the MCP output schema, also a field inside another field.
@@ -39,5 +41,6 @@ The first stable version. loupe drives an emulator, a device, or a simulator, op
 - **The app:** `reload` starts it again on a route, `rtl` turns RTL on or off, and `warm` asks Metro for its bundle. In Expo Go, `expo-open` opens the app at a route, and `expo-reload`, `expo-rtl`, and `expo-warm` do what `reload`, `rtl`, and `warm` do, with no app id.
 - **The probe:** when your app renders `<LoupeProbe />` from `@rootnative/loupe-probe`, loupe uses the app's own safe area, route, theme, and the `hitSlop` of each view.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.1...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.0.2...HEAD
+[0.0.2]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.2
 [0.0.1]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.1
