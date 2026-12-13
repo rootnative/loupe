@@ -296,22 +296,42 @@ describe('parseWindowDisplays', () => {
     // Round 8: `ITYPE_IME` before API 34.
     ['api-30/sheets/keyboard/back/open.dumpsys-window-displays.txt', 1533],
   ])('reads the keyboard from the visible ime source of %s', (file, top) => {
-    expect(parseWindowDisplays(recordedText(file))?.keyboard).toEqual({
+    const display = parseWindowDisplays(recordedText(file))
+
+    expect(display?.keyboard).toEqual({
       x: 0,
       y: top,
       width: 1080,
       height: 2400 - top,
     })
+    expect(display?.imeVisible).toBe(true)
+  })
+
+  it('reads a visible ime source with no height as a keyboard with no frame', () => {
+    // The smoke run's dump with the source of a keyboard in its full-screen
+    // mode, as an Android 16 emulator gave it in landscape: visible, with no
+    // height at the bottom edge.
+    const text = recordedText(
+      'api-36/smoke/keyboard-open.dumpsys-window-displays.txt',
+    ).replaceAll(
+      'type=ime frame=[0,1517][1080,2400] visibleFrame=[0,1517][1080,2400]',
+      'type=ime frame=[0,2400][1080,2400] visibleFrame=[0,2400][1080,2400]',
+    )
+    const display = parseWindowDisplays(text)
+
+    expect(display).not.toHaveProperty('keyboard')
+    expect(display?.imeVisible).toBe(true)
   })
 
   it('reads no keyboard after it hides', () => {
-    expect(
-      parseWindowDisplays(
-        recordedText(
-          'api-36/sheets/keyboard/back/after.dumpsys-window-displays.txt',
-        ),
+    const display = parseWindowDisplays(
+      recordedText(
+        'api-36/sheets/keyboard/back/after.dumpsys-window-displays.txt',
       ),
-    ).not.toHaveProperty('keyboard')
+    )
+
+    expect(display).not.toHaveProperty('keyboard')
+    expect(display).not.toHaveProperty('imeVisible')
   })
 
   it('reads the focus of the display that has the id', () => {
@@ -535,16 +555,29 @@ describe('parseWindowList', () => {
 describe('parseSoftKeyboard', () => {
   it.each([
     // CI 47553623379, API 36: the keyboard on the field.
-    ['keyboard-open', { requested: true, keysShown: true }],
+    ['keyboard-open', { requested: true, keysShown: true, fullscreen: false }],
     // The same run before the stylus step: the keyboard app still says
     // that its keys show, though Android doesn't ask for them.
-    ['stylus-before', { requested: false, keysShown: true }],
+    ['stylus-before', { requested: false, keysShown: true, fullscreen: false }],
   ])("reads the smoke run's %s", (state, keyboard) => {
     expect(
       parseSoftKeyboard(
         recordedText(`api-36/smoke/${state}.dumpsys-input-method.txt`),
       ),
     ).toEqual(keyboard)
+  })
+
+  it('reads the full-screen mode of the keyboard', () => {
+    const text = recordedText(
+      'api-36/smoke/keyboard-open.dumpsys-input-method.txt',
+    )
+    expect(text).toContain('mFullscreenApplied=true mIsFullscreen=false')
+
+    expect(
+      parseSoftKeyboard(
+        text.replace('mIsFullscreen=false', 'mIsFullscreen=true'),
+      ),
+    ).toMatchObject({ requested: true, keysShown: true, fullscreen: true })
   })
 
   it('reads mInputShown in a line of other fields, as before API 33', () => {
@@ -559,6 +592,7 @@ describe('parseSoftKeyboard', () => {
     expect(parseSoftKeyboard(text)).toEqual({
       requested: true,
       keysShown: false,
+      fullscreen: false,
     })
   })
 

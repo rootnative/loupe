@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { run } from '../cli/run'
 import { decodePng, encodePng } from '../core/png'
 import { runCommand } from '../core/run-command'
+import { FULL_SCREEN_KEYBOARD_WARNING } from '../drivers/android/keyboard'
 import { TRANSIENT_RETRIES } from '../drivers/android/ui'
 import { chromeDisplays, pageServiceRuns } from '../testing/chrome'
 import { byCommand, type FakeRun, fakeContext } from '../testing/fake-exec'
@@ -503,6 +504,20 @@ describe('the wait options of the actions', () => {
 
       expect(result.ok).toBe(true)
       expect(JSON.stringify(result)).not.toContain('soft keyboard')
+      expect(JSON.stringify(result)).not.toContain('fills the screen')
+    })
+
+    it('warns when the keyboard fills the screen in its full-screen mode', async () => {
+      const fullscreen = shown.replace(
+        'mIsFullscreen=false',
+        'mIsFullscreen=true',
+      )
+      expect(fullscreen).not.toBe(shown)
+
+      expect(await tapWith(fullscreen)).toMatchObject({
+        ok: true,
+        data: { waited: { warnings: [FULL_SCREEN_KEYBOARD_WARNING] } },
+      })
     })
   })
 })

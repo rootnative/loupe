@@ -226,7 +226,9 @@ What differs from an app:
    tap the field with a wait: a warning in `waited` says when no keyboard
    shows, as on an emulator or a simulator that sees a hardware keyboard.
    On a simulator, only the user can turn off "Connect Hardware Keyboard"
-   in the Simulator app.
+   in the Simulator app. On Android in landscape, the keyboard can fill
+   the screen and hide the app: a warning in `waited` and in `check` says
+   so.
 2. Run `check`. Read `passed`, then the findings of each rule that failed.
 3. Run `rotate` with `landscape-left`, then `check` again.
 4. Run `rotate` with `landscape-right`, then `check` again. A cutout on one

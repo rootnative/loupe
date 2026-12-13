@@ -6,6 +6,7 @@ import { run } from '../cli/run'
 import { type CommandContext } from '../core/context'
 import { encodePng } from '../core/png'
 import { SEE_THROUGH_WARNING } from '../drivers/android/check'
+import { FULL_SCREEN_KEYBOARD_WARNING } from '../drivers/android/keyboard'
 import { runCommand } from '../core/run-command'
 import { byCommand, fakeContext, type FakeRun } from '../testing/fake-exec'
 import {
@@ -205,6 +206,48 @@ describe('check', () => {
     expect(plain.warnings).toEqual([])
   })
 
+  it('warns when the keyboard fills the screen', async () => {
+    // The smoke run's text field with the keyboard (CI 47553623379), and
+    // the same dumps with the keyboard in its full-screen mode, as an
+    // Android 16 emulator gave it in landscape: an ime source with no
+    // height, and mIsFullscreen.
+    const smoke = 'api-36/smoke/keyboard-open'
+    const displays = recordedText(`${smoke}.dumpsys-window-displays.txt`)
+    const inputMethod = recordedText(`${smoke}.dumpsys-input-method.txt`)
+    const flat = displays.replaceAll(
+      'type=ime frame=[0,1517][1080,2400] visibleFrame=[0,1517][1080,2400]',
+      'type=ime frame=[0,2400][1080,2400] visibleFrame=[0,2400][1080,2400]',
+    )
+    const fullscreen = inputMethod.replace(
+      'mIsFullscreen=false',
+      'mIsFullscreen=true',
+    )
+    expect(flat).not.toBe(displays)
+    expect(fullscreen).not.toBe(inputMethod)
+    const screen = (windows: string, keyboard: string) =>
+      fakeContext(
+        byCommand({
+          'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+          [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+          [`${ADB} shell dumpsys window displays`]: { stdout: windows },
+          [`${ADB} exec-out uiautomator dump /dev/tty`]: recorded(
+            `${smoke}.ui-tty.txt`,
+          ),
+          [`${ADB} shell dumpsys input_method`]: { stdout: keyboard },
+        }),
+      ).context
+
+    const full = await checked(screen(flat, fullscreen), {
+      rules: 'touch-target',
+    })
+    const shown = await checked(screen(displays, inputMethod), {
+      rules: 'touch-target',
+    })
+
+    expect(full.warnings).toContain(FULL_SCREEN_KEYBOARD_WARNING)
+    expect(shown.warnings).not.toContain(FULL_SCREEN_KEYBOARD_WARNING)
+  })
+
   it('reads the screen once, and takes a screenshot only for centred', async () => {
     const all = pattern(36, 'ltr/rotation-1', 'inset-fixed')
     const some = pattern(36, 'ltr/rotation-1', 'inset-fixed')
@@ -217,6 +260,8 @@ describe('check', () => {
     expect(count(all.calls, 'uiautomator')).toBe(1)
     expect(count(all.calls, 'screencap')).toBe(1)
     expect(count(some.calls, 'screencap')).toBe(0)
+    // No keyboard shows, so no read of the keyboard.
+    expect(count(all.calls, 'input_method')).toBe(0)
   })
 
   it('fails when the screen changed size between the tree and the screenshot', async () => {

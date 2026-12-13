@@ -57,6 +57,12 @@ export interface WindowDisplay {
    * in px of the current orientation. None while it's hidden.
    */
   keyboard?: Rect
+  /**
+   * True when an `ime` inset source is visible, also one with no height. A
+   * keyboard in its full-screen mode covers the app but doesn't make the
+   * app smaller, so its source has no height and `keyboard` is left out.
+   */
+  imeVisible?: boolean
 }
 
 /** The inset source of the keyboard: `ime` from API 34, `ITYPE_IME` before. */
@@ -168,10 +174,10 @@ export function parseWindowDisplays(
   const focusLine = FOCUS_LINE.exec(block)?.[1]
   const focus = focusLine === undefined ? null : FOCUS.exec(focusLine)
   const unread = focusLine !== undefined && focusLine !== 'null' && !focus
-  const keyboard = parseWindowInsets(text, displayId)?.sources.find(
-    ({ type, visible, frame }) =>
-      IME_SOURCES.has(type) && visible && frame.width > 0 && frame.height > 0,
+  const ime = parseWindowInsets(text, displayId)?.sources.filter(
+    ({ type, visible }) => IME_SOURCES.has(type) && visible,
   )
+  const keyboard = ime?.find(({ frame }) => frame.width > 0 && frame.height > 0)
 
   return {
     natural: { width: Number(natural[1]), height: Number(natural[2]) },
@@ -183,6 +189,7 @@ export function parseWindowDisplays(
     focusId: focus?.[1],
     ...(unread ? { unreadFocus: focusLine } : {}),
     ...(keyboard ? { keyboard: keyboard.frame } : {}),
+    ...(ime?.length ? { imeVisible: true } : {}),
   }
 }
 
@@ -195,6 +202,12 @@ export interface SoftKeyboard {
    * app's part of the dump. It can stay true after the keyboard hides.
    */
   keysShown: boolean
+  /**
+   * The keyboard is in its full-screen mode: `mIsFullscreen`, in the
+   * keyboard app's part. Then it covers the whole screen, with its own text
+   * field over the keys. False when the dump doesn't say.
+   */
+  fullscreen: boolean
 }
 
 /**
@@ -206,7 +219,11 @@ export function parseSoftKeyboard(text: string): SoftKeyboard | undefined {
   const requested = /\bmInputShown=(true|false)\b/.exec(text)?.[1]
   const keysShown = /\bmIsInputViewShown=(true|false)\b/.exec(text)?.[1]
   if (requested === undefined || keysShown === undefined) return undefined
-  return { requested: requested === 'true', keysShown: keysShown === 'true' }
+  return {
+    requested: requested === 'true',
+    keysShown: keysShown === 'true',
+    fullscreen: /\bmIsFullscreen=true\b/.test(text),
+  }
 }
 
 const INPUT_FOCUS_HEADER = /^\s*FocusedWindows:(.*)$/m

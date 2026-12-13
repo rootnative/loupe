@@ -47,6 +47,8 @@ export interface AndroidUi {
    * Left out while it's hidden.
    */
   keyboard?: Rect
+  /** A keyboard shows, also one with no `keyboard` frame (see `WindowDisplay`). */
+  imeVisible?: boolean
 }
 
 function frameOf(element: XmlElement, scale: number): Rect {
@@ -392,5 +394,6 @@ function treeOf(
     ...(display.keyboard
       ? { keyboard: rectFromPixels(display.keyboard, state.scale) }
       : {}),
+    ...(display.imeVisible ? { imeVisible: true } : {}),
   }
 }
