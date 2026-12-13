@@ -3,6 +3,7 @@ import { defineCommand } from '../core/command'
 import { type CommandContext } from '../core/context'
 import { deviceField } from '../core/device'
 import { LoupeError } from '../core/errors'
+import { normalRoute } from '../core/probe'
 import { settleScreen } from '../core/wait'
 import { type AndroidTarget } from '../drivers/android/devices'
 import {
@@ -172,6 +173,7 @@ async function showAppAndroid(
     }),
   )
   warnings.push(...restartWarnings(shown))
+  warnings.push(...noProbeRouteWarnings(openRoute, shown.probe !== undefined))
   warnings.push(
     ...(await settleScreen((options) =>
       waitStillAndroid(target, EXPO_GO, options),
@@ -252,6 +254,7 @@ async function showAppIos(
       }),
     )
     warnings.push(...restartWarnings(shown))
+    warnings.push(...noProbeRouteWarnings(openRoute, shown.probe !== undefined))
     warnings.push(
       ...(await settleScreen((options) =>
         waitStillIos(runner, target, EXPO_GO_IOS, options),
@@ -299,6 +302,22 @@ async function afterStop<T>(
       { cause: error },
     )
   }
+}
+
+/**
+ * A warning when the app has no probe and the link has a route: loupe can't
+ * read the route that shows. After a cold boot of a simulator, the first
+ * open showed the root of the app in place of the route, and so did a
+ * reload; a second open showed the route.
+ */
+function noProbeRouteWarnings(
+  route: string | undefined,
+  probe: boolean,
+): string[] {
+  if (probe || route === undefined || normalRoute(route) === '/') return []
+  return [
+    `The app has no probe, so loupe can't tell that it shows ${normalRoute(route)}: a cold start of Expo Go can drop the route of the link and show the root. Take a screenshot to check. When the root shows, run expo-open with the route again. With <LoupeProbe /> in the app, loupe waits for the route itself.`,
+  ]
 }
 
 /** A warning when loupe had to stop Expo Go to move the app to the route. */

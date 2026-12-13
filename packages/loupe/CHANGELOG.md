@@ -14,6 +14,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 - `wait`, and the wait after an action: when no element comes in time, the message quotes an error only when the last read failed. Before, it gave the error of an earlier read as the last read's, also when each read after it worked. So it could say that the app has no window while the app showed.
 - `check` on Android, and the wait after `tap`: a warning when the keyboard fills the screen. An Android keyboard can use its full-screen mode in landscape, and then the app doesn't show. Before, the rules checked the hidden screen with no warning.
 - `expo-open`, `reload` and `rtl` on an iOS simulator: loupe waits up to 120 s for the folder of the app, with a progress note every 10 s. Right after a cold boot on a busy Mac, `simctl` took more than the 30 s that loupe gave it, and `timeout` didn't change that limit.
+- `expo-open`, `expo-reload` and `expo-rtl` with a route, for an app with no probe: a warning that loupe can't tell that the app shows the route. A cold start of Expo Go can drop the route and show the root. Before, the result had only `probe: false`.
 
 ## [0.0.1] - 2026-12-12
 

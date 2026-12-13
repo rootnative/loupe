@@ -79,7 +79,8 @@ It doesn't drive an iPhone.
    warms the bundle, closes Expo Go's onboarding sheet and developer menu,
    and waits until the app shows: on the route when the app has the probe,
    else until the screen has text, a label or a touch and keeps still.
-   Then it waits until the screen stays the same for 1 s, so an entry
+   With no probe, loupe can't see the route, and a warning says so: a cold
+   start can show the root, so take a screenshot to check. Then it waits until the screen stays the same for 1 s, so an entry
    animation ends before your check. A warning says when it didn't.
    On iOS it also answers the "Open in “Expo Go”?" of iOS with Open.
    A link doesn't always move an app that is open on another route (the

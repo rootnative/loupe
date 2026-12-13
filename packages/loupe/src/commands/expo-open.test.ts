@@ -158,6 +158,41 @@ describe('expo-open', () => {
     ).toBeGreaterThanOrEqual(2)
   })
 
+  it("warns that it can't see the route when the app has no probe", async () => {
+    const open = (route?: string) => {
+      const { context } = emulator(36, [
+        dump(36, 'open/shown.ui-tty.txt', (text) =>
+          text.replace(/content-desc='loupe:[^']*'/, 'content-desc=""'),
+        ),
+      ])
+      return runCommand(
+        registry,
+        'expo-open',
+        route === undefined ? {} : { route },
+        context,
+      )
+    }
+
+    expect(await open('movie/550/')).toMatchObject({
+      ok: true,
+      data: {
+        probe: false,
+        warnings: [
+          expect.stringMatching(
+            /^The app has no probe, so loupe can't tell that it shows \/movie\/550: a cold start of Expo Go can drop the route/,
+          ),
+        ],
+      },
+    })
+    // No route to drop: the root is what the link asks for.
+    for (const route of [undefined, '/']) {
+      expect(await open(route)).toMatchObject({
+        ok: true,
+        data: { probe: false, warnings: [] },
+      })
+    }
+  }, 15_000)
+
   it("warns when Expo Go isn't for the SDK of the app", async () => {
     const { context } = emulator(36, [dump(36, 'open/shown.ui-tty.txt')], {
       [`${ADB} shell dumpsys package host.exp.exponent`]: {
