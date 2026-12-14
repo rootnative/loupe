@@ -30,6 +30,20 @@ It doesn't drive an iPhone.
   `expo-rtl off`, and after `rtl on`, run `rtl off`. `sweep` puts the
   orientation and the theme back itself.
 
+## Keep the run cheap
+
+Over MCP, each result stays in your context, and each next call reads
+it again. Images and `ui` trees cost the most.
+
+- To check more than one screen, orientation or theme, run one `sweep`.
+  Don't `rotate` or `theme` and `check` one by one.
+- Give `scale` 0.5 or a `crop` in each `screenshot`. Take one only when
+  a result leaves a question open.
+- Run `ui` only when a call can't find an element. For the frame of one
+  element, run `measure`.
+- Give the wait to the action itself (`waitText`, `waitLabel` or
+  `waitId`), not in a separate `wait` call.
+
 ## Before the first check
 
 1. Run `devices`. Only a device in the state `ready` takes commands.
@@ -42,7 +56,8 @@ It doesn't drive an iPhone.
    10 s meanwhile (over MCP, and on the CLI with `--progress`). The result
    then gives `runnerStartMs`: the command's `ms` and its `timeout` leave
    that time out. To pay the start before a test, run one cheap call
-   first, such as `screenshot` with `app` `com.apple.springboard`, while
+   first, such as `screenshot` with `app` `com.apple.springboard` and
+   `scale` 0.1, while
    you do other work; the runner then stays for the next calls, and stops after 10
    minutes with no call. `insets` on iOS reads only the
    app's probe. In the iOS tree, a static text has its words in `text`,
@@ -231,14 +246,14 @@ What differs from an app:
    the screen and hide the app: a warning in `waited` and in `check` says
    so.
 2. Run `check`. Read `passed`, then the findings of each rule that failed.
-3. Run `rotate` with `landscape-left`, then `check` again.
-4. Run `rotate` with `landscape-right`, then `check` again. A cutout on one
-   side shows only in one of the two landscapes.
-5. Run `rotate` with `portrait` to put the device back.
+3. For the landscapes, run one `sweep` with the screen's link and
+   `orientation` `landscape-left,landscape-right`. In Expo Go, the link is
+   `exp://127.0.0.1:<port>/--/<route>`. A cutout on one side shows only in
+   one of the two landscapes. The sweep puts the orientation back.
 
 Take a `screenshot` when you want to see the screen, but decide with
-`check`. Over MCP, the result of `screenshot` also holds the image. Give
-`scale` (for example 0.5) or `crop` to make it smaller.
+`check`. Over MCP, the result of `screenshot` also holds the image: give
+`scale` 0.5 or a `crop` each time.
 
 ## Check many screens: sweep
 
