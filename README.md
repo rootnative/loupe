@@ -7,6 +7,12 @@ your app, and gives your agent exact numbers: element frames, safe areas,
 cutouts, and edges, in dp (pt on iOS). Your agent can then say "pass" or
 "fail" with evidence, not with a guess from a screenshot.
 
+<p align="center">
+  <img src="assets/docs/sweep-contact-sheet.png" alt="The contact sheet of a loupe sweep: twelve screens of a React Native app on an iOS simulator, numbered in the order that loupe opened and checked them" width="100%" />
+</p>
+
+<p align="center"><sub>One <code>sweep</code> call opens each screen, checks it, and writes this contact sheet. A red frame marks a screen that fails a rule. Here all 12 pass.</sub></p>
+
 ## The packages
 
 | Package | What it is |
