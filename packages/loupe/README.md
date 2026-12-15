@@ -196,6 +196,9 @@ gives the JSON shape, and what to do for each error code.
   the runner, the probe, and the limits on iOS.
 - [The web build](https://github.com/rootnative/loupe/blob/main/docs/web.md):
   the pages of your app in Chrome and Safari.
+- [llms.txt](https://github.com/rootnative/loupe/blob/main/packages/loupe/llms.txt):
+  a short guide for an LLM, with a link to each command and each page. The
+  package ships it: `node_modules/@rootnative/loupe/llms.txt`.
 
 ## The probe
 

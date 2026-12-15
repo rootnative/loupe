@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Added
+
+- `llms.txt` in the package: a short guide to loupe for an LLM, with the setup, the rules for an agent, and a link to each command and each docs page.
+
 ## [0.0.2] - 2026-12-13
 
 ### Changed

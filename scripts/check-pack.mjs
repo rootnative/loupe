@@ -35,6 +35,7 @@ const PACKAGES = [
       'CHANGELOG.md',
       'LICENSE',
       'skills/loupe/SKILL.md',
+      'llms.txt',
       ...(withRunner ? RUNNER_FILES.map(inRunner) : []),
     ],
     may: [/^dist\//, /^skills\/loupe\//],

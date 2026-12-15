@@ -1,10 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { registry } from './commands'
 import { RULES } from './core/check'
 import { ERROR_CODES } from './core/errors'
 
 const ROOT = new URL('../../../', import.meta.url)
 const GITHUB = 'https://github.com/rootnative/loupe/blob/main/'
+const LLMS = 'packages/loupe/llms.txt'
 
 // Git on Windows checks out text files with CRLF line ends.
 function read(url: URL): string {
@@ -61,7 +63,7 @@ describe('the docs', () => {
     expect(read(new URL('docs/output.md', ROOT))).toContain(`| \`${code}\` |`)
   })
 
-  it.each([...pages, 'packages/loupe/README.md'])(
+  it.each([...pages, 'packages/loupe/README.md', LLMS])(
     'link from %s to files and headings that exist',
     (path) => {
       const broken = linksOf(path)
@@ -81,4 +83,23 @@ describe('the docs', () => {
       `(${GITHUB}${page})`,
     )
   })
+})
+
+describe('llms.txt', () => {
+  const llms = read(new URL(LLMS, ROOT))
+
+  it.each(pages)('links the page %s', (page) => {
+    expect(llms).toContain(`(${GITHUB}${page})`)
+  })
+
+  it.each(RULES)('links the rule %s', (rule) => {
+    expect(llms).toContain(`(${GITHUB}docs/rules.md#${rule})`)
+  })
+
+  it.each(registry.list().map(({ name }) => name))(
+    'links the command %s',
+    (name) => {
+      expect(llms).toContain(`(${GITHUB}docs/commands.md#${name})`)
+    },
+  )
 })

@@ -1,0 +1,69 @@
+# loupe
+
+> Layout checks for iOS and Android, built for AI agents. loupe drives an Android emulator or device, or an iOS simulator, and opens each screen of a React Native app. It gives your agent exact numbers in dp (pt on iOS), not a guess from a screenshot.
+
+loupe by Root Native is on npm as `@rootnative/loupe`. It's a CLI, an MCP server and a skill for your agent, from one set of commands. The MCP server gives each command as a tool with the same name. An option in camel case is a field of the tool: `--wait-text` is `waitText`.
+
+## Start
+
+Add the MCP server to your agent. In Claude Code:
+
+```sh
+claude mcp add loupe -- npx -y @rootnative/loupe mcp
+```
+
+In another MCP client, the command is `npx` and the arguments are `-y`, `@rootnative/loupe` and `mcp`. From a terminal, run `npx @rootnative/loupe <command>`.
+
+You need:
+
+- Node.js 22.13 or later.
+- For Android: `adb` from the Android SDK platform tools, and an emulator or a device with Android 11 (API level 30) or later.
+- For iOS: a Mac with Xcode 16.4 or later, and a simulator with iOS 18.5 or later. loupe doesn't drive an iPhone.
+
+loupe works with React Native apps in Expo Go, in a development build, and React Native CLI apps. It also checks the web build of an app in Chrome on an Android emulator and in Safari on an iOS simulator.
+
+## Rules for an agent
+
+- Ask the user before you start an emulator or a simulator, and before you open an app or a link on a device.
+- On a real phone and on an iOS simulator, give `--app` (the `app` field) in each call.
+- Put back what you change: the orientation, the theme and RTL. A sweep puts them back itself.
+- Decide pass or fail with `check` or `sweep`, not with a screenshot alone.
+- Through a pipe, each command prints JSON. Exit codes: 0 passed, 1 failed, 2 a wrong command or option, 130 cancelled.
+
+## What loupe finds
+
+`check` and `sweep` run five rules. Each finding gives the element and its numbers in dp.
+
+- [`inset`](https://github.com/rootnative/loupe/blob/main/docs/rules.md#inset): an element under a system bar or the cutout, or outside the safe area.
+- [`overflow`](https://github.com/rootnative/loupe/blob/main/docs/rules.md#overflow): an element that a screen edge cuts.
+- [`centred`](https://github.com/rootnative/loupe/blob/main/docs/rules.md#centred): a text between two elements, off the centre of its container.
+- [`touch-target`](https://github.com/rootnative/loupe/blob/main/docs/rules.md#touch-target): an element too small to touch.
+- [`mirrored`](https://github.com/rootnative/loupe/blob/main/docs/rules.md#mirrored): in RTL, an element on the side where LTR puts it.
+
+## Commands
+
+- Check: [`check`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#check) checks one screen. [`sweep`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#sweep) checks many links in each orientation, theme and direction, and writes a report with screenshots.
+- Read the screen: [`ui`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#ui), [`insets`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#insets), [`measure`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#measure), [`screenshot`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#screenshot), [`wait`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#wait).
+- Open and start the app again: [`open-url`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#open-url), [`reload`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#reload), [`foreground`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#foreground), [`background`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#background).
+- Change the variant: [`rotate`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#rotate), [`theme`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#theme), [`rtl`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#rtl).
+- Touch and type: [`tap`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#tap), [`double-tap`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#double-tap), [`hold`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#hold), [`swipe`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#swipe), [`drag`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#drag), [`pinch`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#pinch), [`scroll-to`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#scroll-to), [`type`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#type), [`key`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#key), [`dismiss`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#dismiss).
+- Expo Go only: [`expo-open`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#expo-open), [`expo-reload`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#expo-reload), [`expo-rtl`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#expo-rtl), [`expo-warm`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#expo-warm).
+- Set up: [`devices`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#devices), [`warm`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#warm), [`version`](https://github.com/rootnative/loupe/blob/main/docs/commands.md#version).
+
+## Docs
+
+- [Command reference](https://github.com/rootnative/loupe/blob/main/docs/commands.md): each command, what it does on each platform, its options and its result.
+- [The rules](https://github.com/rootnative/loupe/blob/main/docs/rules.md): when each rule fails.
+- [Check many screens](https://github.com/rootnative/loupe/blob/main/docs/sweep.md): `sweep` and how it waits for each screen.
+- [The output and the errors](https://github.com/rootnative/loupe/blob/main/docs/output.md): the JSON, the exit codes, and what to do for each error code.
+- [The MCP server and the skill](https://github.com/rootnative/loupe/blob/main/docs/mcp.md): adb, versions, and the skill.
+- [The iOS simulator](https://github.com/rootnative/loupe/blob/main/docs/ios-simulator.md): the runner, the probe, and the limits on iOS.
+- [The web build](https://github.com/rootnative/loupe/blob/main/docs/web.md): the pages of your app in Chrome and Safari.
+- [The skill](https://github.com/rootnative/loupe/blob/main/packages/loupe/skills/loupe/SKILL.md): the workflow, the rules, and what to do for each error. The MCP server serves it as `skill://loupe/SKILL.md`.
+
+## Optional
+
+- [Package README](https://github.com/rootnative/loupe/blob/main/packages/loupe/README.md#your-app): what each kind of app needs, and the setup for other MCP clients.
+- [The probe](https://github.com/rootnative/loupe/blob/main/packages/probe/README.md): `@rootnative/loupe-probe`, a helper in your app that gives loupe the app's own safe area and route, in development only.
+- [Privacy](https://github.com/rootnative/loupe/blob/main/packages/loupe/README.md#privacy): what loupe reads, and what it writes in your project.
+- [Changelog](https://github.com/rootnative/loupe/blob/main/packages/loupe/CHANGELOG.md): the changes in each version.
