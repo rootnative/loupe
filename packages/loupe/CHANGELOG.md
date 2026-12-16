@@ -8,6 +8,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 - `llms.txt` in the package: a short guide to loupe for an LLM, with the setup, the rules for an agent, and a link to each command and each docs page.
 
+### Changed
+
+- When the iOS runner stops during a call, the error says that another loupe that starts its runner on the same simulator can cause it, and gives the runner's log. Two loupe installs, or one with two `LOUPE_STATE_DIR` folders, run the same runner app, so each start of a runner stops the other's.
+
 ### Fixed
 
 - `expo-open` and `expo-reload` with no probe and a link to the root: a screen that keeps moving shows after about 20 s, with a warning that it didn't keep still. An example is the home screen of a new Expo app, whose glow runs for 4 minutes. Before, loupe opened the link again every 20 s until the animation ended. A link to another route still gives `not_idle`, because there a moving screen can be the wrong screen.

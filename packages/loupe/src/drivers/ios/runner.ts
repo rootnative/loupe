@@ -14,7 +14,11 @@ import { type CommandContext, type ProgressUpdate } from '../../core/context'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { version } from '../../version'
 import { type IosTarget } from '../select'
-import { connectRunner, type RunnerClient } from './runner-client'
+import {
+  connectRunner,
+  type RunnerClient,
+  RunnerStopped,
+} from './runner-client'
 import { findRunner } from './runner-files'
 
 /** A runner with no request for this long stops by itself. */
@@ -377,18 +381,48 @@ export async function ensureRunner(
   }
 }
 
-/** Runs `use` with a connection to the runner, and closes the connection. */
+/**
+ * Runs `use` with a connection to the runner, and closes the connection.
+ * When the runner stops during a request, the error names the likely cause
+ * and the runner's log.
+ */
 export async function withRunner<T>(
   context: CommandContext,
   target: IosTarget,
   use: (client: RunnerClient) => Promise<T>,
+  options: RunnerOptions = {},
 ): Promise<T> {
-  const client = await ensureRunner(context, target)
+  const client = await ensureRunner(context, target, options)
   try {
     return await use(client)
+  } catch (error) {
+    if (error instanceof RunnerStopped) {
+      throw explainStop(context, target, error)
+    }
+    throw error
   } finally {
     client.close()
   }
+}
+
+/**
+ * Two loupe installs on one simulator, or one install with two state
+ * folders, run the same runner app, and each keeps its own record. So each
+ * start of a runner stops the other's app (seen on an iOS 18.6 simulator,
+ * three times in a row). The runner's log says so only seconds after the
+ * stop, so the error names the cause as a likely one.
+ */
+function explainStop(
+  context: CommandContext,
+  target: IosTarget,
+  error: RunnerStopped,
+): LoupeError {
+  const logFile = path.join(stateFolder(context), `runner-${target.udid}.log`)
+  return new LoupeError(
+    'tool_failed',
+    `${error.message} Another loupe that starts its runner on ${target.name} stops this one: another install, or the same one with another LOUPE_STATE_DIR. Run one loupe for each simulator at a time. The runner's log is ${logFile}.`,
+    { cause: error },
+  )
 }
 
 /** Stops the runner of the simulator, when one runs, and removes its record. */

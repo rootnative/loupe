@@ -20,7 +20,14 @@ import {
 } from '../../testing/fake-exec'
 import { version } from '../../version'
 import { type IosTarget } from '../select'
-import { ensureRunner, IDLE_SECONDS, stateFolder, stopRunner } from './runner'
+import { LoupeError } from '../../core/errors'
+import {
+  ensureRunner,
+  IDLE_SECONDS,
+  stateFolder,
+  stopRunner,
+  withRunner,
+} from './runner'
 
 const TARGET: IosTarget = {
   udid: 'AAAAAAAA-0000-4000-8000-000000000001',
@@ -408,6 +415,56 @@ describe('ensureRunner', () => {
       ensureRunner(context, TARGET, { ...FAST, root: path.join(temp, 'none') }),
     ).rejects.toMatchObject({ code: 'tool_missing' })
     expect(starts).toEqual([])
+  })
+})
+
+describe('withRunner', () => {
+  it('names another loupe on the simulator, and the log, when the runner stops during a request', async () => {
+    // Another loupe install that starts its runner on the same simulator
+    // stops this runner's app: no answer, then the connection closes.
+    const { context, starts, logFile } = setup()
+    const result = withRunner(
+      context,
+      TARGET,
+      async (client) => {
+        const started = starts[0]
+        if (started) started.unanswered = 1
+        const pending = client.request({ cmd: 'tree' })
+        setTimeout(() => {
+          for (const socket of sockets.splice(0)) socket.destroy()
+        }, 50)
+        return pending
+      },
+      { ...FAST, root },
+    )
+
+    await expect(result).rejects.toMatchObject({
+      code: 'tool_failed',
+      message: expect.stringContaining(
+        'The iOS runner stopped while it did "tree". The next call starts it again.',
+      ),
+    })
+    await expect(result).rejects.toMatchObject({
+      message: expect.stringContaining(
+        `Another loupe that starts its runner on iPhone 16 Pro stops this one: another install, or the same one with another LOUPE_STATE_DIR. Run one loupe for each simulator at a time. The runner's log is ${logFile}.`,
+      ),
+    })
+  })
+
+  it('gives any other error as it is', async () => {
+    const { context } = setup()
+    const busy = new LoupeError('not_idle', 'The screen moves.')
+
+    await expect(
+      withRunner(
+        context,
+        TARGET,
+        async () => {
+          throw busy
+        },
+        { ...FAST, root },
+      ),
+    ).rejects.toBe(busy)
   })
 })
 

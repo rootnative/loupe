@@ -25,6 +25,11 @@ npx @rootnative/loupe screenshot home.png --device <udid> --app com.apple.spring
 The runner then stays for the next calls, and stops after 10 minutes with
 no call.
 
+Run one loupe for each simulator at a time. Two loupe installs, or one with
+two `LOUPE_STATE_DIR` folders, run the same runner app, so each start of a
+runner stops the other's. The other loupe's call then fails with
+`tool_failed`, and its next call starts its runner again.
+
 ## A slow Mac
 
 On a slow or busy Mac, an iOS command can take minutes, and the progress

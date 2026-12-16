@@ -48,6 +48,19 @@ export interface RunnerClient {
 
 const CONNECT_TIMEOUT_MS = 2000
 
+/**
+ * The runner stopped while it did a request: its connection closed with no
+ * answer. `withRunner` adds the likely cause and the runner's log.
+ */
+export class RunnerStopped extends LoupeError {
+  constructor(cmd: string) {
+    super(
+      'tool_failed',
+      `The iOS runner stopped while it did "${cmd}". The next call starts it again. A touch or a key of this call can have run or not: read the screen before you go on.`,
+    )
+  }
+}
+
 export interface ConnectOptions {
   /** Goes into each request: a runner with a token takes no other. */
   token?: string
@@ -198,12 +211,7 @@ function clientOf(socket: Socket, token?: string): RunnerClient {
   socket.on('error', () => fail('The connection to the iOS runner failed.'))
   socket.on('close', () => {
     const current = settle()
-    current?.reject(
-      new LoupeError(
-        'tool_failed',
-        `The iOS runner stopped while it did "${current.cmd}". The next call starts it again. A touch or a key of this call can have run or not: read the screen before you go on.`,
-      ),
-    )
+    current?.reject(new RunnerStopped(current.cmd))
   })
 
   return {
