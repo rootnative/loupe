@@ -102,8 +102,11 @@ it again. Images and `ui` trees cost the most.
    root link doesn't): then loupe stops Expo Go once and opens the link
    again, and a warning says so. Then give `app` in each call: `host.exp.exponent` on Android,
    `host.exp.Exponent` on iOS. An animation that never stops, or a long
-   one, hides a screen from loupe: `expo-open` then gives `not_idle`. A
-   link to the root can start the animation again, so open another route.
+   one, hides a screen from loupe. With no probe and a link to another
+   route, `expo-open` then gives `not_idle`: render the probe, or open a
+   route with no such animation. With no probe and a link to the root, it
+   takes the moving screen as the app after about 20 s. A warning then
+   says that the screen didn't keep still.
 3. After an edit of the app's code, run `warm`, and compare its `sha256`
    with the one before the edit. The same hash means that Metro didn't see
    the edit. Ask the user to restart Metro with `npx expo start --clear`.

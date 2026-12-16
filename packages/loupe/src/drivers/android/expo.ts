@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { findElement } from '../../core/element'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
+import { routeOfLink } from '../../core/link'
 import { normalRoute, type ProbeReport } from '../../core/probe'
 import { isTransient } from '../../core/wait'
 import {
@@ -28,7 +29,8 @@ const OPEN_AGAIN_MS = 20_000
  * The longest wait for a screen with no probe to keep still in one pass, so
  * a link that Expo Go lost can still come again: on an iOS simulator, one
  * wait took the whole time limit (262 s) on a home screen whose logo moves,
- * after the link to another route was lost. The same holds here.
+ * after the link to another route was lost. The same holds here. A link to
+ * the root can't show another screen, so there one pass is enough.
  */
 const STILL_WINDOW_MS = 20_000
 const READ_INTERVAL = 500
@@ -145,9 +147,11 @@ export async function probeRouteInExpoGo(
  * shows its loading screen or a blank one, which a new open would start
  * again. With the probe, the app shows when the probe does, on the route.
  * With no probe, it shows when the screen has text, a label or a touch,
- * keeps still, and a read after that still finds no Expo Go screen. An
- * "isn't responding" dialog in front gives `app_not_in_front`, which
- * points to `loupe dismiss`.
+ * keeps still, and a read after that still finds no Expo Go screen. With
+ * no probe and a link to the root, a screen with content that keeps moving
+ * for one pass is the app too: another open of the link can only show it
+ * again. An "isn't responding" dialog in front gives `app_not_in_front`,
+ * which points to `loupe dismiss`.
  */
 export async function showInExpoGo(
   target: AndroidTarget,
@@ -162,6 +166,7 @@ export async function showInExpoGo(
   }: ShowOptions,
 ): Promise<ShownInExpoGo> {
   const start = Date.now()
+  const rootLink = routeOfLink(link) === '/'
   const opened = await openUrlAndroid(target, link, EXPO_GO)
   let opens = 1
   let openedAt = start
@@ -245,6 +250,11 @@ export async function showInExpoGo(
             return { opened, opens, reopens, closed, ms: Date.now() - start }
           }
           moving = seen === 'moving'
+          // The home screen of a new Expo app animates a glow for 4
+          // minutes, and each open of its root link only showed it again.
+          if (moving && rootLink) {
+            return { opened, opens, reopens, closed, ms: Date.now() - start }
+          }
           last = moving
             ? "the app with no probe, and its screen didn't keep still"
             : 'the app with no probe, then another screen'

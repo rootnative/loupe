@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { type CommandContext } from '../../core/context'
 import { findElement } from '../../core/element'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
+import { routeOfLink } from '../../core/link'
 import { normalRoute, type ProbeReport } from '../../core/probe'
 import { isNotYet } from '../../core/wait'
 import {
@@ -31,7 +32,8 @@ const OPEN_AGAIN_MS = 20_000
  * The longest wait for a screen with no probe to keep still in one pass,
  * so a link that Expo Go lost can still come again: in M3.12 one wait took
  * the whole time limit (262 s) on the fresh app's home screen, whose logo
- * moves, after the link to another route was lost.
+ * moves, after the link to another route was lost. A link to the root
+ * can't show another screen, so there one pass is enough.
  */
 const STILL_WINDOW_MS = 20_000
 const READ_INTERVAL = 500
@@ -183,7 +185,9 @@ export async function probeInExpoGoIos(
  * round 11), and opens the link again when the app isn't there 20 s after
  * an open. With the probe, the app shows when the probe does, on the
  * route; with no probe, when the screen has content, keeps still, and a
- * read after that still finds no Expo Go screen.
+ * read after that still finds no Expo Go screen. With no probe and a link
+ * to the root, a screen with content that keeps moving for one pass is the
+ * app too: another open of the link can only show it again.
  */
 export async function showInExpoGoIos(
   context: CommandContext,
@@ -201,6 +205,7 @@ export async function showInExpoGoIos(
   }: ShowOptionsIos,
 ): Promise<ShownInExpoGoIos> {
   const start = Date.now()
+  const rootLink = routeOfLink(link) === '/'
   await openLinkIos(context, target, link)
   let opens = 1
   let openedAt = start
@@ -283,6 +288,11 @@ export async function showInExpoGoIos(
           return { opens, reopens, closed, ms: Date.now() - start }
         }
         moving = seen === 'moving'
+        // The home screen of a new Expo app animates a glow for 4 minutes,
+        // and each open of its root link only showed it again (12 opens).
+        if (moving && rootLink) {
+          return { opens, reopens, closed, ms: Date.now() - start }
+        }
         last = moving
           ? "the app with no probe, and its screen didn't keep still"
           : 'the app with no probe, then another screen'

@@ -10,6 +10,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- `expo-open` and `expo-reload` with no probe and a link to the root: a screen that keeps moving shows after about 20 s, with a warning that it didn't keep still. An example is the home screen of a new Expo app, whose glow runs for 4 minutes. Before, loupe opened the link again every 20 s until the animation ended. A link to another route still gives `not_idle`, because there a moving screen can be the wrong screen.
 - `inset` on iOS: a native tab bar passes. UIKit draws the bar's own frame down to the screen edge, under the home indicator, so each app with a native tab bar failed on its first screen. Each item of the bar still counts.
 
 ## [0.0.2] - 2026-12-13

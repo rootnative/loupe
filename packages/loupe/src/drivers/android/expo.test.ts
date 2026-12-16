@@ -229,7 +229,8 @@ describe('showInExpoGo on a busy emulator', () => {
 })
 
 describe('showInExpoGo, an app with no probe whose screen moves', () => {
-  it('waits for still in windows, opens the link again, and gives not_idle at the limit', async () => {
+  /** The app with no probe on an emulator; each screenshot differs. */
+  function movingEmulator() {
     const noProbe = {
       stdout: recordedText('api-36/expo/open/shown.ui-tty.txt').replace(
         "content-desc='loupe:",
@@ -255,6 +256,12 @@ describe('showInExpoGo, an app with no probe whose screen moves', () => {
       if (call.args.includes('screencap')) return frames[frame++ % 2]
       return table(call)
     })
+    const opens = () => calls.filter((call) => call.args.includes('am')).length
+    return { context, opens }
+  }
+
+  it('waits for still in windows, opens the link again, and gives not_idle at the limit', async () => {
+    const { context, opens } = movingEmulator()
     const target = await selectAndroidDevice(context)
 
     await expect(
@@ -272,9 +279,25 @@ describe('showInExpoGo, an app with no probe whose screen moves', () => {
       ),
     })
     // With one wait for the whole limit, loupe opened the link once.
-    expect(
-      calls.filter((call) => call.args.includes('am')).length,
-    ).toBeGreaterThan(1)
+    expect(opens()).toBeGreaterThan(1)
+  }, 30_000)
+
+  it('takes the app after one pass when the link is to the root', async () => {
+    // The home screen of a new Expo app animates a glow for 4 minutes, and
+    // each open of the root link only showed it again.
+    const { context, opens } = movingEmulator()
+    const target = await selectAndroidDevice(context)
+
+    const shown = await showInExpoGo(target, {
+      link: 'exp://127.0.0.1:8081',
+      timeout: 4000,
+      openAgain: 0,
+      stillWindow: 300,
+    })
+
+    expect(shown).toMatchObject({ opens: 1, reopens: [], closed: [] })
+    expect(shown.probe).toBeUndefined()
+    expect(opens()).toBe(1)
   }, 30_000)
 })
 

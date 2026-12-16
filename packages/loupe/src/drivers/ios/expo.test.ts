@@ -314,15 +314,17 @@ describe('showInExpoGoIos', () => {
     })
   })
 
-  it('gives not_idle when an app with no probe keeps moving, and opens the link again on the way', async () => {
-    // M3.12: the fresh app's home screen, whose logo moves, took the whole
-    // time limit in one wait.
-    let opened = 0
+  /**
+   * The app with no probe, whose screen changes at each screenshot, and a
+   * count of each `simctl openurl` of `link`.
+   */
+  function movingApp(link: string) {
+    const opens = { count: 0 }
     const { context } = fakeContext((call) => {
-      if (call.args.join(' ') !== `simctl openurl ${TARGET.udid} ${LINK}`) {
+      if (call.args.join(' ') !== `simctl openurl ${TARGET.udid} ${link}`) {
         return undefined
       }
-      opened += 1
+      opens.count += 1
       return {}
     })
     let shots = 0
@@ -355,6 +357,13 @@ describe('showInExpoGoIos', () => {
       },
       close: () => undefined,
     }
+    return { context, runner, opens }
+  }
+
+  it('gives not_idle when an app with no probe keeps moving, and opens the link again on the way', async () => {
+    // M3.12: the fresh app's home screen, whose logo moves, took the whole
+    // time limit in one wait, after the link to another route was lost.
+    const { context, runner, opens } = movingApp(LINK)
 
     await expect(
       showInExpoGoIos(context, runner, TARGET, {
@@ -367,7 +376,25 @@ describe('showInExpoGoIos', () => {
       code: 'not_idle',
       message: expect.stringContaining('the app has no probe'),
     })
-    expect(opened).toBeGreaterThan(1)
+    expect(opens.count).toBeGreaterThan(1)
+  })
+
+  it('takes a moving app with no probe after one pass when the link is to the root', async () => {
+    // The home screen of a new Expo app animates a glow for 4 minutes, and
+    // each open of the root link only showed it again.
+    const root = 'exp://127.0.0.1:8081'
+    const { context, runner, opens } = movingApp(root)
+
+    const shown = await showInExpoGoIos(context, runner, TARGET, {
+      link: root,
+      ...FAST,
+      timeout: 400,
+      openAgain: 50,
+    })
+
+    expect(shown).toMatchObject({ opens: 1, reopens: [], closed: [] })
+    expect(shown.probe).toBeUndefined()
+    expect(opens.count).toBe(1)
   })
 
   it('gives timeout with the last screen it saw', async () => {
