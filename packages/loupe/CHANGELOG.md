@@ -8,6 +8,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 - `llms.txt` in the package: a short guide to loupe for an LLM, with the setup, the rules for an agent, and a link to each command and each docs page.
 
+### Fixed
+
+- `inset` on iOS: a native tab bar passes. UIKit draws the bar's own frame down to the screen edge, under the home indicator, so each app with a native tab bar failed on its first screen. Each item of the bar still counts.
+
 ## [0.0.2] - 2026-12-13
 
 ### Changed

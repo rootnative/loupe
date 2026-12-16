@@ -408,6 +408,16 @@ export function isOverlay(node: UiNode, screen: ScreenTree): boolean {
 }
 
 /**
+ * True for the tab bar of iOS (UIKit's `UITabBar`). UIKit gives the bar's
+ * own frame the strip under the home indicator, and keeps its items above
+ * it. So the bar fills the bottom inset on purpose, and only its items
+ * tell whether the layout is right.
+ */
+function isTabBar(node: UiNode, screen: ScreenTree): boolean {
+  return screen.platform === 'ios' && node.type === 'tabBar'
+}
+
+/**
  * The overlays with a label and a touch, in tree order, so the top one is
  * last: the scrim of a sheet, or the region that closes a menu. A
  * full-screen touch with no label, such as a wrapper that hides the
@@ -431,7 +441,9 @@ export function labelledOverlays(screen: ScreenTree): UiNode[] {
  * scrolls under the bars on purpose. The bottom edge counts again when the
  * scroll view shows the end of its content (`scrolledToEnd`, iOS only):
  * there nothing scrolls the element out from under the bar. An overlay (`isOverlay`) covers the
- * insets on purpose, so only what it holds counts.
+ * insets on purpose, so only what it holds counts. An iOS tab bar
+ * (`isTabBar`) fills the bottom inset on purpose too, so only its items
+ * count.
  */
 export function checkInset(screen: CheckedScreen): RuleResult {
   const { size } = screen.display
@@ -447,7 +459,8 @@ export function checkInset(screen: CheckedScreen): RuleResult {
     (item): item is Placed & { shown: Rect } =>
       matters(item.node) &&
       item.shown !== null &&
-      !isOverlay(item.node, screen),
+      !isOverlay(item.node, screen) &&
+      !isTabBar(item.node, screen),
   )
 
   const findings = checked.flatMap(

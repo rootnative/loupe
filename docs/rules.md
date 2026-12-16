@@ -19,6 +19,9 @@ bar or the cutout, or outside the safe area.
 - On iOS the rule runs only with the
   [probe](../packages/probe/README.md): with none, it doesn't run, and the
   check fails.
+- On iOS a tab bar's own frame doesn't count. UIKit draws the bar down to
+  the screen edge, and keeps its items above the home indicator. Each item
+  counts.
 
 ## `overflow`
 

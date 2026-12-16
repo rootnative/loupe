@@ -1108,6 +1108,72 @@ describe('an iOS scroll view that hides rows', () => {
   })
 })
 
+describe('an iOS tab bar', () => {
+  // The native tab bar of a new Expo app on an iPhone 16 Pro in portrait:
+  // 402 × 874 pt, bottom inset 34 pt. UIKit gives the bar's own frame the
+  // strip under the home indicator, and keeps its items above it.
+  const iosScreen = (nodes: UiNode[]): CheckedScreen => ({
+    platform: 'ios',
+    display: {
+      orientation: 'portrait',
+      size: { width: 402, height: 874 },
+      pixels: { width: 1206, height: 2622 },
+      scale: 3,
+    },
+    app: 'host.exp.Exponent',
+    nodes,
+    insets: { safeArea: { top: 62, right: 0, bottom: 34, left: 0 } },
+  })
+  const at = (
+    frame: [number, number, number, number],
+    extra: Partial<UiNode> = {},
+  ): UiNode => node(frame, { type: 'other', ...extra })
+  const tabBar = (...items: UiNode[]): UiNode =>
+    at([0, 0, 402, 874], {
+      type: 'application',
+      children: [
+        at([0, 791, 402, 83], {
+          type: 'tabBar',
+          label: 'Tab Bar',
+          children: items,
+        }),
+      ],
+    })
+  const home = at([2, 792, 197, 48], {
+    type: 'button',
+    label: 'Home',
+    clickable: true,
+  })
+
+  it('leaves out the bar, which fills the bottom inset, and checks its items', () => {
+    const explore = at([203, 792, 197, 48], {
+      type: 'button',
+      label: 'Explore',
+      clickable: true,
+    })
+
+    expect(checkInset(iosScreen([tabBar(home, explore)]))).toMatchObject({
+      passed: true,
+      checked: 2,
+      findings: [],
+    })
+  })
+
+  it('still finds an item of the bar that reaches into the bottom inset', () => {
+    const tall = at([203, 792, 197, 70], {
+      type: 'button',
+      label: 'Explore',
+      clickable: true,
+    })
+
+    expect(
+      checkInset(iosScreen([tabBar(home, tall)])).findings.map(
+        (finding) => finding.message,
+      ),
+    ).toEqual(['label "Explore" reaches 22 pt into the bottom inset.'])
+  })
+})
+
 describe('verdictOf', () => {
   const passing: RuleResult = {
     rule: 'inset',
