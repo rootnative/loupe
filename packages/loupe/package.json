@@ -23,7 +23,8 @@
     "layout",
     "testing",
     "ai-agents",
-    "cli"
+    "cli",
+    "mcp"
   ],
   "type": "module",
   "main": "./dist/index.js",
