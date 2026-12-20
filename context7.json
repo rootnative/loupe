@@ -1,0 +1,16 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "url": "https://context7.com/rootnative/loupe",
+  "public_key": "pk_oqlIeDoUdiIjK1KEjhKWv",
+  "projectTitle": "loupe by Root Native",
+  "description": "Layout checks for iOS and Android, built for AI agents. An MCP server and a CLI (@rootnative/loupe) that report element frames, safe areas and cutouts in dp.",
+  "folders": ["docs", "packages"],
+  "excludeFolders": ["fixtures"],
+  "excludeFiles": ["CHANGELOG.md", "CHANGELOG-alpha.md", "llms.txt"],
+  "rules": [
+    "Ask the user before you start an emulator or a simulator, and before you open an app or a link on a device.",
+    "On a real phone and on an iOS simulator, give --app (the app field) in each call.",
+    "Put back what you change: the orientation, the theme and RTL. A sweep puts them back itself.",
+    "Decide pass or fail with check or sweep, not with a screenshot alone."
+  ]
+}
