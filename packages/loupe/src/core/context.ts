@@ -1,3 +1,4 @@
+import { availableParallelism, loadavg } from 'node:os'
 import { LoupeError } from './errors'
 import {
   type Exec,
@@ -5,6 +6,14 @@ import {
   nodeSpawnDetached,
   type SpawnDetached,
 } from './exec'
+
+/** How busy this computer is. */
+export interface HostLoad {
+  /** The load average of the last minute. */
+  average: number
+  /** The number of CPUs that can run at the same time. */
+  cpus: number
+}
 
 /** How far a long command is. `progress` grows with each update. */
 export interface ProgressUpdate {
@@ -44,6 +53,23 @@ export interface CommandContext {
    * it in the result, because the command's own times leave it out.
    */
   runnerStarted?: (ms: number) => void
+  /**
+   * The load of this computer now. An error names a busy computer, because
+   * it makes each device and tool slow. None: loupe doesn't name it.
+   */
+  hostLoad?: () => HostLoad
+}
+
+/** A load average of this many for each CPU makes a computer busy. */
+const BUSY_PER_CPU = 2
+
+/** A sentence that names a busy computer, or undefined for a calm one. */
+export function busyNote(context: CommandContext): string | undefined {
+  const load = context.hostLoad?.()
+  if (!load || load.cpus <= 0 || load.average < BUSY_PER_CPU * load.cpus) {
+    return undefined
+  }
+  return `The load average of this computer is ${Math.round(load.average)}, with ${load.cpus} CPUs. A busy computer makes the devices, the iOS runner and Metro slow.`
 }
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]'])
@@ -74,5 +100,9 @@ export function createContext(): CommandContext {
     env: process.env,
     fetch: localFetch,
     hostPlatform: process.platform,
+    hostLoad: () => ({
+      average: loadavg()[0] ?? 0,
+      cpus: availableParallelism(),
+    }),
   }
 }

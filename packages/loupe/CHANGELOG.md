@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Added
+
+- An error after a call of 1 minute or more gives the time of the call, and the part of it that the start of the iOS runner took. An error after a long call, a `timeout` or a `not_idle` also names a busy computer, with its load average and its CPUs. A busy computer makes the devices, the iOS runner and Metro slow, so the error now shows that cause. On an iOS simulator, a runner start on a busy computer sends a progress note that says so at once.
+
 ## [0.1.0] - 2026-12-21
 
 ### Changed

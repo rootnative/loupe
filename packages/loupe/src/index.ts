@@ -6,7 +6,11 @@ export {
   type Command,
   type Registry,
 } from './core/command'
-export { createContext, type CommandContext } from './core/context'
+export {
+  createContext,
+  type CommandContext,
+  type HostLoad,
+} from './core/context'
 export { type Device, type DeviceState } from './core/device'
 export { type DisplayState, type Orientation } from './core/display'
 export { ERROR_CODES, LoupeError, type ErrorCode } from './core/errors'

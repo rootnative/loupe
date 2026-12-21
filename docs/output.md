@@ -19,7 +19,11 @@ On an iOS simulator, a result can also give `runnerStartMs`: see
 ## The errors
 
 A failed command gives an error `code` and a `message`. The message says
-what to do.
+what to do. After a call of 1 minute or more, the message also gives the
+time of the call, and the part of it that the start of the iOS runner
+took. After a long call, a `timeout` or a `not_idle`, it also names a busy
+computer: one with a load average of 2 or more for each CPU. A busy
+computer makes the devices, the iOS runner and Metro slow.
 
 | Code | What to do |
 | --- | --- |

@@ -389,7 +389,10 @@ tell the user that an opaque modal fits the `modal` presentation better.
 ## Errors
 
 A failed call has an error `code` and a `message`. The message says what
-to do. The codes:
+to do. After a long call, the message gives its time and the part that
+the iOS runner start took. When it names a busy computer (its load
+average), tell the user: a busy computer makes each device slow, so a
+longer `timeout` or a calmer computer can help. The codes:
 
 | Code | What to do |
 |---|---|

@@ -245,6 +245,29 @@ describe('ensureRunner', () => {
     expect(started[0]).toBeGreaterThanOrEqual(0)
   })
 
+  it('names a busy computer in a progress note when the runner starts', async () => {
+    const { context } = setup()
+    const notes: ProgressUpdate[] = []
+
+    ;(
+      await ensureRunner(
+        {
+          ...context,
+          progress: (note) => notes.push(note),
+          hostLoad: () => ({ average: 40, cpus: 8 }),
+        },
+        TARGET,
+        { ...FAST, root },
+      )
+    ).close()
+
+    expect(notes[0]?.message).toBe(
+      'The load average of this computer is 40, with 8 CPUs. A busy computer makes the devices, the iOS runner and Metro slow. So the start of the iOS runner on iPhone 16 Pro can take minutes.',
+    )
+    expect(notes[0]?.progress).toBeGreaterThan(0)
+    expect(notes[0]?.progress).toBeLessThan(1)
+  })
+
   it('connects to the runner of the record, and starts no second one', async () => {
     const { context, starts } = setup()
     ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()

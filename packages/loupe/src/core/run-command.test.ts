@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { fakeContext } from '../testing/fake-exec'
 import { createRegistry, defineCommand, outputJsonSchema } from './command'
@@ -236,5 +236,70 @@ describe('runCommand, a cancelled call', () => {
       ),
     ).toMatchObject({ ok: false, error: { code: 'cancelled' } })
     expect(ran).toBe(false)
+  })
+})
+
+describe('runCommand, a slow failure', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const BUSY = { average: 38.4, cpus: 8 }
+  const CALM = { average: 3, cpus: 8 }
+
+  /** A command that fails with `code` after `ms` and a runner start. */
+  function failing(code: 'timeout' | 'cancelled' | 'tool_failed', ms = 0) {
+    return defineCommand({
+      ...double,
+      name: 'failing',
+      run: (_input, context) => {
+        if (ms > 0) {
+          context.runnerStarted?.(245_000)
+          vi.setSystemTime(Date.now() + ms)
+        }
+        throw new LoupeError(code, 'It failed.')
+      },
+    })
+  }
+
+  async function messageOf(
+    command: ReturnType<typeof failing>,
+    load: { average: number; cpus: number },
+  ) {
+    const { context } = fakeContext(() => undefined)
+    const result = await runCommand(
+      createRegistry([command]),
+      'failing',
+      { value: 1 },
+      { ...context, hostLoad: () => load },
+    )
+    return result.ok ? undefined : result.error.message
+  }
+
+  it('gives the time of a long call, the runner start in it, and a busy computer', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+
+    expect(await messageOf(failing('tool_failed', 312_000), BUSY)).toBe(
+      'It failed. This call ran 312 s, 245 s of it to start the iOS runner. The load average of this computer is 38, with 8 CPUs. A busy computer makes the devices, the iOS runner and Metro slow.',
+    )
+  })
+
+  it('names a busy computer in a quick timeout', async () => {
+    expect(await messageOf(failing('timeout'), BUSY)).toBe(
+      'It failed. The load average of this computer is 38, with 8 CPUs. A busy computer makes the devices, the iOS runner and Metro slow.',
+    )
+  })
+
+  it('adds nothing to a quick failure on a calm computer', async () => {
+    expect(await messageOf(failing('timeout'), CALM)).toBe('It failed.')
+    expect(await messageOf(failing('tool_failed'), BUSY)).toBe('It failed.')
+  })
+
+  it('adds nothing to a cancel', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+
+    expect(await messageOf(failing('cancelled', 312_000), BUSY)).toBe(
+      'It failed.',
+    )
   })
 })

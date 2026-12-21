@@ -10,7 +10,11 @@ import { createServer } from 'node:net'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { type CommandContext, type ProgressUpdate } from '../../core/context'
+import {
+  busyNote,
+  type CommandContext,
+  type ProgressUpdate,
+} from '../../core/context'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { version } from '../../version'
 import { type IosTarget } from '../select'
@@ -461,6 +465,13 @@ async function start(
   }
   if (why !== undefined) {
     context.progress?.(againNote(target, why, startTimeout))
+  }
+  const busy = busyNote(context)
+  if (busy) {
+    context.progress?.({
+      progress: 1 / startTimeout,
+      message: `${busy} So the start of the iOS runner on ${target.name} can take minutes.`,
+    })
   }
 
   const startedAt = Date.now()

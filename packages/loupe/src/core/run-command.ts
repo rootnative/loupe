@@ -1,6 +1,6 @@
 import { type z } from 'zod'
 import { type Registry, resultSchema } from './command'
-import { type CommandContext, createContext } from './context'
+import { busyNote, type CommandContext, createContext } from './context'
 import { type ErrorCode, LoupeError } from './errors'
 
 export interface CommandSuccess<T = unknown> {
@@ -16,6 +16,38 @@ export interface CommandFailure {
 }
 
 export type CommandResult<T = unknown> = CommandSuccess<T> | CommandFailure
+
+/** A failure after a call this long gives the time of the call. */
+const LONG_CALL_MS = 60_000
+
+/**
+ * What a failure adds to its message, so that a slow device or a busy
+ * computer shows as the cause: the time of a long call, with the part that
+ * the start of the iOS runner took, and the load of a busy computer.
+ */
+function slowNotes(
+  context: CommandContext,
+  code: ErrorCode,
+  ms: number,
+  runnerStartMs: number | undefined,
+): string {
+  if (code === 'cancelled') return ''
+  const long = ms >= LONG_CALL_MS
+  const notes: string[] = []
+  if (long) {
+    const seconds = Math.round(ms / 1000)
+    notes.push(
+      runnerStartMs === undefined
+        ? `This call ran ${seconds} s.`
+        : `This call ran ${seconds} s, ${Math.round(runnerStartMs / 1000)} s of it to start the iOS runner.`,
+    )
+  }
+  if (long || code === 'timeout' || code === 'not_idle') {
+    const busy = busyNote(context)
+    if (busy) notes.push(busy)
+  }
+  return notes.map((note) => ` ${note}`).join('')
+}
 
 function describeIssues(error: z.ZodError): string {
   return error.issues
@@ -69,11 +101,16 @@ export async function runCommand(
   }
 
   let raw: unknown
+  const started = Date.now()
   try {
     raw = await command.run(parsedInput.data, timed)
   } catch (error) {
     if (error instanceof LoupeError) {
-      return failure(name, error.code, error.message)
+      return failure(
+        name,
+        error.code,
+        `${error.message}${slowNotes(context, error.code, Date.now() - started, runnerStartMs)}`,
+      )
     }
     return failure(
       name,
