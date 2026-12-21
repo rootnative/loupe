@@ -20,7 +20,9 @@ With more than one device, set `ANDROID_SERIAL`, or let the agent give
 The server loads loupe's code once, when it starts. When that code changes
 on disk after the start, for example after a global install of a new
 version, each tool result says so in an extra text block. Reconnect the
-server to run the new code.
+server to run the new code. On an iOS simulator, the server then starts no
+new runner: a runner that old code starts can wait minutes and fail. A
+runner that already runs still works.
 
 With no version, `npx` runs the newest loupe, or the one in your project's
 dependencies. To stay on one version, give it after the package name:

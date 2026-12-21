@@ -268,6 +268,37 @@ describe('ensureRunner', () => {
     expect(notes[0]?.progress).toBeLessThan(1)
   })
 
+  it('starts no runner from old code, and says to reconnect', async () => {
+    const { context, starts } = setup()
+    const changed =
+      "loupe's code on disk changed after this MCP server started. Reconnect the MCP server to run the new code."
+
+    await expect(
+      ensureRunner({ ...context, codeChanged: () => changed }, TARGET, {
+        ...FAST,
+        root,
+      }),
+    ).rejects.toMatchObject({
+      code: 'tool_failed',
+      message: `loupe didn't start its iOS runner on iPhone 16 Pro: a runner that old code starts can wait minutes and fail. ${changed}`,
+    })
+    expect(starts).toEqual([])
+  })
+
+  it('uses a runner that runs, also from old code', async () => {
+    const { context, starts } = setup()
+    ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()
+
+    const client = await ensureRunner(
+      { ...context, codeChanged: () => 'The code changed.' },
+      TARGET,
+      { ...FAST, root },
+    )
+    client.close()
+
+    expect(starts).toHaveLength(1)
+  })
+
   it('connects to the runner of the record, and starts no second one', async () => {
     const { context, starts } = setup()
     ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()

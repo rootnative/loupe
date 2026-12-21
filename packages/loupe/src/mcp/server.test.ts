@@ -14,7 +14,7 @@ import pkg from '../../package.json'
 import { registry } from '../commands'
 import { createRegistry, defineCommand, type Registry } from '../core/command'
 import { type CommandContext } from '../core/context'
-import { throwIfCancelled } from '../core/errors'
+import { LoupeError, throwIfCancelled } from '../core/errors'
 import { byCommand, fakeContext, missingTool } from '../testing/fake-exec'
 import { recorded } from '../testing/fixtures'
 import {
@@ -170,6 +170,42 @@ describe.each(ERAS)('the MCP server, protocol $protocol', (era) => {
       devices: [{ avd: 'Small_API_30' }],
     })
     expect(result.content).toContainEqual({ type: 'text', text: warning })
+  })
+
+  it('gives the command the warning of changed code, and names it once in an error that has it', async () => {
+    const warning =
+      "loupe's code on disk changed after this MCP server started."
+    const oldCode = defineCommand({
+      name: 'old-code',
+      summary: 'Fails with the warning of changed code',
+      input: z.object({}),
+      output: z.object({}),
+      run: (_input, context) => {
+        throw new LoupeError(
+          'tool_failed',
+          `Stopped. ${context.codeChanged?.()}`,
+        )
+      },
+    })
+    const client = await connect(
+      era,
+      createRegistry([oldCode]),
+      undefined,
+      undefined,
+      () => warning,
+    )
+
+    const result = await client.callTool({ name: 'old-code', arguments: {} })
+
+    expect(result.isError).toBe(true)
+    expect(result.content).toEqual([
+      {
+        type: 'text',
+        text: JSON.stringify({
+          error: { code: 'tool_failed', message: `Stopped. ${warning}` },
+        }),
+      },
+    ])
   })
 
   it('gives a command that fails as a tool error with its code', async () => {

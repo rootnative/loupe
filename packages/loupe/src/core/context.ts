@@ -56,6 +56,12 @@ export interface CommandContext {
    * it makes each device and tool slow. None: loupe doesn't name it.
    */
   hostLoad?: () => HostLoad
+  /**
+   * A warning when loupe's code on disk changed after this process started,
+   * so the call runs the old code: the MCP server sets it. A new iOS runner
+   * doesn't start from old code. None: the code on disk runs.
+   */
+  codeChanged?: () => string | undefined
 }
 
 /** A load average of this many for each CPU makes a computer busy. */

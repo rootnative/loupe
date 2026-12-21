@@ -101,6 +101,7 @@ export function createMcpServer(
     const call: CommandContext = {
       ...context,
       signal: ctx.mcpReq.signal,
+      ...(stale && { codeChanged: stale }),
       ...(token !== undefined && {
         progress: (update: ProgressUpdate) => {
           // Each note of a call must go up. The runner of an iOS simulator
@@ -127,7 +128,10 @@ export function createMcpServer(
       const images = result.ok && registry.get(name)?.images?.(result.data)
       if (images) shown.content.push(...(await imageBlocks(images)))
       const warning = stale?.()
-      if (warning) shown.content.push({ type: 'text', text: warning })
+      // An error that already names the old code needs no second note.
+      if (warning && (result.ok || !result.error.message.includes(warning))) {
+        shown.content.push({ type: 'text', text: warning })
+      }
       return shown
     })
     return server.projectCallToolResult(output, tool.outputSchema)

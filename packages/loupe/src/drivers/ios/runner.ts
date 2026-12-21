@@ -586,6 +586,13 @@ export async function ensureRunner(
   } else {
     why = found.why
   }
+  const changed = context.codeChanged?.()
+  if (changed) {
+    throw new LoupeError(
+      'tool_failed',
+      `loupe didn't start its iOS runner on ${target.name}: a runner that old code starts can wait minutes and fail. ${changed}`,
+    )
+  }
   try {
     return await start(context, target, folder, recordFile, options, why)
   } catch (error) {
