@@ -111,9 +111,10 @@ else the same label, else the same text. When views with different
 element's. The probe measures a view only where a read gives its frame at
 once: in the New Architecture and on the web. In the old architecture,
 views with one name and different `hitSlop`s give loupe a warning, not a
-finding: give each one its own `testID`. The probe reads the views after each of its renders, and
-200 ms after React changes the app's views. So a view that shows later on
-the same route, such as an item of a menu that opens, is in the report a
+finding: give each one its own `testID`. The probe reads the views when
+the route, the theme, the safe area or the window changes, and 200 ms
+after React changes the app's views. So a view that shows later on the
+same route, such as an item of a menu that opens, is in the report a
 moment after it shows.
 
 Screen readers skip the view: TalkBack and VoiceOver don't read it.

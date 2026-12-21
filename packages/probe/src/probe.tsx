@@ -112,9 +112,19 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
     setViews(next)
   }, [])
 
-  // After each render of the probe, so the views of a new route are in the
-  // tree at once.
-  useEffect(refresh)
+  // After a render that can show other views, so the views of a new route
+  // are in the tree at once. Not after the render of its own `setViews`:
+  // while a scroll moves the views, each read differs, and that loop ran
+  // until React stopped it with "Maximum update depth exceeded".
+  useEffect(refresh, [
+    refresh,
+    route,
+    appScheme,
+    colorScheme,
+    insets,
+    width,
+    height,
+  ])
 
   // After each commit of the app: a view that mounts later on the same
   // route, such as a sheet or a menu, doesn't render the probe.

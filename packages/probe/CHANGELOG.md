@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- On a screen whose views move, such as during a scroll, the probe read the views again after each of its own updates. React stopped that loop with "Maximum update depth exceeded", and its red error toast covered the bottom of the app, where a screenshot and a check saw it as part of the app. The probe now reads the views when the route, the theme, the safe area or the window changes, and 200 ms after each change of the app's views.
+
 ## [0.1.0] - 2026-12-21
 
 No change in the probe. It has the version of loupe, because the two packages release together.
