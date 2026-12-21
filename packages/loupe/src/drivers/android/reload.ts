@@ -14,6 +14,7 @@ import {
 } from './parse'
 import { readAndroidUi } from './ui'
 import { waitStillAndroid } from './wait'
+import { startingUser } from './user'
 
 export interface ReloadInput {
   app: string
@@ -55,9 +56,12 @@ export async function launchAndroid(
   ])
   const component = parseResolvedActivity(resolved.stdout.toString('utf8'))
   if (!component) {
-    throw new LoupeError(
-      'no_handler',
-      `${app} has no launcher activity on ${target.serial}. Check that the app is installed.`,
+    throw (
+      (await startingUser(target)) ??
+      new LoupeError(
+        'no_handler',
+        `${app} has no launcher activity on ${target.serial}. Check that the app is installed.`,
+      )
     )
   }
   const result = await target.adb.result([

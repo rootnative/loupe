@@ -33,7 +33,8 @@ export function focusOn(level: 30 | 36, title: string): FakeRun {
 /**
  * An emulator with Expo Go, and the probe app's Metro. Each `input` call and
  * each force-stop succeeds, and `pidof` finds no Expo Go after it. Each `am
- * start` gives `start`: a warm start by default.
+ * start` gives `start`: a warm start by default. The user of the device
+ * runs, unless `runs` gives another `am get-started-user-state 0`.
  */
 export function expoEmulator(
   level: 30 | 36,
@@ -59,11 +60,18 @@ export function expoEmulator(
     [`${ADB} exec-out uiautomator dump /dev/tty`]: dumps,
     [`${ADB} exec-out screencap -p`]: { stdout: pngHeader(1080, 2400) },
     [`${ADB} shell pidof host.exp.exponent`]: { code: 1 },
+    [`${ADB} shell am get-started-user-state 0`]: {
+      stdout: 'RUNNING_UNLOCKED\n',
+    },
     ...runs,
   })
   const { context, calls } = fakeContext((call) => {
     if (call.args.includes('force-stop')) return {}
-    if (call.args.includes('am')) return start
+    if (
+      call.args.includes('am') &&
+      !call.args.includes('get-started-user-state')
+    )
+      return start
     if (call.args.includes('input')) return {}
     return table(call)
   })

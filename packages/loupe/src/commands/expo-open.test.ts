@@ -233,6 +233,27 @@ describe('expo-open', () => {
     expect(requests).toEqual([])
   })
 
+  it("gives device_unavailable, not no_handler, while the device's user still starts", async () => {
+    const { context, requests } = emulator(36, [], {
+      [`${ADB} shell pm path host.exp.exponent`]: {
+        code: 20,
+        stderr: "cmd: Can't find service: package\n",
+      },
+      [`${ADB} shell am get-started-user-state 0`]: { stdout: 'BOOTING\n' },
+    })
+
+    const result = await runCommand(registry, 'expo-open', {}, context)
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'device_unavailable',
+        message: expect.stringContaining('its user is BOOTING'),
+      },
+    })
+    expect(requests).toEqual([])
+  })
+
   it('points to loupe dismiss when a dialog of another app is in front', async () => {
     const { context } = emulator(36, [], {
       [`${ADB} shell dumpsys window displays`]: focusOn(

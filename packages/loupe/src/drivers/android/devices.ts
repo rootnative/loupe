@@ -14,6 +14,7 @@ import {
   parseGetprop,
 } from './parse'
 import { createSdkTool, EMULATOR, type SdkTool } from './sdk-tool'
+import { readUserState } from './user'
 
 /** Android 11. The insets format of `dumpsys` that loupe reads starts here. */
 export const MIN_API_LEVEL = 30
@@ -123,6 +124,11 @@ async function describeEntry(
   }
 
   const propValues = valueOf(props)
+  const booted = propValues !== undefined && isBooted(propValues)
+  // After the boot, Android still starts the user, and until it's unlocked
+  // it opens only a few system apps: no Expo Go, no Chrome.
+  const user = booted ? await readUserState(adb.forDevice(serial)) : undefined
+  const starting = user !== undefined && user !== 'RUNNING_UNLOCKED'
   return {
     device: {
       platform: 'android',
@@ -130,8 +136,8 @@ async function describeEntry(
       serial,
       avd: valueOf(avd),
       model: propValues?.['ro.product.model'] ?? entry.fields.model,
-      state: propValues && !isBooted(propValues) ? 'booting' : state,
-      detail,
+      state: (propValues && !booted) || starting ? 'booting' : state,
+      detail: starting ? `user ${user}` : detail,
       apiLevel: propValues && apiLevelOf(propValues),
     },
     warnings,

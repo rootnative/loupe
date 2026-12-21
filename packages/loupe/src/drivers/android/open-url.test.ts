@@ -80,6 +80,42 @@ describe('openUrlAndroid', () => {
     },
   )
 
+  it('gives device_unavailable, not no_handler, while the user still starts', async () => {
+    const { target } = emulator(36, {
+      [`${VIEW} 'exp://127.0.0.1:8081' -p host.exp.exponent`]: recorded(
+        'api-36/extra/am-start-no-handler.txt',
+      ),
+      [`${ADB} shell am get-started-user-state 0`]: { stdout: 'BOOTING\n' },
+    })
+
+    await expect(
+      openUrlAndroid(
+        await target(),
+        'exp://127.0.0.1:8081',
+        'host.exp.exponent',
+      ),
+    ).rejects.toMatchObject({
+      code: 'device_unavailable',
+      message:
+        'emulator-5554 has booted, but its user is BOOTING, not RUNNING_UNLOCKED. Until then, Android opens only a few system apps. Wait until the start ends, or unlock the device once, then try again.',
+    })
+  })
+
+  it('gives no_handler when the user runs', async () => {
+    const { target } = emulator(36, {
+      [`${VIEW} 'loupe-fixture://nothing'`]: recorded(
+        'api-36/extra/am-start-no-handler.txt',
+      ),
+      [`${ADB} shell am get-started-user-state 0`]: {
+        stdout: 'RUNNING_UNLOCKED\n',
+      },
+    })
+
+    await expect(
+      openUrlAndroid(await target(), 'loupe-fixture://nothing'),
+    ).rejects.toMatchObject({ code: 'no_handler' })
+  })
+
   it('opens the link only in the app, and quotes the link', async () => {
     const url = 'exp://192.168.1.5:8081/--/settings?tab=a&b=1'
     const { calls, target } = emulator(36, {

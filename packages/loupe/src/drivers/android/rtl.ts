@@ -2,6 +2,7 @@ import { LoupeError } from '../../core/errors'
 import { type ExecResult } from '../../core/exec'
 import { shellQuote } from './adb'
 import { type AndroidTarget } from './devices'
+import { startingUser } from './user'
 
 /**
  * The shared preferences of React Native's I18nUtil, in the app's data
@@ -63,9 +64,12 @@ async function runAs(
     )
   }
   if (/unknown package/i.test(output)) {
-    throw new LoupeError(
-      'no_handler',
-      `${app} isn't installed on ${target.serial}.`,
+    throw (
+      (await startingUser(target)) ??
+      new LoupeError(
+        'no_handler',
+        `${app} isn't installed on ${target.serial}.`,
+      )
     )
   }
   return result

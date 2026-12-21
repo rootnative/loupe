@@ -21,6 +21,7 @@ import { notRespondingPackage } from './parse'
 import { tapAndroid } from './touch'
 import { type AndroidUi, readAndroidUi } from './ui'
 import { waitStillAndroid } from './wait'
+import { startingUser } from './user'
 
 // After a force-stop, the launcher stayed in front once after the link,
 // and a second open 20 s later showed the app (round 10, API 35).
@@ -44,9 +45,12 @@ export async function readExpoGoVersion(
     installed.code !== 0 ||
     !installed.stdout.toString('utf8').includes('package:')
   ) {
-    throw new LoupeError(
-      'no_handler',
-      `Expo Go isn't on ${target.serial}. Ask the user to install it: press "a" in "npx expo start", and the Expo CLI installs the Expo Go of the app's SDK.`,
+    throw (
+      (await startingUser(target)) ??
+      new LoupeError(
+        'no_handler',
+        `Expo Go isn't on ${target.serial}. Ask the user to install it: press "a" in "npx expo start", and the Expo CLI installs the Expo Go of the app's SDK.`,
+      )
     )
   }
   const dump = await target.adb.text(['shell', 'dumpsys', 'package', EXPO_GO])

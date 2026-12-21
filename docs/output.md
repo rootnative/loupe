@@ -29,7 +29,7 @@ computer makes the devices, the iOS runner and Metro slow.
 | --- | --- |
 | `no_device` | Start an emulator or a simulator, or connect an Android phone. |
 | `device_ambiguous` | More than one device is ready. Run `devices`, then give `--device`. |
-| `device_unavailable` | The device is offline, not authorized, or still booting. Wait, then try again. |
+| `device_unavailable` | The device is offline, not authorized, or still booting. On Android, also when the boot ended but the user still starts: until then, Android opens only a few system apps. Wait, then try again. |
 | `tool_missing` | loupe can't find adb, Xcode's `xcrun`, or its iOS runner. The message names which. For adb, set `ANDROID_HOME`. For `xcrun`, install Xcode. |
 | `tool_failed` | adb or Metro failed. Read the message: for a bundle, it gives Metro's error. |
 | `app_not_in_front` | Another app or a dialog is in front. Run `dismiss` for a dialog or a sheet, or `foreground` for the app. When the message says that the app stopped, it can have crashed: read the simulator's or the device's log, then open the app again. |

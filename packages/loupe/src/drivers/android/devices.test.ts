@@ -170,6 +170,47 @@ describe('listAndroidDevices', () => {
     })
   })
 
+  it('marks a booted emulator whose user still starts, with the state', async () => {
+    const { context } = fakeContext(
+      byCommand({
+        'adb devices -l': adbDevices(READY_EMULATOR),
+        'adb -s emulator-5554 emu avd name': avdName('Pixel_8_API_34'),
+        'adb -s emulator-5554 shell getprop': EMULATOR_34,
+        'adb -s emulator-5554 shell am get-started-user-state 0': {
+          stdout: 'RUNNING_LOCKED\n',
+        },
+        'emulator -list-avds': AVDS,
+      }),
+    )
+
+    const { devices } = await listAndroidDevices(context)
+
+    expect(devices[0]).toMatchObject({
+      serial: 'emulator-5554',
+      state: 'booting',
+      detail: 'user RUNNING_LOCKED',
+    })
+  })
+
+  it('takes a booted emulator whose user runs as ready', async () => {
+    const { context } = fakeContext(
+      byCommand({
+        'adb devices -l': adbDevices(READY_EMULATOR),
+        'adb -s emulator-5554 emu avd name': avdName('Pixel_8_API_34'),
+        'adb -s emulator-5554 shell getprop': EMULATOR_34,
+        'adb -s emulator-5554 shell am get-started-user-state 0': {
+          stdout: 'RUNNING_UNLOCKED\n',
+        },
+        'emulator -list-avds': AVDS,
+      }),
+    )
+
+    const { devices } = await listAndroidDevices(context)
+
+    expect(devices[0]).toMatchObject({ state: 'ready' })
+    expect(devices[0]?.detail).toBeUndefined()
+  })
+
   it('warns when one device or the emulator tool fails, and lists the rest', async () => {
     const { context } = fakeContext(
       byCommand({

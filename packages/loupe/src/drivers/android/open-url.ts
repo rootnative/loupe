@@ -4,6 +4,7 @@ import { shellQuote } from './adb'
 import { CHROME, chromeFloorWarning, readChromeVersion } from './chrome'
 import { type AndroidTarget } from './devices'
 import { type AmStart, parseAmStart } from './parse'
+import { startingUser } from './user'
 
 /**
  * The extra that names the app that sends a web link. Chrome opens each
@@ -127,11 +128,14 @@ export async function openUrlAndroid(
   const start = parseAmStart(text)
 
   if (start.unresolved) {
-    throw new LoupeError(
-      'no_handler',
-      app
-        ? `${app} doesn't open ${url} on ${target.serial}.`
-        : `No app on ${target.serial} opens ${url}.`,
+    throw (
+      (await startingUser(target)) ??
+      new LoupeError(
+        'no_handler',
+        app
+          ? `${app} doesn't open ${url} on ${target.serial}.`
+          : `No app on ${target.serial} opens ${url}.`,
+      )
     )
   }
   const late = checkAmStart(target, start, text, result.code)

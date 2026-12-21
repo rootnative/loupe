@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Fixed
+
+- Android: right after a boot, Android still starts the user, and until then it opens only a few system apps. `expo-open`, `expo-reload`, `open-url`, `reload` and `rtl` gave `no_handler` then, and told you to install Expo Go or the app, which was there. They now give `device_unavailable` with the state of the user. `devices` shows such a device as `booting`, with the user's state in `detail`.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added

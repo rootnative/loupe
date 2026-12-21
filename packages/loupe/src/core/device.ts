@@ -40,7 +40,7 @@ export const deviceSchema = z.object({
     .string()
     .optional()
     .describe(
-      'What adb or simctl reports, for the states "no-permissions" and "other".',
+      'What adb or simctl reports, for the states "no-permissions" and "other". For an Android device that is "booting" after its boot ended: the state of its user, for example "user RUNNING_LOCKED".',
     ),
   apiLevel: z
     .number()

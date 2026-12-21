@@ -398,7 +398,7 @@ longer `timeout` or a calmer computer can help. The codes:
 |---|---|
 | `no_device` | Ask the user to start an emulator or a simulator, or to connect an Android phone. |
 | `device_ambiguous` | Run `devices`, then give `device`. |
-| `device_unavailable` | The device is offline, not authorized, or still booting. Wait, or ask the user. |
+| `device_unavailable` | The device is offline, not authorized, or still booting; on Android, also while its user still starts after the boot. Wait, or ask the user. |
 | `tool_missing` | loupe can't find adb, Xcode's `xcrun`, or its iOS runner. The message names which. For adb, ask the user to set `ANDROID_HOME`. For `xcrun`, ask the user to install Xcode. |
 | `tool_failed` | adb or Metro failed. Read the message: for a bundle, it gives Metro's error. |
 | `app_not_in_front` | Another app or a dialog is in front. Run `dismiss` for a dialog or a sheet, or `foreground` for the app. When the message says that the app stopped, it can have crashed: don't try the same call again; read the simulator's or the device's log, then open the app again. |
