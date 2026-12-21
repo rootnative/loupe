@@ -28,6 +28,13 @@ export const IDLE_SECONDS = 600
 const START_TIMEOUT_MS = 600_000
 const POLL_MS = 500
 const NOTE_EVERY_MS = 10_000
+const PROCESS_CHECK_MS = 5000
+
+/**
+ * The shortest wait for the app that a call gets after a runner start that
+ * took most of its timeout: one more read can find the app already there.
+ */
+const LAST_LOOK_MS = 1000
 
 /** What a later call needs to find the runner of one simulator again. */
 interface RunnerRecord {
@@ -37,11 +44,27 @@ interface RunnerRecord {
   pid: number
   /** The loupe that started it: another version starts its own runner. */
   version: string
+  /**
+   * Set until the runner answers: when xcodebuild started, in ms since
+   * 1970. A start that runs past the timeout of its call goes on, and the
+   * next call waits for it.
+   */
+  startedAt?: number
 }
 
 export interface RunnerOptions {
   /** Milliseconds to wait for a new runner to answer. Default: 600 000. */
   startTimeout?: number
+  /**
+   * When the call must end, in ms since 1970. A new start that runs past
+   * it goes on after the call. None: the start waits up to `startTimeout`.
+   */
+  deadline?: number
+  /**
+   * Milliseconds between two checks that the xcodebuild of a start that an
+   * earlier call began still runs. Default: 5000.
+   */
+  processCheck?: number
   /** Milliseconds between two tries to connect. Default: 500. */
   poll?: number
   /** Milliseconds between two progress notes while a new runner starts. Default: 10 000. */
@@ -63,6 +86,10 @@ export function stateFolder({ env }: CommandContext): string {
     env.LOUPE_STATE_DIR ??
     path.join(env.HOME ?? homedir(), 'Library', 'Caches', 'loupe')
   )
+}
+
+function writeRecord(file: string, record: RunnerRecord): void {
+  writeFileSync(file, `${JSON.stringify(record)}\n`, { mode: 0o600 })
 }
 
 function readRecord(file: string): RunnerRecord | undefined {
@@ -116,45 +143,107 @@ function derivedFolder(folder: string, udid: string): string {
 }
 
 /**
- * Stops the xcodebuild of an old runner, when it still runs. A pid can go to
+ * True when the pid runs the xcodebuild of this runner. A pid can go to
  * another process after its own ends, even to another xcodebuild, so loupe
- * stops it only when its arguments hold this runner's derived data folder.
- * Else two runners can run for one simulator. loupe reads the arguments
- * only for this test, and keeps no copy.
+ * takes it only when its arguments hold this runner's derived data folder.
+ * loupe reads the arguments only for this test, and keeps no copy.
+ */
+async function runsRunner(
+  context: CommandContext,
+  pid: number,
+  derived: string,
+): Promise<boolean> {
+  try {
+    const ps = await context.exec('ps', ['-p', String(pid), '-o', 'args='])
+    const args = ps.stdout.toString()
+    return (
+      ps.code === 0 &&
+      args.includes('test-without-building') &&
+      args.includes(derived)
+    )
+  } catch {
+    // ps missing, or slow.
+    return false
+  }
+}
+
+/**
+ * Stops the xcodebuild of an old runner, when it still runs. Else two
+ * runners can run for one simulator.
  */
 async function stopOldRun(
   context: CommandContext,
   pid: number,
   derived: string,
 ) {
+  if (!(await runsRunner(context, pid, derived))) return
   try {
-    const ps = await context.exec('ps', ['-p', String(pid), '-o', 'args='])
-    const args = ps.stdout.toString()
-    if (
-      ps.code !== 0 ||
-      !args.includes('test-without-building') ||
-      !args.includes(derived)
-    ) {
-      return
-    }
     await context.exec('kill', [String(pid)])
   } catch {
-    // ps or kill missing, or slow: the start goes on.
+    // kill missing, or slow: the start goes on.
   }
 }
 
-/** The runner of the record, or why loupe starts a new one. */
+/** A start of the runner that didn't answer yet. */
+interface Starting {
+  record: RunnerRecord & { startedAt: number }
+  logFile: string
+  /**
+   * Undefined while xcodebuild runs. After it ends: how, as a part of a
+   * sentence (" with 65"), or "" when loupe can't tell.
+   */
+  ended(): Promise<string | undefined>
+  stop(): Promise<void>
+}
+
+/** The start that an earlier call began, for this call to wait for. */
+function startedBefore(
+  context: CommandContext,
+  record: RunnerRecord & { startedAt: number },
+  folder: string,
+  { processCheck = PROCESS_CHECK_MS }: RunnerOptions,
+): Starting {
+  const derived = derivedFolder(folder, record.udid)
+  let checked = Date.now()
+  return {
+    record,
+    logFile: path.join(folder, `runner-${record.udid}.log`),
+    async ended() {
+      if (Date.now() - checked < processCheck) return undefined
+      checked = Date.now()
+      return (await runsRunner(context, record.pid, derived)) ? undefined : ''
+    },
+    stop: () => stopOldRun(context, record.pid, derived),
+  }
+}
+
+/** The runner of the record, a start to wait for, or why loupe starts a new one. */
 type Found =
-  { client: RunnerClient } | { client?: undefined; why: string | undefined }
+  | { client: RunnerClient; starting?: undefined }
+  | { client?: undefined; starting: Starting }
+  | { client?: undefined; starting?: undefined; why: string | undefined }
 
 /** The runner of the record, when it still answers to its token. */
 async function running(
   context: CommandContext,
   record: RunnerRecord | undefined,
-  derived: string,
-  { ping = PING_MS, slowPing = SLOW_PING_MS }: RunnerOptions,
+  folder: string,
+  recordFile: string,
+  options: RunnerOptions,
 ): Promise<Found> {
   if (!record) return { why: undefined }
+  const { startedAt } = record
+  if (startedAt !== undefined && record.version === version) {
+    return startToWaitFor(
+      context,
+      { ...record, startedAt },
+      folder,
+      recordFile,
+      options,
+    )
+  }
+  const { ping = PING_MS, slowPing = SLOW_PING_MS } = options
+  const derived = derivedFolder(folder, record.udid)
   const connect = () => connectRunner(record.port, { token: record.token })
   let client = await connect()
   let why: string
@@ -176,6 +265,39 @@ async function running(
   }
   await stopOldRun(context, record.pid, derived)
   return { why }
+}
+
+/**
+ * The record of a start that an earlier call began: its runner when it
+ * answers now, the start while its xcodebuild still runs, else why loupe
+ * starts a new one.
+ */
+async function startToWaitFor(
+  context: CommandContext,
+  record: RunnerRecord & { startedAt: number },
+  folder: string,
+  recordFile: string,
+  options: RunnerOptions,
+): Promise<Found> {
+  const { startTimeout = START_TIMEOUT_MS, ping = PING_MS } = options
+  const client = await connectRunner(record.port, { token: record.token })
+  if (client && (await answers(client, ping))) {
+    const { startedAt: _startedAt, ...ready } = record
+    writeRecord(recordFile, ready)
+    return { client }
+  }
+  client?.close()
+  const derived = derivedFolder(folder, record.udid)
+  const young = Date.now() - record.startedAt < startTimeout
+  if (young && (await runsRunner(context, record.pid, derived))) {
+    return { starting: startedBefore(context, record, folder, options) }
+  }
+  await stopOldRun(context, record.pid, derived)
+  return {
+    why: young
+      ? 'the start before ended before the runner answered'
+      : `the start before didn't answer in ${Math.round(startTimeout / 1000)} s`,
+  }
 }
 
 /**
@@ -225,19 +347,103 @@ class RunnerEndedEarly extends LoupeError {
   }
 }
 
+/** The first note of a call that waits for the start of an earlier call. */
+function waitNote(
+  target: IosTarget,
+  ms: number,
+  limit: number,
+): ProgressUpdate {
+  return {
+    progress: Math.max(ms, 1) / limit,
+    message: `The iOS runner that an earlier call started still starts on ${target.name}: ${Math.round(ms / 1000)} s so far. loupe waits for it.`,
+  }
+}
+
+/**
+ * Waits until the runner of the start answers, and keeps its record. At
+ * `startTimeout` it stops xcodebuild. At the call's `deadline` it gives
+ * `timeout` and lets the start go on, with its record, for the next call.
+ */
+async function waitForStart(
+  context: CommandContext,
+  target: IosTarget,
+  recordFile: string,
+  starting: Starting,
+  {
+    startTimeout = START_TIMEOUT_MS,
+    poll = POLL_MS,
+    noteEvery = NOTE_EVERY_MS,
+    deadline,
+  }: RunnerOptions,
+): Promise<RunnerClient> {
+  const { record, logFile } = starting
+  const giveUp = async () => {
+    await starting.stop()
+    rmSync(recordFile, { force: true })
+  }
+  const waited = Date.now()
+  let noted = waited
+  for (;;) {
+    if (context.signal?.aborted) {
+      await giveUp()
+      throwIfCancelled(context.signal)
+    }
+    if (Date.now() - noted >= noteEvery) {
+      noted = Date.now()
+      context.progress?.(
+        startNote(target, noted - record.startedAt, startTimeout),
+      )
+    }
+    const ended = await starting.ended()
+    if (ended !== undefined) {
+      rmSync(recordFile, { force: true })
+      throw new RunnerEndedEarly(
+        `xcodebuild ended${ended} before the iOS runner answered on ${target.name}. Its log is ${logFile}.`,
+      )
+    }
+    const client = await connectRunner(record.port, {
+      token: record.token,
+      timeout: poll,
+    })
+    if (client) {
+      if (await answers(client)) {
+        const { startedAt, ...ready } = record
+        writeRecord(recordFile, ready)
+        context.progress?.(
+          startedNote(target, Date.now() - startedAt, startTimeout),
+        )
+        context.runnerStarted?.(Date.now() - waited)
+        return client
+      }
+      client.close()
+    }
+    const ms = Date.now() - record.startedAt
+    if (ms >= startTimeout) {
+      await giveUp()
+      throw new LoupeError(
+        'timeout',
+        `The iOS runner didn't answer on ${target.name} in ${Math.round(startTimeout / 1000)} s, so loupe stopped it. Its log is ${logFile}.`,
+      )
+    }
+    if (deadline !== undefined && Date.now() >= deadline) {
+      throw new LoupeError(
+        'timeout',
+        `The iOS runner still starts on ${target.name}: ${Math.round(ms / 1000)} s so far, and the timeout of this call ran out. The start goes on: call again, and loupe waits for the same runner. A first start can take minutes on a busy Mac. Its log is ${logFile}.`,
+      )
+    }
+    await sleep(poll)
+  }
+}
+
 async function start(
   context: CommandContext,
   target: IosTarget,
   folder: string,
   recordFile: string,
-  {
-    startTimeout = START_TIMEOUT_MS,
-    poll = POLL_MS,
-    noteEvery = NOTE_EVERY_MS,
-    root,
-  }: RunnerOptions,
+  options: RunnerOptions,
   why?: string,
 ): Promise<RunnerClient> {
+  const { startTimeout = START_TIMEOUT_MS, root } = options
   const xctestrun = findRunner(root)
   const port = await freePort()
   const token = randomBytes(16).toString('hex')
@@ -256,6 +462,7 @@ async function start(
     context.progress?.(againNote(target, why, startTimeout))
   }
 
+  const startedAt = Date.now()
   let run
   try {
     run = await context.spawnDetached(
@@ -290,51 +497,30 @@ async function start(
     throw error
   }
 
-  const started = Date.now()
-  let noted = started
-  while (Date.now() - started < startTimeout) {
-    try {
-      throwIfCancelled(context.signal)
-    } catch (error) {
-      run.kill()
-      throw error
-    }
-    if (Date.now() - noted >= noteEvery) {
-      noted = Date.now()
-      context.progress?.(startNote(target, noted - started, startTimeout))
-    }
-    const exit = run.exitCode()
-    if (exit !== undefined) {
-      throw new RunnerEndedEarly(
-        `xcodebuild ended with ${exit ?? 'a signal'} before the iOS runner answered on ${target.name}. Its log is ${logFile}.`,
-      )
-    }
-    const client = await connectRunner(port, { token, timeout: poll })
-    if (client) {
-      if (await answers(client)) {
-        const record: RunnerRecord = {
-          udid: target.udid,
-          port,
-          token,
-          pid: run.pid,
-          version,
-        }
-        writeFileSync(recordFile, `${JSON.stringify(record)}\n`, {
-          mode: 0o600,
-        })
-        const ms = Date.now() - started
-        context.progress?.(startedNote(target, ms, startTimeout))
-        context.runnerStarted?.(ms)
-        return client
-      }
-      client.close()
-    }
-    await sleep(poll)
+  const record = {
+    udid: target.udid,
+    port,
+    token,
+    pid: run.pid,
+    version,
+    startedAt,
   }
-  run.kill()
-  throw new LoupeError(
-    'timeout',
-    `The iOS runner didn't answer on ${target.name} in ${Math.round(startTimeout / 1000)} s, so loupe stopped it. Its log is ${logFile}.`,
+  writeRecord(recordFile, record)
+  const xcodebuild = run
+  return waitForStart(
+    context,
+    target,
+    recordFile,
+    {
+      record,
+      logFile,
+      ended: async () => {
+        const exit = xcodebuild.exitCode()
+        return exit === undefined ? undefined : ` with ${exit ?? 'a signal'}`
+      },
+      stop: async () => xcodebuild.kill(),
+    },
+    options,
   )
 }
 
@@ -345,7 +531,8 @@ async function start(
  * it. The runner stays after the command, and each later call connects to
  * it through the record. It stops by itself after `IDLE_SECONDS` with no
  * request, and when the simulator stops. Close the client after the
- * command; the runner stays.
+ * command; the runner stays. A start that runs past the `deadline` of its
+ * call goes on, and the next call waits for that start.
  */
 export async function ensureRunner(
   context: CommandContext,
@@ -357,12 +544,38 @@ export async function ensureRunner(
   const found = await running(
     context,
     readRecord(recordFile),
-    derivedFolder(folder, target.udid),
+    folder,
+    recordFile,
     options,
   )
   if (found.client) return found.client
+  let why: string | undefined
+  if (found.starting) {
+    const { startTimeout = START_TIMEOUT_MS } = options
+    context.progress?.(
+      waitNote(
+        target,
+        Date.now() - found.starting.record.startedAt,
+        startTimeout,
+      ),
+    )
+    try {
+      return await waitForStart(
+        context,
+        target,
+        recordFile,
+        found.starting,
+        options,
+      )
+    } catch (error) {
+      if (!(error instanceof RunnerEndedEarly)) throw error
+      why = 'the start before ended before the runner answered'
+    }
+  } else {
+    why = found.why
+  }
   try {
-    return await start(context, target, folder, recordFile, options, found.why)
+    return await start(context, target, folder, recordFile, options, why)
   } catch (error) {
     if (!(error instanceof RunnerEndedEarly)) throw error
     // In a long session the runner can stop, and xcodebuild can then end
@@ -381,23 +594,75 @@ export async function ensureRunner(
   }
 }
 
+export interface WithRunnerOptions extends RunnerOptions {
+  /**
+   * The timeout of the call in ms, when a new start of the runner counts
+   * in it: the start waits this long at most, then goes on after the call.
+   */
+  limit?: number
+}
+
+/**
+ * The time in ms that is left of a call's `timeout` for its wait, after a
+ * runner start of `startMs` in the same call: at least one more look.
+ */
+export function waitLeft(timeout: number, startMs: number): number {
+  if (startMs <= 0) return timeout
+  return Math.max(timeout - startMs, Math.min(LAST_LOOK_MS, timeout))
+}
+
+/** The error of a wait that a runner start made short, with that cause. */
+function shortWait(
+  error: LoupeError,
+  startMs: number,
+  limit: number,
+): LoupeError {
+  return new LoupeError(
+    error.code,
+    `${error.message} The iOS runner start took ${Math.round(startMs / 1000)} s of the ${Math.round(limit / 1000)} s timeout of this call. The runner runs now, so the next call has the whole timeout.`,
+    { cause: error, transient: error.transient, stopped: error.stopped },
+  )
+}
+
 /**
  * Runs `use` with a connection to the runner, and closes the connection.
- * When the runner stops during a request, the error names the likely cause
- * and the runner's log.
+ * `use` gets the time in ms that a new start of the runner took in this
+ * call, 0 when it ran already. When the runner stops during a request, the
+ * error names the likely cause and the runner's log.
  */
 export async function withRunner<T>(
   context: CommandContext,
   target: IosTarget,
-  use: (client: RunnerClient) => Promise<T>,
-  options: RunnerOptions = {},
+  use: (client: RunnerClient, startMs: number) => Promise<T>,
+  { limit, ...options }: WithRunnerOptions = {},
 ): Promise<T> {
-  const client = await ensureRunner(context, target, options)
+  let startMs = 0
+  const client = await ensureRunner(
+    {
+      ...context,
+      runnerStarted: (ms) => {
+        startMs += ms
+        context.runnerStarted?.(ms)
+      },
+    },
+    target,
+    limit === undefined
+      ? options
+      : { ...options, deadline: Date.now() + limit },
+  )
   try {
-    return await use(client)
+    return await use(client, startMs)
   } catch (error) {
     if (error instanceof RunnerStopped) {
       throw explainStop(context, target, error)
+    }
+    if (
+      limit !== undefined &&
+      startMs > limit / 2 &&
+      error instanceof LoupeError &&
+      (error.code === 'timeout' || error.code === 'not_idle')
+    ) {
+      throw shortWait(error, startMs, limit)
     }
     throw error
   } finally {
@@ -425,20 +690,27 @@ function explainStop(
   )
 }
 
-/** Stops the runner of the simulator, when one runs, and removes its record. */
+/**
+ * Stops the runner of the simulator, when one runs or starts, and removes
+ * its record.
+ */
 export async function stopRunner(
   context: CommandContext,
   target: IosTarget,
 ): Promise<boolean> {
-  const recordFile = path.join(
-    stateFolder(context),
-    `runner-${target.udid}.json`,
-  )
+  const folder = stateFolder(context)
+  const recordFile = path.join(folder, `runner-${target.udid}.json`)
   const record = readRecord(recordFile)
   rmSync(recordFile, { force: true })
   if (!record) return false
   const client = await connectRunner(record.port, { token: record.token })
-  if (!client) return false
+  if (!client) {
+    if (record.startedAt === undefined) return false
+    const derived = derivedFolder(folder, record.udid)
+    const starts = await runsRunner(context, record.pid, derived)
+    await stopOldRun(context, record.pid, derived)
+    return starts
+  }
   await client.request({ cmd: 'quit' }, { timeout: 5000 }).catch(() => {})
   client.close()
   return true

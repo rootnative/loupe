@@ -20,7 +20,7 @@ import {
   showInExpoGoIos,
   terminateExpoGoIos,
 } from '../drivers/ios/expo'
-import { withRunner } from '../drivers/ios/runner'
+import { waitLeft, withRunner } from '../drivers/ios/runner'
 import { waitStillIos } from '../drivers/ios/wait'
 import { type IosTarget, selectDevice } from '../drivers/select'
 import { EXPO_GO, EXPO_GO_IOS, expoLink, sdkWarning } from '../expo/expo-go'
@@ -32,7 +32,7 @@ export const DEFAULT_SHOW_TIMEOUT = 120_000
 // Metro (3 steps), then Expo Go opens the app, then it shows.
 const STEPS = 5
 
-/** The `timeout` of `expo-open`, `expo-reload` and `expo-rtl`. */
+/** The `timeout` of `expo-open`, `expo-reload`, `expo-rtl`, `reload` and `rtl`. */
 export const showTimeoutField = z
   .number()
   .int()
@@ -40,7 +40,7 @@ export const showTimeoutField = z
   .max(600_000)
   .optional()
   .describe(
-    `How long to wait for the app after the open, in ms. ${DEFAULT_SHOW_TIMEOUT} by default.`,
+    `How long to wait for the app after the open, in ms. ${DEFAULT_SHOW_TIMEOUT} by default. On an iOS simulator, a new start of loupe's runner counts in it. When the start takes longer, the call gives timeout, the start goes on, and the next call waits for the same runner.`,
   )
 
 /** The output of `expo-open`, `expo-reload` and `expo-rtl`. */
@@ -229,52 +229,59 @@ async function showAppIos(
   const sdk = sdkWarning(expoGo, warmed.app.sdkVersion)
   if (sdk) warnings.push(sdk)
 
-  return withRunner(context, target, async (runner) => {
-    // The app before the stop: its route, and whether it has the probe.
-    const before = reload ? await probeInExpoGoIos(runner, target) : undefined
-    const openRoute = reload ? (route ?? before?.route) : route
-    context.progress?.({
-      progress: 4,
-      total: STEPS,
-      message: reload
-        ? 'Expo Go stops, then opens the app again.'
-        : 'Expo Go opens the app.',
-    })
-    if (reload) await terminateExpoGoIos(context, target)
-    const link = expoLink(port, openRoute)
-    const start = Date.now()
-    const shown = await afterStop(reload, () =>
-      showInExpoGoIos(context, runner, target, {
+  return withRunner(
+    context,
+    target,
+    async (runner, startMs) => {
+      // The app before the stop: its route, and whether it has the probe.
+      const before = reload ? await probeInExpoGoIos(runner, target) : undefined
+      const openRoute = reload ? (route ?? before?.route) : route
+      context.progress?.({
+        progress: 4,
+        total: STEPS,
+        message: reload
+          ? 'Expo Go stops, then opens the app again.'
+          : 'Expo Go opens the app.',
+      })
+      if (reload) await terminateExpoGoIos(context, target)
+      const link = expoLink(port, openRoute)
+      const start = Date.now()
+      const shown = await afterStop(reload, () =>
+        showInExpoGoIos(context, runner, target, {
+          link,
+          route: openRoute,
+          direction,
+          timeout: waitLeft(timeout, startMs),
+          probe: before !== undefined,
+          appName: warmed.app.name,
+        }),
+      )
+      warnings.push(...restartWarnings(shown))
+      warnings.push(
+        ...noProbeRouteWarnings(openRoute, shown.probe !== undefined),
+      )
+      warnings.push(
+        ...(await settleScreen((options) =>
+          waitStillIos(runner, target, EXPO_GO_IOS, options),
+        )),
+      )
+      context.progress?.({ progress: STEPS, total: STEPS })
+      return {
         link,
-        route: openRoute,
-        direction,
-        timeout,
-        probe: before !== undefined,
-        appName: warmed.app.name,
-      }),
-    )
-    warnings.push(...restartWarnings(shown))
-    warnings.push(...noProbeRouteWarnings(openRoute, shown.probe !== undefined))
-    warnings.push(
-      ...(await settleScreen((options) =>
-        waitStillIos(runner, target, EXPO_GO_IOS, options),
-      )),
-    )
-    context.progress?.({ progress: STEPS, total: STEPS })
-    return {
-      link,
-      app: warmed.app,
-      expoGo,
-      opens: shown.opens,
-      reopens: shown.reopens,
-      closed: shown.closed,
-      ms: Date.now() - start,
-      route: shown.probe?.route,
-      direction: shown.probe?.direction,
-      probe: shown.probe !== undefined,
-      warnings,
-    }
-  })
+        app: warmed.app,
+        expoGo,
+        opens: shown.opens,
+        reopens: shown.reopens,
+        closed: shown.closed,
+        ms: Date.now() - start,
+        route: shown.probe?.route,
+        direction: shown.probe?.direction,
+        probe: shown.probe !== undefined,
+        warnings,
+      }
+    },
+    { limit: timeout },
+  )
 }
 
 /**

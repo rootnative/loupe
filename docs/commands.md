@@ -69,7 +69,7 @@ Many commands take the options below. The section of each command names the ones
 | `--wait-text <string>` | Then wait until an element with this text (the whole text) is on the screen. A text doesn't match a label: for an icon button, give waitLabel. With waitStill too, this wait comes first. |
 | `--wait-timeout <number>` | How long to wait at most, in ms. 10000 by default. |
 | `--port <number>` | The port of Metro on this machine (npx expo start). 8081 by default. |
-| `--timeout <number>` | How long to wait for the app after the open, in ms. 120000 by default. |
+| `--timeout <number>` | How long to wait for the app after the open, in ms. 120000 by default. On an iOS simulator, a new start of loupe's runner counts in it. When the start takes longer, the call gives timeout, the start goes on, and the next call waits for the same runner. |
 | `--hint <string>` | Touch the field with this hint: the placeholder that an empty field shows, the whole hint. For a field with no text or label, as on a web page. |
 | `--id <string>` | Touch the element with this id: the resource-id on Android, or the part after ":id/". |
 | `--label <string>` | Touch the element with this accessibility label (content-desc on Android). |
@@ -84,7 +84,7 @@ Each result can have `runnerStartMs`.
 
 | Field | Description |
 | --- | --- |
-| `runnerStartMs?: number` | The time in ms that loupe took to start its iOS runner on the simulator before this command. The command's own times and limits, such as ms and timeout, leave it out. Left out when the runner ran already. |
+| `runnerStartMs?: number` | The time in ms that loupe waited in this call for its iOS runner to start on the simulator, before the command. The command's own times, such as ms, leave it out. The timeout of expo-open, expo-reload, expo-rtl, reload and rtl counts it; other limits leave it out. Left out when the runner ran already. |
 | `waited?: object` | The wait after the action, from the wait options. Left out with no wait option. |
 | `unit?: "dp" \| "pt"` | The unit of each size and point: pt on an iOS simulator. Left out on Android, where it is dp. |
 | `orientation: "portrait" \| "landscape-left" \| "portrait-upside-down" \| "landscape-right"` | landscape-left: the device is turned to the left (counter-clockwise), so its top edge is on the left. landscape-right is the other way. |

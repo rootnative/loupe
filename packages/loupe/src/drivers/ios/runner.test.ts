@@ -26,6 +26,7 @@ import {
   IDLE_SECONDS,
   stateFolder,
   stopRunner,
+  waitLeft,
   withRunner,
 } from './runner'
 
@@ -67,15 +68,31 @@ interface Started {
  * does, and takes only requests with its token.
  */
 function fakeXcodebuild(
-  how: 'runner' | 'exits' | 'exits-once' | 'silent' | 'missing' = 'runner',
+  how:
+    | 'runner'
+    | 'exits'
+    | 'exits-once'
+    | 'silent'
+    | 'silent-once'
+    | 'missing' = 'runner',
+  listenAfter = 60,
 ) {
   const starts: Started[] = []
   const spawnDetached: SpawnDetached = async (file, args, options) => {
     if (how === 'missing') throw missingTool(file)
     // `exits-once`: the first start ends at once, as after a runner that
-    // stopped in a long session; the next one runs.
+    // stopped in a long session; the next one runs. `silent-once`: the
+    // first start never answers; the next one runs.
     const behave =
-      how === 'exits-once' ? (starts.length === 0 ? 'exits' : 'runner') : how
+      how === 'exits-once'
+        ? starts.length === 0
+          ? 'exits'
+          : 'runner'
+        : how === 'silent-once'
+          ? starts.length === 0
+            ? 'silent'
+            : 'runner'
+          : how
     const started: Started = {
       args: [file, ...args],
       options,
@@ -113,7 +130,7 @@ function fakeXcodebuild(
             Number(options.env.TEST_RUNNER_LOUPE_PORT),
             '127.0.0.1',
           ),
-        60,
+        listenAfter,
       )
     }
     return {
@@ -131,9 +148,10 @@ let folders = 0
 function setup(
   behave?: Parameters<typeof fakeXcodebuild>[0],
   handler: FakeHandler = () => undefined,
+  listenAfter?: number,
 ) {
   const state = path.join(temp, `state-${++folders}`)
-  const xcodebuild = fakeXcodebuild(behave)
+  const xcodebuild = fakeXcodebuild(behave, listenAfter)
   const { context, calls } = fakeContext(
     handler,
     { LOUPE_STATE_DIR: state },
@@ -384,7 +402,7 @@ describe('ensureRunner', () => {
   })
 
   it('stops xcodebuild when the caller cancels the call', async () => {
-    const { context, starts } = setup('silent')
+    const { context, starts, recordFile } = setup('silent')
     const controller = new AbortController()
     setTimeout(() => controller.abort(), 80)
 
@@ -395,6 +413,190 @@ describe('ensureRunner', () => {
       }),
     ).rejects.toMatchObject({ code: 'cancelled' })
     expect(starts[0]?.killed).toBe(true)
+    expect(existsSync(recordFile)).toBe(false)
+  })
+
+  it("gives timeout at the call's deadline, and lets the start go on with its record", async () => {
+    const { context, starts, recordFile } = setup('silent')
+    const before = Date.now()
+
+    await expect(
+      ensureRunner(context, TARGET, {
+        ...FAST,
+        root,
+        deadline: Date.now() + 100,
+      }),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringMatching(
+        /^The iOS runner still starts on iPhone 16 Pro: \d+ s so far, and the timeout of this call ran out\. The start goes on: call again, and loupe waits for the same runner\. A first start can take minutes on a busy Mac\. Its log is /,
+      ),
+    })
+    expect(starts).toHaveLength(1)
+    expect(starts[0]?.killed).toBe(false)
+    const record = JSON.parse(readFileSync(recordFile, 'utf8'))
+    expect(record).toMatchObject({ pid: 4001, version })
+    expect(record.startedAt).toBeGreaterThanOrEqual(before)
+  })
+
+  it('waits for the start of an earlier call, and starts no second one', async () => {
+    let state = ''
+    const { context, calls, starts, recordFile, ...rest } = setup(
+      'runner',
+      (call) => (call.file === 'ps' ? psOf(state) : undefined),
+      400,
+    )
+    state = rest.state
+    await expect(
+      ensureRunner(context, TARGET, { ...FAST, root, deadline: Date.now() }),
+    ).rejects.toMatchObject({ code: 'timeout' })
+    const notes: ProgressUpdate[] = []
+    const started: number[] = []
+
+    const client = await ensureRunner(
+      {
+        ...context,
+        progress: (note) => notes.push(note),
+        runnerStarted: (ms) => started.push(ms),
+      },
+      TARGET,
+      { ...FAST, root },
+    )
+    client.close()
+
+    expect(starts).toHaveLength(1)
+    expect(starts[0]?.killed).toBe(false)
+    expect(calls.map(({ file, args }) => [file, ...args])).toEqual([
+      ['ps', '-p', '4001', '-o', 'args='],
+    ])
+    expect(notes[0]?.message).toMatch(
+      /^The iOS runner that an earlier call started still starts on iPhone 16 Pro: \d+ s so far\. loupe waits for it\.$/,
+    )
+    expect(started).toHaveLength(1)
+    expect(Object.keys(JSON.parse(readFileSync(recordFile, 'utf8')))).toEqual([
+      'udid',
+      'port',
+      'token',
+      'pid',
+      'version',
+    ])
+  })
+
+  it('connects to the runner of an earlier start that answers now', async () => {
+    const { context, calls, starts, recordFile } = setup('runner')
+    await expect(
+      ensureRunner(context, TARGET, { ...FAST, root, deadline: Date.now() }),
+    ).rejects.toMatchObject({ code: 'timeout' })
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    const started: number[] = []
+
+    const client = await ensureRunner(
+      { ...context, runnerStarted: (ms) => started.push(ms) },
+      TARGET,
+      { ...FAST, root },
+    )
+    client.close()
+
+    expect(starts).toHaveLength(1)
+    expect(calls).toEqual([])
+    expect(started).toEqual([])
+    expect(JSON.parse(readFileSync(recordFile, 'utf8')).startedAt).toBe(
+      undefined,
+    )
+  })
+
+  it("starts a new runner when the earlier start's xcodebuild ended", async () => {
+    const { context, starts } = setup('silent-once', (call) =>
+      call.file === 'ps' ? { code: 1 } : undefined,
+    )
+    await expect(
+      ensureRunner(context, TARGET, { ...FAST, root, deadline: Date.now() }),
+    ).rejects.toMatchObject({ code: 'timeout' })
+    const notes: ProgressUpdate[] = []
+
+    ;(
+      await ensureRunner(
+        { ...context, progress: (note) => notes.push(note) },
+        TARGET,
+        { ...FAST, root },
+      )
+    ).close()
+
+    expect(starts).toHaveLength(2)
+    expect(notes[0]?.message).toBe(
+      'loupe starts a new iOS runner on iPhone 16 Pro: the start before ended before the runner answered.',
+    )
+  })
+
+  it('starts a new runner when the earlier start ends while this call waits', async () => {
+    let state = ''
+    let reads = 0
+    const { context, starts, ...rest } = setup('silent-once', (call) =>
+      call.file === 'ps'
+        ? ++reads === 1
+          ? psOf(state)
+          : { code: 1 }
+        : undefined,
+    )
+    state = rest.state
+    await expect(
+      ensureRunner(context, TARGET, { ...FAST, root, deadline: Date.now() }),
+    ).rejects.toMatchObject({ code: 'timeout' })
+    const notes: ProgressUpdate[] = []
+
+    ;(
+      await ensureRunner(
+        { ...context, progress: (note) => notes.push(note) },
+        TARGET,
+        { ...FAST, root, processCheck: 20 },
+      )
+    ).close()
+
+    expect(starts).toHaveLength(2)
+    expect(starts[0]?.killed).toBe(false)
+    expect(notes.map(({ message }) => message?.split(':')[0])).toContain(
+      'loupe starts a new iOS runner on iPhone 16 Pro',
+    )
+  })
+
+  it('stops an earlier start that is older than the start limit, and starts a new one', async () => {
+    let state = ''
+    const { context, calls, starts, recordFile, ...rest } = setup(
+      'silent-once',
+      (call) =>
+        call.file === 'ps'
+          ? psOf(state)
+          : call.file === 'kill'
+            ? {}
+            : undefined,
+    )
+    state = rest.state
+    await expect(
+      ensureRunner(context, TARGET, { ...FAST, root, deadline: Date.now() }),
+    ).rejects.toMatchObject({ code: 'timeout' })
+    const record = JSON.parse(readFileSync(recordFile, 'utf8'))
+    writeFileSync(
+      recordFile,
+      JSON.stringify({ ...record, startedAt: Date.now() - 5000 }),
+    )
+    const notes: ProgressUpdate[] = []
+
+    ;(
+      await ensureRunner(
+        { ...context, progress: (note) => notes.push(note) },
+        TARGET,
+        { ...FAST, root },
+      )
+    ).close()
+
+    expect(starts).toHaveLength(2)
+    expect(calls.map(({ file, args }) => [file, ...args])).toContainEqual([
+      'kill',
+      '4001',
+    ])
+    expect(notes[0]?.message).toBe(
+      "loupe starts a new iOS runner on iPhone 16 Pro: the start before didn't answer in 2 s.",
+    )
   })
 
   it('says to install Xcode when there is no xcodebuild', async () => {
@@ -451,6 +653,51 @@ describe('withRunner', () => {
     })
   })
 
+  it('gives use the time of a new start, and 0 when the runner ran already', async () => {
+    const { context } = setup()
+    const use = async (_client: unknown, startMs: number) => startMs
+
+    expect(
+      await withRunner(context, TARGET, use, { ...FAST, root }),
+    ).toBeGreaterThan(0)
+    expect(await withRunner(context, TARGET, use, { ...FAST, root })).toBe(0)
+  })
+
+  it('takes limit as the deadline of a new start', async () => {
+    const { context, starts } = setup('silent')
+
+    await expect(
+      withRunner(context, TARGET, async () => 'shown', {
+        ...FAST,
+        root,
+        limit: 50,
+      }),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringMatching(/^The iOS runner still starts on /),
+    })
+    expect(starts[0]?.killed).toBe(false)
+  })
+
+  it('names the runner start in a timeout of a wait that the start made short', async () => {
+    const { context } = setup('runner', () => undefined, 700)
+
+    await expect(
+      withRunner(
+        context,
+        TARGET,
+        async () => {
+          throw new LoupeError('timeout', "The app didn't show.")
+        },
+        { ...FAST, root, limit: 1400 },
+      ),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message:
+        "The app didn't show. The iOS runner start took 1 s of the 1 s timeout of this call. The runner runs now, so the next call has the whole timeout.",
+    })
+  })
+
   it('gives any other error as it is', async () => {
     const { context } = setup()
     const busy = new LoupeError('not_idle', 'The screen moves.')
@@ -468,6 +715,15 @@ describe('withRunner', () => {
   })
 })
 
+describe('waitLeft', () => {
+  it('takes the start off the timeout, and leaves at least one more look', () => {
+    expect(waitLeft(120_000, 0)).toBe(120_000)
+    expect(waitLeft(120_000, 30_000)).toBe(90_000)
+    expect(waitLeft(120_000, 119_900)).toBe(1000)
+    expect(waitLeft(120_000, 200_000)).toBe(1000)
+  })
+})
+
 describe('stopRunner', () => {
   it('tells the runner to quit, and removes the record', async () => {
     const { context, starts, recordFile } = setup()
@@ -477,6 +733,24 @@ describe('stopRunner', () => {
     expect(starts[0]?.requests.at(-1)).toMatchObject({ cmd: 'quit' })
     expect(() => readFileSync(recordFile)).toThrow()
     expect(await stopRunner(context, TARGET)).toBe(false)
+  })
+
+  it('stops the xcodebuild of a start that still runs, and removes the record', async () => {
+    let state = ''
+    const { context, calls, recordFile, ...rest } = setup('silent', (call) =>
+      call.file === 'ps' ? psOf(state) : call.file === 'kill' ? {} : undefined,
+    )
+    state = rest.state
+    await expect(
+      ensureRunner(context, TARGET, { ...FAST, root, deadline: Date.now() }),
+    ).rejects.toMatchObject({ code: 'timeout' })
+
+    expect(await stopRunner(context, TARGET)).toBe(true)
+    expect(calls.map(({ file, args }) => [file, ...args])).toContainEqual([
+      'kill',
+      '4001',
+    ])
+    expect(existsSync(recordFile)).toBe(false)
   })
 })
 

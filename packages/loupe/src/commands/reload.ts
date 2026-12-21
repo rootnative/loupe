@@ -5,7 +5,7 @@ import { LoupeError } from '../core/errors'
 import { describeReloaded, reloadedSchema } from '../core/reload'
 import { reloadAndroid } from '../drivers/android/reload'
 import { reloadIos } from '../drivers/ios/reload'
-import { withRunner } from '../drivers/ios/runner'
+import { waitLeft, withRunner } from '../drivers/ios/runner'
 import { selectDevice } from '../drivers/select'
 import { EXPO_GO, EXPO_GO_IOS } from '../expo/expo-go'
 import { DEFAULT_PORT, portField } from '../expo/metro'
@@ -93,8 +93,17 @@ export const reloadCommand = defineCommand({
       return reloadAndroid(selected.target, { app, route, link, port, timeout })
     }
     const { target } = selected
-    return withRunner(context, target, (runner) =>
-      reloadIos(context, runner, target, { app, route, link, timeout }),
+    return withRunner(
+      context,
+      target,
+      (runner, startMs) =>
+        reloadIos(context, runner, target, {
+          app,
+          route,
+          link,
+          timeout: waitLeft(timeout, startMs),
+        }),
+      { limit: timeout },
     )
   },
   format: describeReloaded,

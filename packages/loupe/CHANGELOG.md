@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Changed
+
+- Breaking: on an iOS simulator, the `timeout` of `expo-open`, `expo-reload`, `expo-rtl`, `reload` and `rtl` counts a new start of loupe's runner. When the start takes longer than `timeout`, the call gives `timeout`, and the start goes on. The next call waits for the same runner, and doesn't start a second one. The wait for the app gets what is left of `timeout`. Before, a start took up to 10 minutes on top of `timeout`, so a call with a `timeout` of 5 minutes could run for 11 minutes. To update: when one of these calls gives `timeout` with "The iOS runner still starts", call it again.
+
 ## [0.0.3] - 2026-12-16
 
 ### Added

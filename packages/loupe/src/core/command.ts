@@ -72,7 +72,7 @@ export const runnerStartField = z
   .number()
   .optional()
   .describe(
-    "The time in ms that loupe took to start its iOS runner on the simulator before this command. The command's own times and limits, such as ms and timeout, leave it out. Left out when the runner ran already.",
+    "The time in ms that loupe waited in this call for its iOS runner to start on the simulator, before the command. The command's own times, such as ms, leave it out. The timeout of expo-open, expo-reload, expo-rtl, reload and rtl counts it; other limits leave it out. Left out when the runner ran already.",
   )
 
 const results = new WeakMap<Command, z.ZodType>()

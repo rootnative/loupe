@@ -54,12 +54,15 @@ it again. Images and `ui` trees cost the most.
    loupe's runner there, which can take more than 5 minutes on a busy Mac.
    loupe waits up to 10 minutes for it, and sends a progress note each
    10 s meanwhile (over MCP, and on the CLI with `--progress`). The result
-   then gives `runnerStartMs`: the command's `ms` and its `timeout` leave
-   that time out. To pay the start before a test, run one cheap call
-   first, such as `screenshot` with `app` `com.apple.springboard` and
-   `scale` 0.1, while
-   you do other work; the runner then stays for the next calls, and stops after 10
-   minutes with no call. Run one loupe for each simulator at a time: two
+   then gives `runnerStartMs`: the command's `ms` leaves that time out. The
+   `timeout` of `expo-open`, `expo-reload`, `expo-rtl`, `reload` and `rtl`
+   counts it: when the start takes longer, the call gives `timeout`, the
+   start goes on, and your next call waits for the same runner, so call
+   again. Other limits leave the start out. To pay the start before a
+   test, run one cheap call first, such as `screenshot` with `app`
+   `com.apple.springboard` and `scale` 0.1, while you do other work; the
+   runner then stays for the next calls, and stops after 10 minutes with
+   no call. Run one loupe for each simulator at a time: two
    installs, or one with two `LOUPE_STATE_DIR` folders, stop each other's
    runner. `insets` on iOS reads only the
    app's probe. In the iOS tree, a static text has its words in `text`,

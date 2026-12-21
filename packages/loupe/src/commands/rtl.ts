@@ -17,7 +17,7 @@ import {
 } from '../drivers/android/rtl'
 import { reloadIos } from '../drivers/ios/reload'
 import { setForceRtlIos } from '../drivers/ios/rtl'
-import { withRunner } from '../drivers/ios/runner'
+import { waitLeft, withRunner } from '../drivers/ios/runner'
 import { selectDevice } from '../drivers/select'
 import { EXPO_GO, EXPO_GO_IOS } from '../expo/expo-go'
 import { DEFAULT_PORT, portField } from '../expo/metro'
@@ -141,28 +141,33 @@ export const rtlCommand = defineCommand({
       }
     }
     const { target } = selected
-    return withRunner(context, target, async (runner) => {
-      const done = await restartInDirection(
-        app,
-        rtl,
-        (beforeStart) =>
-          reloadIos(context, runner, target, {
-            app,
-            route,
-            link,
-            timeout,
-            beforeStart,
-          }),
-        () => setForceRtlIos(context, target, app, on),
-      )
-      return {
-        ...done.shown,
-        rtl,
-        changed: done.changed,
-        setting: `React Native's forceRTL flag in the defaults of ${app}`,
-        starts: done.starts,
-      }
-    })
+    return withRunner(
+      context,
+      target,
+      async (runner, startMs) => {
+        const done = await restartInDirection(
+          app,
+          rtl,
+          (beforeStart) =>
+            reloadIos(context, runner, target, {
+              app,
+              route,
+              link,
+              timeout: waitLeft(timeout, startMs),
+              beforeStart,
+            }),
+          () => setForceRtlIos(context, target, app, on),
+        )
+        return {
+          ...done.shown,
+          rtl,
+          changed: done.changed,
+          setting: `React Native's forceRTL flag in the defaults of ${app}`,
+          starts: done.starts,
+        }
+      },
+      { limit: timeout },
+    )
   },
   format: describeRtl,
 })

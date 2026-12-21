@@ -12,8 +12,16 @@ is `host.exp.Exponent`, and Safari is `com.apple.mobilesafari`.
 ## The runner
 
 The first command starts loupe's runner on the simulator, which can take
-minutes. Its result then gives `runnerStartMs`. The command's own times and
-limits, such as `ms` and `--timeout`, leave that time out.
+minutes. Its result then gives `runnerStartMs`. The command's own times,
+such as `ms`, leave that time out. loupe waits up to 10 minutes for a
+start, then stops it.
+
+The `--timeout` of `expo-open`, `expo-reload`, `expo-rtl`, `reload` and
+`rtl` counts the start. When the start takes longer than `--timeout`, the
+call gives `timeout`, and the start goes on. Call again: the next call
+waits for the same runner, and doesn't start a second one. The wait for
+the app then gets what is left of `--timeout`. The other limits, such as
+the `--timeout` of `rotate` or `wait`, leave the start out.
 
 To pay that time before a test, run one cheap call first, in the
 background, such as a screenshot of the home screen:
