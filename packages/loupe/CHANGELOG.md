@@ -6,6 +6,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- `rotate` on an iOS simulator returned as soon as the screen turned, but React Native lays the app out again a moment later, so a read right after it could give frames of the old layout. With the probe, `rotate` now waits up to 5 s until the probe gives the window of the new orientation. When the probe doesn't follow, the result has a warning in its new `warnings` field.
 - MCP server: after loupe's code on disk changed, a call that needed a new iOS runner started it from the old code, and could wait 10 minutes for a runner that never answered. Each result named the old code only in a note under the error. The server now starts no new runner from old code: the call fails at once, and says to reconnect the server. A runner that already runs still works.
 - Android: right after a boot, Android still starts the user, and until then it opens only a few system apps. `expo-open`, `expo-reload`, `open-url`, `reload` and `rtl` gave `no_handler` then, and told you to install Expo Go or the app, which was there. They now give `device_unavailable` with the state of the user. `devices` shows such a device as `booting`, with the user's state in `detail`.
 

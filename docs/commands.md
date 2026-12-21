@@ -649,7 +649,13 @@ loupe rotate <to> [options]
 
 It also takes these [shared options](#shared-options): `--app`, `--device`.
 
-Its result has these [shared fields](#shared-result-fields): `orientation`, `size`, `pixels`, `scale`, `unit`.
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `warnings?: string[]` | What can make a read right after the turn wrong, for example an app whose probe still gives the window of the old orientation. Left out when there is none. |
+
+Its result also has these [shared fields](#shared-result-fields): `orientation`, `size`, `pixels`, `scale`, `unit`.
 
 ## `rtl`
 

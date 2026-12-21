@@ -9,6 +9,7 @@ import {
 import { rotateAndroid } from '../drivers/android/display'
 import { readInFront } from '../drivers/android/foreground'
 import { requireIosApp, rotateIos } from '../drivers/ios/display'
+import { waitForLayoutIos } from '../drivers/ios/layout'
 import { withRunner } from '../drivers/ios/runner'
 import { selectDevice } from '../drivers/select'
 
@@ -29,7 +30,14 @@ export const rotateCommand = defineCommand({
       .describe('Milliseconds to wait for the screen to turn.'),
   }),
   positionals: ['to'],
-  output: displaySchema,
+  output: displaySchema.extend({
+    warnings: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'What can make a read right after the turn wrong, for example an app whose probe still gives the window of the old orientation. Left out when there is none.',
+      ),
+  }),
   run: async ({ to, app, device, timeout }, context) => {
     const selected = await selectDevice(context, device)
     if (selected.platform === 'android') {
@@ -38,9 +46,12 @@ export const rotateCommand = defineCommand({
     }
     const { target } = selected
     const inFront = requireIosApp(target, app)
-    return withRunner(context, target, (runner) =>
-      rotateIos(runner, target, inFront, to, { timeout }),
-    )
+    return withRunner(context, target, async (runner) => {
+      const display = await rotateIos(runner, target, inFront, to, { timeout })
+      const warnings = await waitForLayoutIos(runner, target, inFront, display)
+      return warnings.length > 0 ? { ...display, warnings } : display
+    })
   },
-  format: describeDisplay,
+  format: (data) =>
+    [describeDisplay(data), ...(data.warnings ?? [])].join('\n'),
 })
