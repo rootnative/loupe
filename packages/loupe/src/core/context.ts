@@ -32,7 +32,9 @@ export interface CommandContext {
   /**
    * Aborts when the caller cancels the call: Ctrl-C in the CLI, or a
    * cancel from the MCP client. A long command stops at its next safe
-   * point; a tool that runs isn't stopped.
+   * point; a tool that runs isn't stopped. On an iOS simulator, loupe also
+   * stops to wait for a runner request that runs, but the runner can still
+   * do it.
    */
   signal?: AbortSignal
   /** Takes the progress of a long command, for the caller to show. */

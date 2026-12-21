@@ -15,6 +15,7 @@ import { LoupeError, throwIfCancelled } from '../../core/errors'
 import { version } from '../../version'
 import { type IosTarget } from '../select'
 import {
+  boundClient,
   connectRunner,
   type RunnerClient,
   RunnerStopped,
@@ -598,6 +599,7 @@ export interface WithRunnerOptions extends RunnerOptions {
   /**
    * The timeout of the call in ms, when a new start of the runner counts
    * in it: the start waits this long at most, then goes on after the call.
+   * Each request of `use` ends at the same time.
    */
   limit?: number
 }
@@ -627,8 +629,9 @@ function shortWait(
 /**
  * Runs `use` with a connection to the runner, and closes the connection.
  * `use` gets the time in ms that a new start of the runner took in this
- * call, 0 when it ran already. When the runner stops during a request, the
- * error names the likely cause and the runner's log.
+ * call, 0 when it ran already. A cancel of the call stops a request that
+ * runs. When the runner stops during a request, the error names the
+ * likely cause and the runner's log.
  */
 export async function withRunner<T>(
   context: CommandContext,
@@ -637,6 +640,7 @@ export async function withRunner<T>(
   { limit, ...options }: WithRunnerOptions = {},
 ): Promise<T> {
   let startMs = 0
+  const deadline = limit === undefined ? undefined : Date.now() + limit
   const client = await ensureRunner(
     {
       ...context,
@@ -646,12 +650,19 @@ export async function withRunner<T>(
       },
     },
     target,
-    limit === undefined
-      ? options
-      : { ...options, deadline: Date.now() + limit },
+    deadline === undefined ? options : { ...options, deadline },
   )
+  const bounded = boundClient(client, {
+    // The same last look that `waitLeft` gives the wait.
+    deadline:
+      deadline === undefined
+        ? undefined
+        : Math.max(deadline, Date.now() + LAST_LOOK_MS),
+    limit,
+    signal: context.signal,
+  })
   try {
-    return await use(client, startMs)
+    return await use(bounded, startMs)
   } catch (error) {
     if (error instanceof RunnerStopped) {
       throw explainStop(context, target, error)

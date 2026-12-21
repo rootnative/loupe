@@ -58,11 +58,12 @@ it again. Images and `ui` trees cost the most.
    `timeout` of `expo-open`, `expo-reload`, `expo-rtl`, `reload` and `rtl`
    counts it: when the start takes longer, the call gives `timeout`, the
    start goes on, and your next call waits for the same runner, so call
-   again. Other limits leave the start out. To pay the start before a
-   test, run one cheap call first, such as `screenshot` with `app`
-   `com.apple.springboard` and `scale` 0.1, while you do other work; the
-   runner then stays for the next calls, and stops after 10 minutes with
-   no call. Run one loupe for each simulator at a time: two
+   again. These calls end at their `timeout`, also in the middle of a
+   request to the runner. Other limits leave the start out. To pay the
+   start before a test, run one cheap call first, such as `screenshot`
+   with `app` `com.apple.springboard` and `scale` 0.1, while you do other
+   work; the runner then stays for the next calls, and stops after 10
+   minutes with no call. Run one loupe for each simulator at a time: two
    installs, or one with two `LOUPE_STATE_DIR` folders, stop each other's
    runner. `insets` on iOS reads only the
    app's probe. In the iOS tree, a static text has its words in `text`,
@@ -407,7 +408,7 @@ to do. The codes:
 | `no_server` | Nothing answers on the port after a wait of up to 20 s, or it isn't Metro. When you started Metro, wait until it prints its address, then try again. Else ask the user to run `npx expo start` (`npx react-native start` for a React Native CLI app), or give `port`. |
 | `invalid_input` | Fix the input. The message names the field. |
 | `unsupported` | loupe can't do this on this device or API level, or with this server. The message says why. |
-| `cancelled` | The call was cancelled. loupe stopped at a safe point. |
+| `cancelled` | The call was cancelled. loupe stopped at a safe point, or on iOS while its runner did a request: then read the screen, because that request can have run. |
 
 ## The CLI
 

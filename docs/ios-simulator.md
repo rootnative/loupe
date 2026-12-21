@@ -20,8 +20,14 @@ The `--timeout` of `expo-open`, `expo-reload`, `expo-rtl`, `reload` and
 `rtl` counts the start. When the start takes longer than `--timeout`, the
 call gives `timeout`, and the start goes on. Call again: the next call
 waits for the same runner, and doesn't start a second one. The wait for
-the app then gets what is left of `--timeout`. The other limits, such as
-the `--timeout` of `rotate` or `wait`, leave the start out.
+the app then gets what is left of `--timeout`, and a request to the
+runner that still runs at the end of `--timeout` ends then. The other
+limits, such as the `--timeout` of `rotate` or `wait`, leave the start
+out.
+
+A cancel, such as Ctrl-C, stops at once, also while the runner does a
+request. The runner can still do that request, so read the screen before
+you go on.
 
 To pay that time before a test, run one cheap call first, in the
 background, such as a screenshot of the home screen:

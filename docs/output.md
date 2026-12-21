@@ -39,6 +39,6 @@ what to do.
 | `unsupported` | loupe can't do this on this device or API level, or with this server. The message says why. |
 | `invalid_input` | Fix the option that the message names. The exit code is 2. |
 | `unknown_command` | There's no command with that name. Run `loupe --help` for the list. The exit code is 2. |
-| `cancelled` | You cancelled the call, for example with Ctrl-C. loupe stopped at a safe point. The exit code is 130. |
+| `cancelled` | You cancelled the call, for example with Ctrl-C. loupe stopped at a safe point. On an iOS simulator it can also stop while its runner does a request: the message then says so, and the request can have run or not. The exit code is 130. |
 | `invalid_output` | A bug in loupe: a command gave a result that doesn't match its own schema. [Open an issue](https://github.com/rootnative/loupe/issues) with the message. |
 | `internal` | A bug in loupe: an error that it didn't expect. [Open an issue](https://github.com/rootnative/loupe/issues) with the message. |

@@ -1,6 +1,6 @@
 import { createServer, type Server, type Socket } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import { connectRunner } from './runner-client'
+import { boundClient, connectRunner } from './runner-client'
 
 type Reply = (request: Record<string, unknown>, socket: Socket) => void
 
@@ -263,5 +263,106 @@ describe('connectRunner', () => {
       expect.objectContaining({ code: 'internal' }),
     )
     await expect(first).rejects.toMatchObject({ code: 'timeout' })
+  })
+})
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+describe('boundClient', () => {
+  it('gives the answer of a request that comes in time', async () => {
+    const client = boundClient(
+      await connected((request, socket) =>
+        send(socket, { id: request.id, ok: true, ms: 1 }),
+      ),
+      { deadline: Date.now() + 5000, limit: 5000 },
+    )
+
+    await expect(client.request({ cmd: 'ping' })).resolves.toMatchObject({
+      ok: true,
+    })
+    client.close()
+  })
+
+  it('ends a request at the deadline of the call, with timeout', async () => {
+    const client = boundClient(await connected(() => undefined), {
+      deadline: Date.now() + 100,
+      limit: 120_000,
+    })
+    const started = Date.now()
+
+    await expect(client.request({ cmd: 'tree' })).rejects.toMatchObject({
+      code: 'timeout',
+      message:
+        'The timeout of this call (120 s) ran out while the iOS runner did "tree". The request can have run or not: read the screen before you go on.',
+    })
+    expect(Date.now() - started).toBeLessThan(2000)
+  })
+
+  it('sends nothing after the deadline', async () => {
+    const seen: unknown[] = []
+    const client = boundClient(
+      await connected((request) => {
+        seen.push(request)
+      }),
+      { deadline: Date.now() - 1, limit: 5000 },
+    )
+
+    await expect(client.request({ cmd: 'screenshot' })).rejects.toMatchObject({
+      code: 'timeout',
+      message:
+        'The timeout of this call (5 s) ran out before loupe asked the iOS runner for "screenshot".',
+    })
+    await pause(50)
+    expect(seen).toEqual([])
+    client.close()
+  })
+
+  it("keeps the request's own limit when the deadline is later", async () => {
+    const client = boundClient(await connected(() => undefined), {
+      deadline: Date.now() + 60_000,
+      limit: 60_000,
+    })
+
+    await expect(
+      client.request({ cmd: 'tree' }, { timeout: 50 }),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: 'The iOS runner gave no answer to "tree" in 50 ms.',
+    })
+  })
+
+  it('stops a request that runs when the call is cancelled', async () => {
+    const controller = new AbortController()
+    const client = boundClient(await connected(() => undefined), {
+      signal: controller.signal,
+    })
+    setTimeout(() => controller.abort(), 50)
+    const started = Date.now()
+
+    await expect(client.request({ cmd: 'tap' })).rejects.toMatchObject({
+      code: 'cancelled',
+      message:
+        'The call was cancelled while the iOS runner did "tap", so loupe stopped. The request can have run or not: read the screen before you go on.',
+    })
+    expect(Date.now() - started).toBeLessThan(2000)
+  })
+
+  it('sends nothing after a cancel', async () => {
+    const seen: unknown[] = []
+    const controller = new AbortController()
+    controller.abort()
+    const client = boundClient(
+      await connected((request) => {
+        seen.push(request)
+      }),
+      { signal: controller.signal },
+    )
+
+    await expect(client.request({ cmd: 'tap' })).rejects.toMatchObject({
+      code: 'cancelled',
+    })
+    await pause(50)
+    expect(seen).toEqual([])
+    client.close()
   })
 })

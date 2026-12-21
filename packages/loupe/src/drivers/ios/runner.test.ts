@@ -698,6 +698,64 @@ describe('withRunner', () => {
     })
   })
 
+  it('ends a request of use at the limit of the call', async () => {
+    const { context, starts } = setup()
+
+    await expect(
+      withRunner(
+        context,
+        TARGET,
+        async (client) => {
+          starts[0]!.unanswered = Infinity
+          return client.request({ cmd: 'tree' })
+        },
+        { ...FAST, root, limit: 1200 },
+      ),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringMatching(
+        /^The timeout of this call \(1 s\) ran out while the iOS runner did "tree"\./,
+      ),
+    })
+  })
+
+  it('gives use one more look after a start that took most of the limit', async () => {
+    const { context } = setup('runner', () => undefined, 500)
+
+    await expect(
+      withRunner(
+        context,
+        TARGET,
+        async (client) => {
+          await new Promise((resolve) => setTimeout(resolve, 700))
+          return client.request({ cmd: 'home' })
+        },
+        { ...FAST, root, limit: 1000 },
+      ),
+    ).resolves.toMatchObject({ ok: true })
+  })
+
+  it('stops a request of use when the call is cancelled', async () => {
+    const { context, starts } = setup()
+    const controller = new AbortController()
+
+    await expect(
+      withRunner(
+        { ...context, signal: controller.signal },
+        TARGET,
+        async (client) => {
+          starts[0]!.unanswered = Infinity
+          setTimeout(() => controller.abort(), 50)
+          return client.request({ cmd: 'tap' })
+        },
+        { ...FAST, root },
+      ),
+    ).rejects.toMatchObject({
+      code: 'cancelled',
+      message: expect.stringContaining('while the iOS runner did "tap"'),
+    })
+  })
+
   it('gives any other error as it is', async () => {
     const { context } = setup()
     const busy = new LoupeError('not_idle', 'The screen moves.')

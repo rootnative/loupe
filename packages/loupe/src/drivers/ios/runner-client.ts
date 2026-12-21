@@ -1,5 +1,5 @@
 import { connect, type Socket } from 'node:net'
-import { LoupeError } from '../../core/errors'
+import { LoupeError, throwIfCancelled } from '../../core/errors'
 
 /**
  * How long loupe waits for the answer to one request. XCUITest answers
@@ -255,4 +255,80 @@ function clientOf(socket: Socket, token?: string): RunnerClient {
       socket.destroy()
     },
   }
+}
+
+export interface BoundOptions {
+  /** When the call must end, in ms since 1970. None: no end. */
+  deadline?: number
+  /** The call's timeout in ms, for the message at the deadline. */
+  limit?: number
+  /** The call's cancel: a request that runs then stops at once. */
+  signal?: AbortSignal
+}
+
+const roundSeconds = (ms: number): string => `${Math.round(ms / 1000)} s`
+
+/**
+ * A client whose requests end at the deadline of the call, and at once
+ * when the caller cancels the call. loupe then stops to wait for the
+ * answer, but the runner can still do the request: a touch or a key can
+ * have run.
+ */
+export function boundClient(
+  client: RunnerClient,
+  { deadline, limit, signal }: BoundOptions,
+): RunnerClient {
+  const timeoutText = limit === undefined ? '' : ` (${roundSeconds(limit)})`
+  const ranOut = (cmd: string, running: boolean) =>
+    new LoupeError(
+      'timeout',
+      running
+        ? `The timeout of this call${timeoutText} ran out while the iOS runner did "${cmd}". The request can have run or not: read the screen before you go on.`
+        : `The timeout of this call${timeoutText} ran out before loupe asked the iOS runner for "${cmd}".`,
+    )
+  const cancelled = (cmd: string) =>
+    new LoupeError(
+      'cancelled',
+      `The call was cancelled while the iOS runner did "${cmd}", so loupe stopped. The request can have run or not: read the screen before you go on.`,
+    )
+
+  return {
+    async request(message, { timeout = REQUEST_TIMEOUT_MS } = {}) {
+      throwIfCancelled(signal)
+      const left = deadline === undefined ? Infinity : deadline - Date.now()
+      if (left <= 0) throw ranOut(message.cmd, false)
+      const cut = left < timeout
+      const pending = client.request(message, {
+        timeout: cut ? Math.ceil(left) : timeout,
+      })
+      try {
+        return await untilCancelled(pending, signal, () => {
+          client.close()
+          return cancelled(message.cmd)
+        })
+      } catch (error) {
+        if (cut && error instanceof LoupeError && error.code === 'timeout') {
+          throw ranOut(message.cmd, true)
+        }
+        throw error
+      }
+    },
+    close: () => client.close(),
+  }
+}
+
+/** `pending`, or the error of `onCancel` as soon as the signal aborts. */
+function untilCancelled<T>(
+  pending: Promise<T>,
+  signal: AbortSignal | undefined,
+  onCancel: () => LoupeError,
+): Promise<T> {
+  if (!signal) return pending
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(onCancel())
+    signal.addEventListener('abort', abort, { once: true })
+    void pending
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', abort))
+  })
 }
