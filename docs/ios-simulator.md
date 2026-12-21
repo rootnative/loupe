@@ -25,10 +25,6 @@ runner that still runs at the end of `--timeout` ends then. The other
 limits, such as the `--timeout` of `rotate` or `wait`, leave the start
 out.
 
-A cancel, such as Ctrl-C, stops at once, also while the runner does a
-request. The runner can still do that request, so read the screen before
-you go on.
-
 To pay that time before a test, run one cheap call first, in the
 background, such as a screenshot of the home screen:
 

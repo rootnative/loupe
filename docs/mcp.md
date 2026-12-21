@@ -30,8 +30,7 @@ dependencies. To stay on one version, give it after the package name:
 
 The server runs one call at a time, because two touches at the same time
 lose events. A sweep sends its progress, and a cancelled call stops at a
-safe point. On an iOS simulator, it also stops while the runner does a
-request; that request can have run or not. `screenshot` and `sweep` also give their images in the result.
+safe point. `screenshot` and `sweep` also give their images in the result.
 
 ## The skill
 

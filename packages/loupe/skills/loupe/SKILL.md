@@ -411,7 +411,7 @@ longer `timeout` or a calmer computer can help. The codes:
 | `no_server` | Nothing answers on the port after a wait of up to 20 s, or it isn't Metro. When you started Metro, wait until it prints its address, then try again. Else ask the user to run `npx expo start` (`npx react-native start` for a React Native CLI app), or give `port`. |
 | `invalid_input` | Fix the input. The message names the field. |
 | `unsupported` | loupe can't do this on this device or API level, or with this server. The message says why. |
-| `cancelled` | The call was cancelled. loupe stopped at a safe point, or on iOS while its runner did a request: then read the screen, because that request can have run. |
+| `cancelled` | The call was cancelled. loupe stopped at a safe point. |
 
 ## The CLI
 

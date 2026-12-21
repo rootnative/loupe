@@ -758,25 +758,20 @@ describe('withRunner', () => {
     ).resolves.toMatchObject({ ok: true })
   })
 
-  it('stops a request of use when the call is cancelled', async () => {
-    const { context, starts } = setup()
+  it('lets use reach the runner after a cancel, to put the device back', async () => {
+    const { context } = setup()
+    ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()
     const controller = new AbortController()
+    controller.abort()
 
     await expect(
       withRunner(
         { ...context, signal: controller.signal },
         TARGET,
-        async (client) => {
-          starts[0]!.unanswered = Infinity
-          setTimeout(() => controller.abort(), 50)
-          return client.request({ cmd: 'tap' })
-        },
-        { ...FAST, root },
+        (client) => client.request({ cmd: 'orientation' }),
+        { ...FAST, root, limit: 5000 },
       ),
-    ).rejects.toMatchObject({
-      code: 'cancelled',
-      message: expect.stringContaining('while the iOS runner did "tap"'),
-    })
+    ).resolves.toMatchObject({ ok: true })
   })
 
   it('gives any other error as it is', async () => {

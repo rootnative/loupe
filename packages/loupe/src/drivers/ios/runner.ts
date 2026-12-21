@@ -640,9 +640,8 @@ function shortWait(
 /**
  * Runs `use` with a connection to the runner, and closes the connection.
  * `use` gets the time in ms that a new start of the runner took in this
- * call, 0 when it ran already. A cancel of the call stops a request that
- * runs. When the runner stops during a request, the error names the
- * likely cause and the runner's log.
+ * call, 0 when it ran already. When the runner stops during a request, the
+ * error names the likely cause and the runner's log.
  */
 export async function withRunner<T>(
   context: CommandContext,
@@ -670,7 +669,6 @@ export async function withRunner<T>(
         ? undefined
         : Math.max(deadline, Date.now() + LAST_LOOK_MS),
     limit,
-    signal: context.signal,
   })
   try {
     return await use(bounded, startMs)

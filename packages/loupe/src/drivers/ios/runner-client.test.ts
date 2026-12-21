@@ -330,39 +330,4 @@ describe('boundClient', () => {
       message: 'The iOS runner gave no answer to "tree" in 50 ms.',
     })
   })
-
-  it('stops a request that runs when the call is cancelled', async () => {
-    const controller = new AbortController()
-    const client = boundClient(await connected(() => undefined), {
-      signal: controller.signal,
-    })
-    setTimeout(() => controller.abort(), 50)
-    const started = Date.now()
-
-    await expect(client.request({ cmd: 'tap' })).rejects.toMatchObject({
-      code: 'cancelled',
-      message:
-        'The call was cancelled while the iOS runner did "tap", so loupe stopped. The request can have run or not: read the screen before you go on.',
-    })
-    expect(Date.now() - started).toBeLessThan(2000)
-  })
-
-  it('sends nothing after a cancel', async () => {
-    const seen: unknown[] = []
-    const controller = new AbortController()
-    controller.abort()
-    const client = boundClient(
-      await connected((request) => {
-        seen.push(request)
-      }),
-      { signal: controller.signal },
-    )
-
-    await expect(client.request({ cmd: 'tap' })).rejects.toMatchObject({
-      code: 'cancelled',
-    })
-    await pause(50)
-    expect(seen).toEqual([])
-    client.close()
-  })
 })
