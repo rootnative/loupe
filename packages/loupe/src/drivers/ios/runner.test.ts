@@ -10,7 +10,7 @@ import {
 import { createServer, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { type ProgressUpdate } from '../../core/context'
 import { type DetachedOptions, type SpawnDetached } from '../../core/exec'
 import {
@@ -76,6 +76,7 @@ function fakeXcodebuild(
     | 'silent-once'
     | 'missing' = 'runner',
   listenAfter = 60,
+  beforeListen?: () => void,
 ) {
   const starts: Started[] = []
   const spawnDetached: SpawnDetached = async (file, args, options) => {
@@ -124,14 +125,10 @@ function fakeXcodebuild(
       })
       servers.push(server)
       // The real runner listens a while after xcodebuild starts.
-      setTimeout(
-        () =>
-          server.listen(
-            Number(options.env.TEST_RUNNER_LOUPE_PORT),
-            '127.0.0.1',
-          ),
-        listenAfter,
-      )
+      setTimeout(() => {
+        beforeListen?.()
+        server.listen(Number(options.env.TEST_RUNNER_LOUPE_PORT), '127.0.0.1')
+      }, listenAfter)
     }
     return {
       pid: 4000 + starts.length,
@@ -149,9 +146,10 @@ function setup(
   behave?: Parameters<typeof fakeXcodebuild>[0],
   handler: FakeHandler = () => undefined,
   listenAfter?: number,
+  beforeListen?: () => void,
 ) {
   const state = path.join(temp, `state-${++folders}`)
-  const xcodebuild = fakeXcodebuild(behave, listenAfter)
+  const xcodebuild = fakeXcodebuild(behave, listenAfter, beforeListen)
   const { context, calls } = fakeContext(
     handler,
     { LOUPE_STATE_DIR: state },
@@ -734,22 +732,34 @@ describe('withRunner', () => {
   })
 
   it('names the runner start in a timeout of a wait that the start made short', async () => {
-    const { context } = setup('runner', () => undefined, 700)
+    // The clock moves only when the runner listens, so the start takes
+    // 900 ms of the 1400 ms limit also on a slow machine.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const { context } = setup(
+        'runner',
+        () => undefined,
+        undefined,
+        () => vi.setSystemTime(Date.now() + 900),
+      )
 
-    await expect(
-      withRunner(
-        context,
-        TARGET,
-        async () => {
-          throw new LoupeError('timeout', "The app didn't show.")
-        },
-        { ...FAST, root, limit: 1400 },
-      ),
-    ).rejects.toMatchObject({
-      code: 'timeout',
-      message:
-        "The app didn't show. The iOS runner start took 1 s of the 1 s timeout of this call. The runner runs now, so the next call has the whole timeout.",
-    })
+      await expect(
+        withRunner(
+          context,
+          TARGET,
+          async () => {
+            throw new LoupeError('timeout', "The app didn't show.")
+          },
+          { ...FAST, root, limit: 1400 },
+        ),
+      ).rejects.toMatchObject({
+        code: 'timeout',
+        message:
+          "The app didn't show. The iOS runner start took 1 s of the 1 s timeout of this call. The runner runs now, so the next call has the whole timeout.",
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('ends a request of use at the limit of the call', async () => {
