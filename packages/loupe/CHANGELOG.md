@@ -4,6 +4,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
 ### Fixed
 
 - `rotate` on an iOS simulator returned as soon as the screen turned, but React Native lays the app out again a moment later, so a read right after it could give frames of the old layout. With the probe, `rotate` now waits up to 5 s until the probe gives the window of the new orientation. When the probe doesn't follow, the result has a warning in its new `warnings` field.
@@ -76,7 +78,8 @@ The first stable version. loupe drives an emulator, a device, or a simulator, op
 - **The app:** `reload` starts it again on a route, `rtl` turns RTL on or off, and `warm` asks Metro for its bundle. In Expo Go, `expo-open` opens the app at a route, and `expo-reload`, `expo-rtl`, and `expo-warm` do what `reload`, `rtl`, and `warm` do, with no app id.
 - **The probe:** when your app renders `<LoupeProbe />` from `@rootnative/loupe-probe`, loupe uses the app's own safe area, route, theme, and the `hitSlop` of each view.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.0...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.1...HEAD
+[0.1.1]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.1
 [0.1.0]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.0
 [0.0.3]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.3
 [0.0.2]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.2

@@ -4,6 +4,8 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
 ### Fixed
 
 - On a screen whose views move, such as during a scroll, the probe read the views again after each of its own updates. React stopped that loop with "Maximum update depth exceeded", and its red error toast covered the bottom of the app, where a screenshot and a check saw it as part of the app. The probe now reads the views when the route, the theme, the safe area or the window changes, and 200 ms after each change of the app's views.
@@ -33,7 +35,8 @@ The first stable version. The probe gives loupe the facts about a screen that on
 - **The web build.** On a page, the probe stays at the corner of the browser's view, and it reports the box of each link that is larger than its text.
 - Peer dependencies: `react` 18 or later, `react-native` 0.73 or later, and `react-native-safe-area-context` 4 or later.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.0...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.1...HEAD
+[0.1.1]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.1
 [0.1.0]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.0
 [0.0.3]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.3
 [0.0.2]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.2
