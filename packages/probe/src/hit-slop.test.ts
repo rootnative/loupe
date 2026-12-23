@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_HIT_SLOPS, readHitSlops, slopOf } from './hit-slop'
+import { MAX_HIT_SLOPS, MAX_TURNED, readHitSlops, slopOf } from './hit-slop'
 
 interface TestFiber {
   tag: number
@@ -317,6 +317,148 @@ describe('readHitSlops', () => {
       { label: 'Later', slop: all(4) },
       { label: 'Empty', slop: all(4) },
     ])
+  })
+
+  it('gives each view with a name in a turned view, the turned view too', () => {
+    const root = component([
+      view({
+        accessibilityLabel: 'Add a part',
+        style: [{ bottom: 40 }, { transform: [{ rotate: '20deg' }] }],
+      }),
+      view({ style: { transform: [{ rotateZ: '0.35rad' }] } }, [
+        view({ testID: 'badge' }),
+        text('New'),
+        view({
+          accessibilityLabel: 'Inner',
+          style: { transform: [{ rotate: '5deg' }] },
+        }),
+        view({ accessibilityLabel: 'loupe:{"v":1}' }),
+      ]),
+      view({
+        accessibilityLabel: 'Flat',
+        style: { transform: [{ rotate: '0deg' }, { scale: 2 }] },
+      }),
+    ])
+
+    expect(readHitSlops(hookOf(root))).toEqual({
+      hitSlops: [],
+      cut: false,
+      turned: [
+        { label: 'Add a part' },
+        { text: 'New' },
+        { id: 'badge' },
+        { label: 'Inner' },
+      ],
+    })
+  })
+
+  it('reads a turn in each form of transform that React Native takes', () => {
+    const styled = (label: string, style: unknown) =>
+      view({ accessibilityLabel: label, style })
+    const root = component([
+      styled('Text', { transform: 'translateX(4px) rotate(20deg)' }),
+      styled('Text of 0', { transform: 'rotate(0deg) scale(2)' }),
+      styled('Text matrix', { transform: 'matrix(0, 1, -1, 0, 0, 0)' }),
+      styled('Skew', { transform: [{ skewX: '10deg' }] }),
+      styled('Tilt', {
+        transform: [{ perspective: 800 }, { rotateY: '30deg' }],
+      }),
+      styled('Matrix', { transform: [{ matrix: [0, 1, -1, 0, 0, 0] }] }),
+      styled('Animated', { transform: [{ rotate: { _value: 0.5 } }] }),
+      styled('Number', { transform: [{ rotate: 0.5 }] }),
+      styled('Number of 0', { transform: [{ rotate: 0 }] }),
+      styled('Nested', [[{ transform: [{ rotate: '1rad' }] }], null, false]),
+      styled('Undone', [
+        { transform: [{ rotate: '20deg' }] },
+        { transform: [] },
+      ]),
+      styled('Kept', [{ transform: [{ rotate: '20deg' }] }, { opacity: 0.5 }]),
+      styled('Scaled', { transform: [{ scale: 2 }, { translateY: -4 }] }),
+      styled('No transform', { opacity: 1 }),
+    ])
+
+    expect(
+      readHitSlops(hookOf(root))?.turned?.map(({ label }) => label),
+    ).toEqual([
+      'Text',
+      'Text matrix',
+      'Skew',
+      'Tilt',
+      'Matrix',
+      'Animated',
+      'Number',
+      'Nested',
+      'Kept',
+    ])
+  })
+
+  it('gives the frame of a view in a turned view, and leaves out one outside the window', () => {
+    const at = (label: string, y: number) => ({
+      ...view({
+        accessibilityLabel: label,
+        style: { transform: [{ rotate: '20deg' }] },
+      }),
+      stateNode: {
+        getBoundingClientRect: () => ({
+          left: 330.22,
+          top: y,
+          width: 71.78,
+          height: 71.78,
+        }),
+      },
+    })
+    const root = component([at('Add a part', 770.11), at('Below', 900)])
+
+    expect(
+      readHitSlops(hookOf(root), { window: { width: 402, height: 874 } })
+        ?.turned,
+    ).toEqual([
+      {
+        label: 'Add a part',
+        frame: { x: 330.22, y: 770.11, width: 71.78, height: 71.78 },
+      },
+    ])
+  })
+
+  it('says when the views in turned views stop at the limit', () => {
+    const items = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        view({ accessibilityLabel: `Item ${index}` }),
+      )
+    const turnedList = (count: number) =>
+      readHitSlops(
+        hookOf(
+          view({ style: { transform: [{ rotate: '90deg' }] } }, items(count)),
+        ),
+      )
+
+    const atLimit = turnedList(MAX_TURNED)
+    expect(atLimit?.turned).toHaveLength(MAX_TURNED)
+    expect(atLimit).not.toHaveProperty('turnedCut')
+
+    const over = turnedList(MAX_TURNED + 5)
+    expect(over?.turned).toHaveLength(MAX_TURNED)
+    expect(over?.turnedCut).toBe(true)
+  })
+
+  it('reads the turned views after the hitSlops stop at their limit', () => {
+    const buttons = Array.from({ length: MAX_HIT_SLOPS + 1 }, (_, index) =>
+      button(`Button ${index}`),
+    )
+    const reading = readHitSlops(
+      hookOf(
+        component([
+          ...buttons,
+          view({
+            accessibilityLabel: 'Add a part',
+            style: { transform: [{ rotate: '20deg' }] },
+          }),
+        ]),
+      ),
+    )
+
+    expect(reading?.cut).toBe(true)
+    expect(reading?.turned).toEqual([{ label: 'Add a part' }])
   })
 
   it('gives none with no DevTools hook, and none when the walk fails', () => {

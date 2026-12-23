@@ -3,6 +3,7 @@ import {
   type ProbeFrame,
   type ProbeHitSlop,
   type ProbeInsets,
+  type ProbeView,
 } from './report'
 
 /** The fields of a React fiber that the walk reads. */
@@ -101,6 +102,9 @@ const HOST_TEXT = 6
 
 /** The most views that the report holds, so the label stays small. */
 export const MAX_HIT_SLOPS = 200
+
+/** The most views in turned views that the report holds. */
+export const MAX_TURNED = 50
 
 // The native views of react-native-screens. A stack keeps each screen of its
 // history mounted, in order, and gives each one `activityState: 2`, so only
@@ -226,6 +230,17 @@ function textIn(view: Fiber): string | undefined {
   return stringOf(parts.join(' ').replace(/\s+/g, ' ').trim())
 }
 
+/** The names of a host view that loupe matches. Undefined when it has none. */
+function namesOf(view: Fiber): Omit<ProbeView, 'frame'> | undefined {
+  const props = propsOf(view)
+  const id = stringOf(props.testID) ?? stringOf(props.nativeID)
+  const label =
+    stringOf(props.accessibilityLabel) ?? stringOf(props['aria-label'])
+  const text = textIn(view)
+  if (!id && !label && !text) return undefined
+  return { id, label, text }
+}
+
 /**
  * The hitSlop of one host view, with the names that loupe matches, and its
  * frame when the probe can measure it.
@@ -234,16 +249,12 @@ function hitSlopOf(
   view: Fiber,
   manager: FabricUIManager | undefined,
 ): ProbeHitSlop | undefined {
-  const props = propsOf(view)
-  const slop = slopOf(props.hitSlop)
+  const slop = slopOf(propsOf(view).hitSlop)
   if (!slop) return undefined
-  const id = stringOf(props.testID) ?? stringOf(props.nativeID)
-  const label =
-    stringOf(props.accessibilityLabel) ?? stringOf(props['aria-label'])
-  const text = textIn(view)
-  if (!id && !label && !text) return undefined
+  const names = namesOf(view)
+  if (!names) return undefined
   const frame = frameOf(view, manager)
-  return { id, label, text, slop, ...(frame && { frame }) }
+  return { ...names, slop, ...(frame && { frame }) }
 }
 
 /** The probe's own view, by the prefix of its label. */
@@ -254,9 +265,75 @@ function isProbe(view: Fiber): boolean {
   )
 }
 
+const ANGLE = /^(?:rotate[XYZ]?|skew[XY]?)$/
+const PART_IN_TEXT = /(\w+)\(([^)]*)\)/g
+
+/**
+ * True for one part of a `transform` that turns a view: a `matrix`, or a
+ * `rotate` or a `skew` of an angle that isn't 0. An angle that the probe
+ * can't read, such as an animated value, counts as a turn.
+ */
+function turns(name: string, value: unknown): boolean {
+  if (name === 'matrix') return true
+  if (!ANGLE.test(name)) return false
+  if (typeof value === 'number') return value !== 0
+  if (typeof value === 'string') return parseFloat(value) !== 0
+  return value !== undefined && value !== null
+}
+
+/** The `transform` of a style. In an array of styles, the last one wins. */
+function transformOf(style: unknown): unknown {
+  if (Array.isArray(style)) {
+    for (let index = style.length - 1; index >= 0; index -= 1) {
+      const transform = transformOf(style[index])
+      if (transform !== undefined) return transform
+    }
+    return undefined
+  }
+  return typeof style === 'object' && style !== null
+    ? (style as Props).transform
+    : undefined
+}
+
+/**
+ * True for a host view that its style turns: a `rotate`, a `skew` or a
+ * `matrix` in its `transform`, as an array or as a text.
+ */
+function isTurned(view: Fiber): boolean {
+  const transform = transformOf(propsOf(view).style)
+  if (typeof transform === 'string') {
+    return [...transform.matchAll(PART_IN_TEXT)].some(([, name = '', value]) =>
+      turns(name, value),
+    )
+  }
+  return (
+    Array.isArray(transform) &&
+    transform.some(
+      (part) =>
+        typeof part === 'object' &&
+        part !== null &&
+        Object.entries(part as Props).some(([name, value]) =>
+          turns(name, value),
+        ),
+    )
+  )
+}
+
+/** One host view with a name, other than the probe, and its frame when the probe can measure it. */
+function viewOf(
+  fiber: Fiber,
+  manager: FabricUIManager | undefined,
+): ProbeView | undefined {
+  if (fiber.tag !== HOST_COMPONENT || isProbe(fiber)) return undefined
+  const names = namesOf(fiber)
+  if (!names) return undefined
+  const frame = frameOf(fiber, manager)
+  return { ...names, ...(frame && { frame }) }
+}
+
 export interface HitSlopReading {
   hitSlops: ProbeHitSlop[]
-  /** True when the walk stopped at `MAX_HIT_SLOPS` with more views to give. */
+  /** True when `hitSlops` stopped at `MAX_HIT_SLOPS` with more views to give. */
   cut: boolean
   /**
    * True when a stack shows a see-through modal in front, such as
@@ -268,6 +345,13 @@ export interface HitSlopReading {
    * out when the probe can't measure itself.
    */
   origin?: { x: number; y: number }
+  /**
+   * Each view with a name in a turned view, the turned view too. Left out
+   * when there is none.
+   */
+  turned?: ProbeView[]
+  /** True when `turned` stopped at `MAX_TURNED` with more views to give. */
+  turnedCut?: true
 }
 
 export interface HitSlopOptions {
@@ -286,7 +370,9 @@ export interface HitSlopOptions {
  * helper must never crash the app. A stack keeps the screens of its history
  * mounted, and their views can have the names of the views in front, so the
  * walk skips each screen of react-native-screens that doesn't show. A view
- * outside the window, such as a row of a long list, is left out.
+ * outside the window, such as a row of a long list, is left out. The same
+ * walk gives each view with a name in a turned view (`isTurned`), with a
+ * hitSlop or not: the UI tree gives such a view the box around it.
  */
 export function readHitSlops(
   hook: DevToolsHook | undefined = (
@@ -301,14 +387,28 @@ export function readHitSlops(
   try {
     if (!hook?.renderers || !hook.getFiberRoots) return undefined
     const found = new Map<string, ProbeHitSlop>()
+    const turned = new Map<string, ProbeView>()
+    const inTurned = new Set<Fiber>()
+    let cut = false
+    let turnedCut = false
     let seeThrough: true | undefined
     let origin: { x: number; y: number } | undefined
-    const reading = (cut: boolean): HitSlopReading => ({
-      hitSlops: [...found.values()],
-      cut,
-      ...(seeThrough && { seeThrough }),
-      ...(origin && { origin }),
-    })
+    const shown = (frame: ProbeFrame | undefined) =>
+      !frame || !window || !isOutside(frame, window)
+    const readTurned = (view: Fiber) => {
+      for (const fiber of walk(view, shownChildren)) {
+        inTurned.add(fiber)
+        const each = viewOf(fiber, manager)
+        if (!each || !shown(each.frame)) continue
+        const key = JSON.stringify(each)
+        if (turned.has(key)) continue
+        if (turned.size >= MAX_TURNED) {
+          turnedCut = true
+          return
+        }
+        turned.set(key, each)
+      }
+    }
     for (const rendererId of hook.renderers.keys()) {
       for (const root of hook.getFiberRoots(rendererId)) {
         for (const fiber of walk(root.current, shownChildren)) {
@@ -318,20 +418,26 @@ export function readHitSlops(
             const frame = frameOf(fiber, manager)
             if (frame) origin = { x: frame.x, y: frame.y }
           }
+          if (!inTurned.has(fiber) && isTurned(fiber)) readTurned(fiber)
           const hitSlop = hitSlopOf(fiber, manager)
-          if (!hitSlop) continue
-          if (hitSlop.frame && window && isOutside(hitSlop.frame, window)) {
-            continue
-          }
+          if (!hitSlop || !shown(hitSlop.frame)) continue
           const key = JSON.stringify(hitSlop)
           if (!found.has(key) && found.size >= MAX_HIT_SLOPS) {
-            return reading(true)
+            cut = true
+            continue
           }
           found.set(key, hitSlop)
         }
       }
     }
-    return reading(false)
+    return {
+      hitSlops: [...found.values()],
+      cut,
+      ...(seeThrough && { seeThrough }),
+      ...(origin && { origin }),
+      ...(turned.size > 0 ? { turned: [...turned.values()] } : {}),
+      ...(turnedCut ? { turnedCut: true as const } : {}),
+    }
   } catch {
     return undefined
   }

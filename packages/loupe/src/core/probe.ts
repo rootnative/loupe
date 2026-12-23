@@ -35,6 +35,10 @@ export const hitSlopSchema = z.object({
 
 export type HitSlop = z.infer<typeof hitSlopSchema>
 
+export const turnedViewSchema = hitSlopSchema.omit({ slop: true })
+
+export type TurnedView = z.infer<typeof turnedViewSchema>
+
 export const pageLinkSchema = z.object({
   label: z.string().optional().describe('The aria-label of the link.'),
   text: z
@@ -109,6 +113,18 @@ export const probeReportSchema = z.object({
     .optional()
     .describe(
       'True when a stack of the app shows a see-through modal in front, such as transparentModal: the screen below it stays mounted. Left out otherwise, and by an older probe.',
+    ),
+  turned: z
+    .array(turnedViewSchema)
+    .optional()
+    .describe(
+      'Each view with a name in a turned view: one with a rotate, a skew or a matrix in its transform, which turns the views in it too. The UI tree gives each of them the box around it, which can be larger than the view. Left out when there is none, and by an older probe.',
+    ),
+  turnedCut: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when turned stopped at the limit of the probe, so a view in a turned view can be missing.',
     ),
 })
 

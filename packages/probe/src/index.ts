@@ -8,4 +8,5 @@ export {
   type ProbeInsets,
   type ProbeLink,
   type ProbeReport,
+  type ProbeView,
 } from './report'

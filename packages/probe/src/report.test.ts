@@ -136,6 +136,28 @@ describe('encodeProbeReport', () => {
     ).not.toHaveProperty('seeThrough')
   })
 
+  it('carries the views in turned views, with only their own fields, and says when they stopped at the limit', () => {
+    const turnedView = {
+      label: 'Add a part',
+      frame: { x: 330.22, y: 770.11, width: 71.78, height: 71.78 },
+    }
+    const turned = [turnedView]
+    const larger = [
+      {
+        ...turnedView,
+        style: { transform: [{ rotate: '20deg' }] },
+        frame: { ...turnedView.frame, z: 1 },
+      },
+    ]
+
+    expect(
+      decode(encodeProbeReport({ ...report, turned: larger, turnedCut: true })),
+    ).toEqual({ v: PROBE_FORMAT, ...report, turned, turnedCut: true })
+    expect(
+      decode(encodeProbeReport({ ...report, turned, turnedCut: false })),
+    ).toEqual({ v: PROBE_FORMAT, ...report, turned })
+  })
+
   it('carries only the report fields of a larger object', () => {
     const larger = {
       ...report,

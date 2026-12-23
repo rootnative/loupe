@@ -90,12 +90,15 @@ holds `loupe:` and a short JSON report:
 | `links` | On a web page only: each link (`<a href>`, `role="link"`) whose box is larger than its text, with an `aria-label` or text inside it: those names, and the width and height of its box in CSS px. 200 at most. Left out of a native app. |
 | `linksCut` | `true` when `links` stopped at 200 links, so a link can be missing. Left out otherwise. |
 | `seeThrough` | `true` when a stack of react-native-screens shows a see-through modal in front (`transparentModal`, `containedTransparentModal`). On Android, the screen below it stays in the tree, and loupe's `check` warns that its rules check it too. Left out otherwise. |
+| `turned` | Each view in a turned view, with a `testID`, an accessibility label or text inside it: those names, and the view's `frame` in the window. A turned view has a `matrix` in its `transform`, or a `rotate` or a `skew` of an angle other than 0 or of an animated angle. The turned view counts too. A view outside the window is left out. 50 at most. Left out when there is none. |
+| `turnedCut` | `true` when `turned` stopped at 50 views, so a view in a turned view can be missing. Left out otherwise. |
 
 loupe finds the label in the accessibility tree that it reads already, so
 the probe needs no network and no port. The label holds these fields and
 nothing else from your app. Don't put private data in the route. The
-`hitSlops` field holds the text of each view with a `hitSlop`, and on the
-web the `links` field holds the text of each link.
+`hitSlops` field holds the text of each view with a `hitSlop`. The
+`turned` field holds the text of each view in a turned view. On the web,
+the `links` field holds the text of each link.
 
 A stack navigator keeps each screen of its history mounted. With
 react-native-screens (React Navigation's native stack, Expo Router), the

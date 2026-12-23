@@ -26,23 +26,24 @@ export interface ProbeFrame {
   height: number
 }
 
-/**
- * The hitSlop of one view, with the names that loupe matches to an element
- * of the UI tree. The UI tree doesn't show hitSlop.
- */
-export interface ProbeHitSlop {
+/** One view, with the names that loupe matches to an element of the UI tree. */
+export interface ProbeView {
   /** `testID`, else `nativeID`. */
   id?: string
   /** `accessibilityLabel`, else `aria-label`. */
   label?: string
   /** The text inside the view: iOS gives it as the label of a view with none. */
   text?: string
-  slop: ProbeInsets
   /**
    * The view's frame, so loupe can tell apart views with the same name.
    * Left out when the probe can't measure it at once.
    */
   frame?: ProbeFrame
+}
+
+/** The hitSlop of one view. The UI tree doesn't show hitSlop. */
+export interface ProbeHitSlop extends ProbeView {
+  slop: ProbeInsets
 }
 
 /**
@@ -100,6 +101,18 @@ export interface ProbeReport {
    * otherwise.
    */
   seeThrough?: boolean
+  /**
+   * The views in a turned view: one with a `rotate`, a `skew` or a `matrix`
+   * in its `transform`, which turns the views in it too. The UI tree gives
+   * each of them the box around it, which can be larger than the view. Left
+   * out when there is none, or when the probe can't read them.
+   */
+  turned?: ProbeView[]
+  /**
+   * True when `turned` stopped at its limit, so a view in a turned view can
+   * be missing. Left out otherwise.
+   */
+  turnedCut?: boolean
 }
 
 export function encodeProbeReport(report: ProbeReport): string {
@@ -116,6 +129,8 @@ export function encodeProbeReport(report: ProbeReport): string {
     links,
     linksCut,
     seeThrough,
+    turned,
+    turnedCut,
   } = report
 
   // The fields are named one by one. A caller can pass a larger object, and
@@ -162,6 +177,18 @@ export function encodeProbeReport(report: ProbeReport): string {
       })),
       linksCut: linksCut === true ? true : undefined,
       seeThrough: seeThrough === true ? true : undefined,
+      turned: turned?.map(({ id, label, text, frame }) => ({
+        id,
+        label,
+        text,
+        frame: frame && {
+          x: frame.x,
+          y: frame.y,
+          width: frame.width,
+          height: frame.height,
+        },
+      })),
+      turnedCut: turnedCut === true ? true : undefined,
     })
   )
 }

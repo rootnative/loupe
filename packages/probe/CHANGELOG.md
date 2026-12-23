@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- The report has a `turned` field: each view in a turned view, with its names and its frame. A turned view has a `rotate`, a `skew` or a `matrix` in its `transform`, and it turns the views in it too. The UI tree gives each of them the box around it, which can be larger than the view. `turnedCut` says when the list stopped at its limit of 50 views. An older loupe ignores both fields.
+
 ## [0.1.1] - 2026-12-22
 
 ### Fixed

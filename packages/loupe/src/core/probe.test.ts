@@ -111,6 +111,37 @@ describe('readProbe', () => {
     })
   })
 
+  it('reads the views in turned views', () => {
+    const turned = [
+      {
+        label: 'Add a part',
+        frame: { x: 330.22, y: 770.11, width: 71.78, height: 71.78 },
+      },
+      { id: 'badge' },
+    ]
+    const label = changed((report) => {
+      report.turned = turned
+      report.turnedCut = true
+    })
+
+    expect(readProbe(nodes(label))?.report).toMatchObject({
+      turned,
+      turnedCut: true,
+    })
+  })
+
+  it('reads the report of a newer probe, and leaves out the fields that this loupe has no use for', () => {
+    const label = changed((report) => {
+      report.later = [{ label: 'A field of a later probe' }]
+    })
+
+    expect(readProbe(nodes(label))).toEqual({
+      report: REPORT,
+      frame: FRAME,
+      warnings: [],
+    })
+  })
+
   it('reads a report with only the fields that the probe always sends', () => {
     const label = changed((report) => {
       delete report.insets
