@@ -17,6 +17,7 @@ import {
   type RuleResult,
   rulesOf,
   type ScreenTree,
+  TURNED_CUT_WARNING,
   verdictOf,
 } from './check'
 import { type Image } from './png'
@@ -1171,6 +1172,132 @@ describe('an iOS tab bar', () => {
         (finding) => finding.message,
       ),
     ).toEqual(['label "Explore" reaches 22 pt into the bottom inset.'])
+  })
+})
+
+describe('an element in a turned view, from the probe', () => {
+  const box = (x: number, y: number, width: number, height: number) => ({
+    x,
+    y,
+    width,
+    height,
+  })
+  // A round button of 56 dp turned 20 degrees: its box is 71.78 dp, and
+  // reaches 1.89 dp into the bottom inset, which starts at 376.
+  const add = node([800, 306.11, 71.78, 71.78], {
+    label: 'Add',
+    clickable: true,
+  })
+  const turned = [{ label: 'Add', frame: box(800, 306.11, 71.78, 71.78) }]
+
+  it('gives an inset warning, not a finding', () => {
+    expect(checkInset({ ...screen([root([add])]), turned })).toEqual({
+      rule: 'inset',
+      passed: true,
+      checked: 1,
+      findings: [],
+      warnings: [
+        'label "Add" reaches 1.89 dp into the bottom inset. It\'s in a turned view, so these numbers are of the box around it, and what shows can end before that box. So loupe gives no finding: look at the edge in a screenshot.',
+      ],
+    })
+  })
+
+  it('gives an overflow warning, also when the tree cuts the frame at the screen', () => {
+    const tree = screen([
+      root([
+        node([180, 50, 200, 30], { text: 'One' }),
+        node([380, 50, 200, 30], { text: 'Two' }),
+        node([580, 50, 200, 30], { text: 'Three' }),
+        node([780, 50, 120, 30], { text: 'Four' }),
+      ]),
+    ])
+    const result = checkOverflow({
+      ...tree,
+      turned: [{ text: 'Four', frame: box(780, 50, 200, 30) }],
+    })
+
+    expect(result).toMatchObject({ passed: true, findings: [] })
+    expect(result.warnings).toEqual([
+      expect.stringMatching(/^"Four" is cut at the right edge .* turned view/),
+    ])
+  })
+
+  it('keeps the finding of another element with the same name', () => {
+    const result = checkInset({
+      ...screen([root([add])]),
+      turned: [{ label: 'Add', frame: box(100, 100, 71.78, 71.78) }],
+    })
+
+    expect(result.findings).toHaveLength(1)
+    expect(result).not.toHaveProperty('warnings')
+  })
+
+  it('takes the same centre of a view with the name, for a view that turns now', () => {
+    const now = [{ label: 'Add', frame: box(796.29, 302.4, 79.2, 79.2) }]
+    const other = [{ ...now[0], label: 'Other' }]
+    const tree = screen([root([add])])
+
+    expect(checkInset({ ...tree, turned: now }).findings).toEqual([])
+    expect(checkInset({ ...tree, turned: other }).findings).toHaveLength(1)
+  })
+
+  it('takes the frame with no name in the tree, and the name with no frame', () => {
+    const bare = node([800, 306.11, 71.78, 71.78], { clickable: true })
+
+    expect(checkInset({ ...screen([root([bare])]), turned }).findings).toEqual(
+      [],
+    )
+    expect(
+      checkInset({ ...screen([root([add])]), turned: [{ label: 'Add' }] })
+        .findings,
+    ).toEqual([])
+  })
+
+  it('warns that a touch target can be smaller than its box, and passes it', () => {
+    const result = checkTouchTarget({ ...screen([root([add])]), turned })
+
+    expect(result).toMatchObject({ passed: true, findings: [] })
+    expect(result.warnings).toEqual([
+      'label "Add" is in a turned view, with a box of 71.78 × 71.78 dp. The tree gives only the box around it, so the element itself can be smaller. A touch target needs 48 × 48 dp: look in the code for its size.',
+    ])
+  })
+
+  it('keeps the finding of a touch target whose box is too small', () => {
+    const small = node([300, 100, 30, 30], { label: 'Pin', clickable: true })
+    const result = checkTouchTarget({
+      ...screen([root([small])]),
+      hitSlops: [],
+      turned: [{ label: 'Pin', frame: box(300, 100, 30, 30) }],
+    })
+
+    expect(result.findings).toHaveLength(1)
+    expect(result.warnings).toEqual([
+      expect.stringContaining('label "Pin" is in a turned view'),
+    ])
+  })
+
+  it('gives one line for more than one touch target', () => {
+    const pins = [100, 200, 300].map((x) =>
+      node([x, 100, 60, 60], { label: `Pin ${x}`, clickable: true }),
+    )
+    const result = checkTouchTarget({
+      ...screen([root(pins)]),
+      turned: pins.map(({ label, frame }) => ({ label, frame })),
+    })
+
+    expect(result.warnings).toEqual([
+      expect.stringMatching(
+        /^3 touch targets are in a turned view: label "Pin 100", label "Pin 200", label "Pin 300"\. The tree gives only the box around each/,
+      ),
+    ])
+  })
+
+  it('says when the probe stopped at its limit', () => {
+    const tree = { ...screen([root([add])]), turned: [], turnedCut: true }
+
+    expect(checkInset(tree).warnings).toEqual([TURNED_CUT_WARNING])
+    expect(checkTouchTarget(tree).warnings).toEqual([TURNED_CUT_WARNING])
+    expect(checkOverflow(tree)).not.toHaveProperty('warnings')
   })
 })
 

@@ -344,6 +344,13 @@ check again.
 | `touch-target` | An element that you can press is smaller than 48 × 48 dp (44 × 44 pt on iOS). | The probe reports each view's `hitSlop`, and loupe adds it to the size. A warning that the probe stopped at its limit, or that loupe has no `hitSlop` for the screen, means that a finding can be wrong: look in the code for a `hitSlop` before you change the size. With no `hitSlop` from the probe, from 40 dp, loupe gives a warning, not a finding: the tree doesn't show `hitSlop`. Look in the code for a `hitSlop` that makes it 48 dp. The elements of one size share a warning line. When views with different `hitSlop`s share the element's name, loupe takes the view whose frame is the element's (the probe of this version, in the New Architecture or on the web). An element whose name the tree doesn't show, such as a switch with no label, gets the `hitSlop` of the view at its frame too. When it can't, and only the largest makes it whole, loupe gives a warning: give each view its own `testID`. A warning for a target in a sentence, such as a link in a paragraph, needs no change: WCAG 2.5.8 exempts it. Don't make it a full-size button. A target on its own still gets a finding. For a text field, loupe measures the input, not the box around it: look in the code for a press on the box that focuses the input. In Safari, loupe takes a link's box from the page's probe, because Safari's tree gives a link the frame of its text. A warning that the probe sent no link boxes means that a finding on a link can be wrong: measure the button in a screenshot, or check the page in Chrome. |
 | `mirrored` | In RTL, an element sits where LTR puts it. | It runs only with `mirrorOf` (see below). |
 
+A warning can say that an element is in a turned view: one with a `rotate`,
+a `skew` or a `matrix` in its `transform`. Its frame is the box around it,
+and what shows can be smaller. For `inset` and `overflow`, look at the edge
+in a screenshot, or use `measure`. For `touch-target`, look in the code for
+the size of the element. Only the probe of this version finds a turned view:
+with an older one, such a finding can be false.
+
 To check `mirrored`:
 
 1. Show the screen in LTR. Run `ui` with `out` set to a file.

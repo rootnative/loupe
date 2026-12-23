@@ -148,34 +148,52 @@ export interface ProbeReading {
 }
 
 /**
- * The probe's hitSlops with each frame on the screen, in dp (pt on iOS).
+ * The probe's views with each frame on the screen, in dp (pt on iOS).
  * The probe's node is at `origin` in the app's window, and loupe finds that
  * node on the screen, so each frame moves by the same step. `zoom` is dp
  * (pt) per unit of a frame: 1 in an app, the page's zoom on a web page.
  * With no origin, the frames stay out: loupe can't place them.
  */
+function viewsOnScreen<View extends TurnedView>(
+  views: readonly View[],
+  corner: Rect,
+  origin: ProbeReport['origin'],
+  zoom: number,
+): View[] {
+  return views.map(
+    ({ frame, ...view }) =>
+      (frame && origin
+        ? {
+            ...view,
+            frame: {
+              x: corner.x + (frame.x - origin.x) * zoom,
+              y: corner.y + (frame.y - origin.y) * zoom,
+              width: frame.width * zoom,
+              height: frame.height * zoom,
+            },
+          }
+        : view) as View,
+  )
+}
+
+/** The probe's hitSlops, with each frame on the screen (`viewsOnScreen`). */
 export function hitSlopsOnScreen(
   probe: ProbeReading | undefined,
   zoom = 1,
 ): HitSlop[] | undefined {
   const report = probe?.report
-  const hitSlops = report?.hitSlops
-  if (!probe || !report || !hitSlops) return undefined
-  const { origin } = report
-  const corner = probe.frame
-  return hitSlops.map(({ frame, ...hitSlop }) =>
-    frame && origin
-      ? {
-          ...hitSlop,
-          frame: {
-            x: corner.x + (frame.x - origin.x) * zoom,
-            y: corner.y + (frame.y - origin.y) * zoom,
-            width: frame.width * zoom,
-            height: frame.height * zoom,
-          },
-        }
-      : hitSlop,
-  )
+  if (!probe || !report?.hitSlops) return undefined
+  return viewsOnScreen(report.hitSlops, probe.frame, report.origin, zoom)
+}
+
+/** The probe's turned views, with each frame on the screen (`viewsOnScreen`). */
+export function turnedOnScreen(
+  probe: ProbeReading | undefined,
+  zoom = 1,
+): TurnedView[] | undefined {
+  const report = probe?.report
+  if (!probe || !report?.turned) return undefined
+  return viewsOnScreen(report.turned, probe.frame, report.origin, zoom)
 }
 
 /** A route as the probe gives it: `settings/` and `/settings?tab=1` give `/settings`. */

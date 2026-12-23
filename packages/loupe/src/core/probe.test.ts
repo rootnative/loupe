@@ -8,6 +8,7 @@ import {
   type ProbeNode,
   type ProbeReport,
   readProbe,
+  turnedOnScreen,
 } from './probe'
 
 // The label of the probe app in landscape-right on API 36 (round 5).
@@ -261,6 +262,29 @@ describe('hitSlopsOnScreen', () => {
     expect(hitSlopsOnScreen(undefined)).toBeUndefined()
     expect(
       hitSlopsOnScreen({ report: REPORT, frame: FRAME, warnings: [] }),
+    ).toBeUndefined()
+  })
+})
+
+describe('turnedOnScreen', () => {
+  it('moves each frame to the screen, and gives none with no turned views', () => {
+    const reading = {
+      report: {
+        ...REPORT,
+        origin: { x: 0, y: 0 },
+        turned: [
+          { label: 'Add', frame: { x: 16, y: 120, width: 72, height: 72 } },
+        ],
+      },
+      frame: { x: 0, y: 24, width: 0.38, height: 0.38 },
+      warnings: [],
+    }
+
+    expect(turnedOnScreen(reading)).toEqual([
+      { label: 'Add', frame: { x: 16, y: 144, width: 72, height: 72 } },
+    ])
+    expect(
+      turnedOnScreen({ report: REPORT, frame: FRAME, warnings: [] }),
     ).toBeUndefined()
   })
 })

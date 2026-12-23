@@ -5,6 +5,12 @@ element that its scroll view hides isn't checked. A screen with no element
 that has text, a label or a touch fails the check: it can be blank or
 loading.
 
+With the probe of this version, loupe knows the elements in a turned view:
+one with a `rotate`, a `skew` or a `matrix` in its `transform`. The tree
+gives such an element the box around it, which can be larger than what
+shows. So `inset` and `overflow` give a warning for it, not a finding, and
+`touch-target` warns that the element can be smaller than its box.
+
 Each finding gives the element and its numbers in dp (pt on iOS). To run
 only some rules, give `--rules`, for example `--rules inset,overflow`.
 

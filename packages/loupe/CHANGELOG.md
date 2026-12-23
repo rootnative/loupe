@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Fixed
+
+- `inset` and `overflow` gave a false finding for an element in a turned view, such as a round button with a `rotate`: the UI tree gives it the box around it, which can reach past what shows. With the probe of this release, they now give a warning that names the box. `touch-target` could pass a turned element that is smaller than its box, and now warns about it.
+
 ## [0.1.1] - 2026-12-22
 
 ### Fixed

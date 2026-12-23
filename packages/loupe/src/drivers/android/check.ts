@@ -7,7 +7,7 @@ import {
 } from '../../core/check'
 import { LoupeError } from '../../core/errors'
 import { type Image } from '../../core/png'
-import { hitSlopsOnScreen } from '../../core/probe'
+import { hitSlopsOnScreen, turnedOnScreen } from '../../core/probe'
 import { decodeCapture } from '../../core/screenshot'
 import { checkedPageOf, pageZoom, requirePageNodes } from '../../core/web'
 import { type AndroidTarget } from './devices'
@@ -71,6 +71,8 @@ export async function checkAndroidUi(
     direction: ui.probe?.report?.direction,
     hitSlops: hitSlopsOnScreen(ui.probe, pageZoom(ui)),
     hitSlopsCut: ui.probe?.report?.hitSlopsCut,
+    turned: turnedOnScreen(ui.probe, pageZoom(ui)),
+    turnedCut: ui.probe?.report?.turnedCut,
     insets,
     image,
   }

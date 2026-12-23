@@ -11,7 +11,7 @@ import { LoupeError } from './errors'
 import { type ColumnSpan, inkColumns } from './ink'
 import { EDGES, type Edge, type InsetsReading } from './insets'
 import { type Image, type PixelRect } from './png'
-import { type HitSlop, type PageLink } from './probe'
+import { type HitSlop, type PageLink, type TurnedView } from './probe'
 import {
   type Axis,
   isExpoGoOverlay,
@@ -26,6 +26,7 @@ import {
   type Platform,
   type Rect,
   rectBottom,
+  rectCentre,
   rectRight,
   round2,
   type Size,
@@ -79,6 +80,10 @@ export const NO_LINK_BOXES_WARNING =
 export const LINKS_CUT_WARNING =
   "The page's probe stopped at its limit of links. A link of a finding here can be a button with a box larger than its text, and the probe didn't send that box."
 
+/** A rule gives it when the probe's `turned` stopped at its limit. */
+export const TURNED_CUT_WARNING =
+  "The app's probe stopped at its limit of views in a turned view. An element here can be in a turned view that the probe didn't send: then its frame is the box around it, and its numbers can be wrong."
+
 /** `centred` finds an element more than this off centre, in dp. */
 export const CENTRE_TOLERANCE = 4
 
@@ -120,7 +125,7 @@ export const ruleResultSchema = z.object({
     .array(z.string())
     .optional()
     .describe(
-      'Notes that are no finding: an element that you named but the rule could not check, a touch target that a hitSlop can make whole, or a probe that stopped at its limit of hitSlops.',
+      'Notes that are no finding: an element that you named but the rule could not check, a touch target that a hitSlop can make whole, an element in a turned view, whose frame is only the box around it, or a probe that stopped at its limit of views.',
     ),
 })
 
@@ -185,6 +190,13 @@ export interface CheckedScreen extends ScreenTree {
   hitSlops?: readonly HitSlop[]
   /** True when the probe's `hitSlops` stopped at its limit. */
   hitSlopsCut?: boolean
+  /**
+   * The views in a turned view, from the probe. The tree gives each of them
+   * the box around it.
+   */
+  turned?: readonly TurnedView[]
+  /** True when the probe's `turned` stopped at its limit. */
+  turnedCut?: boolean
   /**
    * On a web page, the links whose box is larger than their text, from the
    * probe, in dp. Safari's tree gives a link the frame of its text.
@@ -443,7 +455,7 @@ export function labelledOverlays(screen: ScreenTree): UiNode[] {
  * there nothing scrolls the element out from under the bar. An overlay (`isOverlay`) covers the
  * insets on purpose, so only what it holds counts. An iOS tab bar
  * (`isTabBar`) fills the bottom inset on purpose too, so only its items
- * count.
+ * count. An element in a turned view gives a warning (`splitTurned`).
  */
 export function checkInset(screen: CheckedScreen): RuleResult {
   const { size } = screen.display
@@ -463,8 +475,8 @@ export function checkInset(screen: CheckedScreen): RuleResult {
       !isTabBar(item.node, screen),
   )
 
-  const findings = checked.flatMap(
-    ({ node, scrollAxes, atScrollEnd, shown }): Finding[] => {
+  const found = checked.flatMap(
+    ({ node, scrollAxes, scrollViews, atScrollEnd, shown }): Found[] => {
       const reach = reachPast(shown, safe)
       const edges = EDGES.filter(
         (edge) =>
@@ -482,21 +494,27 @@ export function checkInset(screen: CheckedScreen): RuleResult {
       )
       return [
         {
-          element: toElement(node),
-          message: `${name(node)} reaches ${parts.join(' and ')}${overCutout ? ', over the cutout' : ''}.`,
-          details: Object.fromEntries([
-            ...edges.map((edge) => [edge, reach[edge]]),
-            ...(overCutout ? [['cutout', 1]] : []),
-          ]),
+          node,
+          scrollViews,
+          finding: {
+            element: toElement(node),
+            message: `${name(node)} reaches ${parts.join(' and ')}${overCutout ? ', over the cutout' : ''}.`,
+            details: Object.fromEntries([
+              ...edges.map((edge) => [edge, reach[edge]]),
+              ...(overCutout ? [['cutout', 1]] : []),
+            ]),
+          },
         },
       ]
     },
   )
+  const { findings, warnings } = splitTurned(found, screen)
   return {
     rule: 'inset',
     passed: findings.length === 0,
     checked: checked.length,
     findings,
+    ...(warnings.length > 0 ? { warnings } : {}),
   }
 }
 
@@ -521,6 +539,13 @@ function withoutGlyphs(text: string | undefined): string {
     .replace(/\p{Co}/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/** The names of an element that a view's text in the probe can match. */
+function namesOf(node: UiNode): string[] {
+  return [node.label, node.text, textInside(node)]
+    .map(withoutGlyphs)
+    .filter(Boolean)
 }
 
 /** The hitSlops of the views that match an element. */
@@ -552,6 +577,81 @@ function isSameFrame(a: Rect, b: Rect): boolean {
 }
 
 /**
+ * True for an element in a turned view, from the probe. A name alone counts
+ * only for a view with no frame: another element can have the same name. An
+ * animation can turn the view between the reads of the probe and the tree,
+ * which changes its box but not its centre, so with the name the same centre
+ * is enough. uiautomator cuts a frame at the screen and at a scroll view,
+ * and the probe doesn't, so both frames are cut before loupe compares them.
+ */
+function isTurned(
+  { node, scrollViews }: Pick<Placed, 'node' | 'scrollViews'>,
+  screen: CheckedScreen,
+): boolean {
+  if (!screen.turned?.length) return false
+  const names = namesOf(node)
+  const clip = scrollViews.at(-1)?.shown ?? screenRect(screen)
+  const own = intersection(node.frame, clip)
+  const centre = rectCentre(node.frame)
+  return screen.turned.some(({ id, label, text, frame }) => {
+    const named =
+      (id !== undefined && id === node.id) ||
+      (label !== undefined && label === node.label) ||
+      (text !== undefined && names.includes(withoutGlyphs(text)))
+    if (!frame) return named
+    const cut = intersection(frame, clip)
+    if (own && cut && isSameFrame(own, cut)) return true
+    const other = rectCentre(frame)
+    return (
+      named &&
+      Math.abs(centre.x - other.x) <= SAME_FRAME &&
+      Math.abs(centre.y - other.y) <= SAME_FRAME
+    )
+  })
+}
+
+/** A finding, with the place of its element in the tree. */
+interface Found extends Pick<Placed, 'node' | 'scrollViews'> {
+  finding: Finding
+}
+
+/**
+ * The findings of a rule about an edge, less the ones on an element in a
+ * turned view: each of those is a warning. Its frame is the box around it,
+ * and a round or a turned shape can end before the edge of that box.
+ */
+function splitTurned(
+  found: readonly Found[],
+  screen: CheckedScreen,
+): { findings: Finding[]; warnings: string[] } {
+  const findings: Finding[] = []
+  const warnings: string[] = []
+  for (const item of found) {
+    if (isTurned(item, screen)) {
+      warnings.push(
+        `${item.finding.message} It's in a turned view, so these numbers are of the box around it, and what shows can end before that box. So loupe gives no finding: look at the edge in a screenshot.`,
+      )
+    } else {
+      findings.push(item.finding)
+    }
+  }
+  if (screen.turnedCut && findings.length > 0) warnings.push(TURNED_CUT_WARNING)
+  return { findings, warnings }
+}
+
+/** One warning line for all the touch targets in a turned view. */
+function turnedWarning(targets: readonly UiNode[], min: number, unit: Unit) {
+  const [first] = targets
+  const rule = `The tree gives only the box around it, so the element itself can be smaller. A touch target needs ${min} × ${min} ${unit}: look in the code for its size.`
+  if (targets.length === 1 && first) {
+    return `${name(first)} is in a turned view, with a box of ${round2(first.frame.width)} × ${round2(first.frame.height)} ${unit}. ${rule}`
+  }
+  const listed = targets.slice(0, SLOP_NAMES).map(name).join(', ')
+  const more = targets.length - SLOP_NAMES
+  return `${targets.length} touch targets are in a turned view: ${listed}${more > 0 ? `, and ${more} more` : ''}. ${rule.replace('around it', 'around each')}`
+}
+
+/**
  * The hitSlop that the probe gives for the element: by its testID, else its
  * label, else the text in it. A match by a name that is more exact wins, so
  * a button with its own label doesn't take the hitSlop of other buttons
@@ -568,9 +668,7 @@ function hitSlopOf(
   hitSlops: readonly HitSlop[] | undefined,
 ): SlopMatch | undefined {
   if (!hitSlops?.length) return undefined
-  const names = [node.label, node.text, textInside(node)]
-    .map(withoutGlyphs)
-    .filter(Boolean)
+  const names = namesOf(node)
   const named = [
     hitSlops.filter(({ id }) => id !== undefined && id === node.id),
     hitSlops.filter(({ label }) => label !== undefined && label === node.label),
@@ -616,9 +714,7 @@ function linkBoxOf(
   links: readonly PageLink[] | undefined,
 ): Size | undefined {
   if (!links?.length) return undefined
-  const names = [node.label, node.text, textInside(node)]
-    .map(withoutGlyphs)
-    .filter(Boolean)
+  const names = namesOf(node)
   const matches = [
     links.filter(({ label }) => label !== undefined && label === node.label),
     links.filter(
@@ -680,9 +776,7 @@ function sentenceAround(
   placed: readonly Placed[],
   tolerance: number,
 ): UiNode | undefined {
-  const names = [node.label, node.text, textInside(node)]
-    .map(withoutGlyphs)
-    .filter(Boolean)
+  const names = namesOf(node)
   return placed.find(({ node: other }) => {
     if (other === node || !other.text) return false
     const words = withoutGlyphs(other.text)
@@ -741,7 +835,9 @@ function inlineWarning(
  * link takes the size of its box from the page's probe (`linkBoxOf`):
  * Safari's tree gives it the frame of its text. A finding on a Safari link
  * with no box gives a warning when the probe sent no boxes, or stopped at
- * its limit. A size up to 1 px short is rounding (`sizeRounding`).
+ * its limit. A size up to 1 px short is rounding (`sizeRounding`). An
+ * element in a turned view (`isTurned`) gives a warning, also when it
+ * passes: a turn makes the box larger, never smaller, so a finding stays.
  */
 export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const placed = place(screen)
@@ -757,6 +853,7 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const unit = unitOf(screen.platform)
   const differing: string[] = []
   const inline: InlineTarget[] = []
+  const turned: UiNode[] = []
   let unmatched = false
   let boxless = false
 
@@ -783,12 +880,17 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
       return { touch, smallest: Math.min(...trusted) }
     }
     const { touch, smallest } = measure(match?.least)
-    if (smallest >= min - near) continue
+    const inTurned = isTurned({ node, scrollViews }, screen)
+    if (smallest >= min - near) {
+      if (inTurned) turned.push(node)
+      continue
+    }
     const sentence = sentenceAround(node, placed, near)
     if (sentence) {
       inline.push({ node, sentence })
       continue
     }
+    if (inTurned) turned.push(node)
     if (!match) unmatched = true
 
     if (!match && smallest >= min - HIT_SLOP_BAND - near) {
@@ -832,6 +934,8 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
     ...(inline.length > 0 ? [inlineWarning(inline, min, unit)] : []),
     ...[...slopped.values()].map((group) => slopWarning(group, unit)),
     ...differing,
+    ...(turned.length > 0 ? [turnedWarning(turned, min, unit)] : []),
+    ...(screen.turnedCut && checked.length > 0 ? [TURNED_CUT_WARNING] : []),
     ...(screen.hitSlopsCut && unmatched ? [HIT_SLOPS_CUT_WARNING] : []),
     ...(!screen.hitSlops && findings.length > 0 ? [NO_HIT_SLOPS_WARNING] : []),
     ...(boxless && !screen.links ? [NO_LINK_BOXES_WARNING] : []),
@@ -914,7 +1018,8 @@ function cutSlack(screen: ScreenTree): number {
  * measures only the part that shows (`shown`): the same rule then holds on
  * iOS. A scroll view that cuts an element isn't an edge of the screen.
  * Inside a scroll view, its axis doesn't count. On API 30 the tree can end
- * before the screen edge; there this rule sees nothing.
+ * before the screen edge; there this rule sees nothing. An element in a
+ * turned view gives a warning (`splitTurned`).
  */
 export function checkOverflow(screen: CheckedScreen): RuleResult {
   const placed = place(screen)
@@ -924,8 +1029,8 @@ export function checkOverflow(screen: CheckedScreen): RuleResult {
       matters(item.node) && item.shown !== null,
   )
 
-  const findings = checked.flatMap(
-    ({ node, siblings, scrollAxes, shown }): Finding[] => {
+  const found = checked.flatMap(
+    ({ node, siblings, scrollAxes, scrollViews, shown }): Found[] => {
       for (const edge of edgesTouched(shown, screenRect(screen), screen)) {
         if (scrollAxes.has(AXIS_OF[edge])) continue
         const sizes = siblings
@@ -944,9 +1049,13 @@ export function checkOverflow(screen: CheckedScreen): RuleResult {
         if (same >= 2 && visible < full - cutSlack(screen)) {
           return [
             {
-              element: toElement(node),
-              message: `${name(node)} is cut at the ${edge} edge of the screen: ${round2(visible)} ${unitOf(screen.platform)} shows, and its siblings are ${round2(full)} ${unitOf(screen.platform)}.`,
-              details: { visible, siblings: full },
+              node,
+              scrollViews,
+              finding: {
+                element: toElement(node),
+                message: `${name(node)} is cut at the ${edge} edge of the screen: ${round2(visible)} ${unitOf(screen.platform)} shows, and its siblings are ${round2(full)} ${unitOf(screen.platform)}.`,
+                details: { visible, siblings: full },
+              },
             },
           ]
         }
@@ -954,11 +1063,13 @@ export function checkOverflow(screen: CheckedScreen): RuleResult {
       return []
     },
   )
+  const { findings, warnings } = splitTurned(found, screen)
   return {
     rule: 'overflow',
     passed: findings.length === 0,
     checked: checked.length,
     findings,
+    ...(warnings.length > 0 ? { warnings } : {}),
   }
 }
 
