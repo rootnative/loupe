@@ -1,6 +1,6 @@
 {
   "name": "@rootnative/loupe",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Layout checks for iOS and Android, built for AI agents. loupe by Root Native drives simulators and emulators, and measures every screen to the point.",
   "license": "MIT",
   "author": "Root Native",
