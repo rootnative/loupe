@@ -33,7 +33,9 @@
 // version; `ui` gives the probe's report; `insets` comes from the probe in
 // three orientations; `check` takes the safe area from the probe; `theme`
 // waits for the probe; `background --for` keeps the app's run on
-// `/appstate`; `expo-reload` starts a new run on the same route.
+// `/appstate`; `expo-reload` starts a new run on the same route; `check`
+// finds the small tab, radio button and `Pressable` with no role on
+// `/presses`, which only the probe reports as a press.
 //
 // The gate: one `sweep` of the patterns, both variants, in portrait and
 // landscape-left (each defect fails its rule, each fixed twin passes every
@@ -369,6 +371,7 @@ async function checkProbeApp() {
     await checkAppState()
     checkExpoReload()
     checkSteps()
+    checkPresses()
     checkGateSweep()
     checkGateRtl(saveLtrScreens())
     checkSweepDirection()
@@ -591,6 +594,41 @@ function checkSteps() {
     'sweep of /slop, then /steps: the 24 pt button that shows last fails touch-target',
     swept.exit === 1 && !steps?.error && late.includes('Late button'),
     `exit ${swept.exit}; link 2: ${steps?.error ? JSON.stringify(steps.error) : late.join(', ') || 'no finding'}`,
+  )
+}
+
+/**
+ * `check --rules touch-target` on the probe app's `/presses`: iOS gives a
+ * tab, a radio button and a `Pressable` with no role the type `other`, so
+ * the rule knows them only from the probe's `pressables`. The three of 32 pt
+ * are the findings; the 48 pt one and the one with a hitSlop pass. The tree
+ * must give the tab with no `clickable`: else the check proves nothing.
+ */
+function checkPresses() {
+  const opened = inExpoGo(
+    'open-url',
+    `exp://127.0.0.1:${PORT}/--/presses`,
+    '--wait-id',
+    'large-tab',
+  )
+  const tree = inExpoGo('ui')
+  const tab = flat(tree.data?.nodes ?? []).find(({ id }) => id === 'small-tab')
+  const checked = inExpoGo('check', '--rules', 'touch-target')
+  const [result] = checked.data?.results ?? []
+  const found = (result?.findings ?? []).map(({ element }) => element?.id)
+  const warnings = result?.warnings ?? []
+  const passed =
+    checked.exit === 1 &&
+    tab !== undefined &&
+    !tab.clickable &&
+    found.toSorted().join() === 'small-plain,small-radio,small-tab' &&
+    result.checked >= 5 &&
+    warnings.length === 0
+  if (!passed) keepScreen('presses.png')
+  checkGate(
+    'check on /presses: the small tab, radio button and Pressable with no role are found, the large ones pass',
+    passed,
+    `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}tab ${tab ? `${tab.type}, clickable ${tab.clickable ?? false}` : 'not in the tree'}; probe gives ${tree.data?.probe?.pressables?.length ?? 'no'} pressables; exit ${checked.exit}; ${result?.checked} checked; findings: ${found.join(', ') || 'none'}; warnings: ${warnings.join(' | ') || 'none'}`,
   )
 }
 

@@ -16,6 +16,7 @@ import { DocumentScrollScreen } from './document-scroll'
 import { LinkButtonScreen } from './link-button'
 import { OverlayScreen } from './overlay'
 import { PatternScreen, patternOf } from './patterns'
+import { PressesScreen } from './presses'
 import { ProbeChannelsScreen } from './probe-channels'
 import { RtlScreen } from './rtl'
 import { ScrollScreen, scrollVariantOf } from './scroll'
@@ -98,6 +99,7 @@ export default function App() {
   if (route === '/overlay') screen = <OverlayScreen />
   if (route === '/slop') screen = <SlopScreen />
   if (route === '/steps') screen = <StepsScreen />
+  if (route === '/presses') screen = <PressesScreen />
   if (route === '/probe-channels') screen = <ProbeChannelsScreen />
   if (route === '/rtl') screen = <RtlScreen />
   if (route === '/document-scroll') screen = <DocumentScrollScreen />
