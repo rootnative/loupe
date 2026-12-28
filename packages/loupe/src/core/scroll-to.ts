@@ -17,6 +17,7 @@ import {
   isInBar,
   shareToUncover,
   stayingBars,
+  TOUCH_SLOP,
 } from './pinned'
 import {
   axisOf,
@@ -244,16 +245,23 @@ export async function scrollTo(
             intersection(frame, edge) !== null &&
             cutAtIncomingEdge(frame, edge, direction, 0.5 / ui.display.scale),
         )
-      const helps =
-        nudgedFrom === undefined ||
-        ((nudgedFrom.x !== frame.x || nudgedFrom.y !== frame.y) &&
-          cut !== undefined &&
-          roomInView(frame, cut.edge, direction) >=
-            nudgeLength(cut.edge, direction))
-      if (cut && helps && !ended && scrolls < maxScrolls) {
-        nudgedFrom = frame
-        await scroll(cut.around, NUDGE_SHARE)
-        continue
+      if (cut && !ended && scrolls < maxScrolls) {
+        const room = roomInView(frame, cut.edge, direction)
+        const usual = nudgeLength(cut.edge, direction)
+        const isFirst = nudgedFrom === undefined
+        const moved = nudgedFrom?.x !== frame.x || nudgedFrom.y !== frame.y
+        // Beside a bar, even the first short drag goes no further than the
+        // room: the bar would hide the other end of the element.
+        const byBar = coverOver(cut.around) !== undefined
+        const helps = byBar
+          ? moved && room >= TOUCH_SLOP
+          : isFirst || (moved && room >= usual)
+        if (helps) {
+          nudgedFrom = frame
+          const part = byBar ? Math.min(1, room / usual) : 1
+          await scroll(cut.around, part * NUDGE_SHARE)
+          continue
+        }
       }
       return {
         display: ui.display,

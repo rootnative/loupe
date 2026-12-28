@@ -20,7 +20,7 @@ const MIN_ACROSS = 0.5
 const MOVE_SLACK = 1
 
 /** What a drag can lose before the content follows the touch, in dp (pt on iOS). */
-const TOUCH_SLOP = 24
+export const TOUCH_SLOP = 24
 
 function lengthOf(rect: Rect, axis: Axis): number {
   return axis === 'y' ? rect.height : rect.width

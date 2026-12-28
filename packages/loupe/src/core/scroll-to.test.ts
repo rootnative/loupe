@@ -457,7 +457,8 @@ describe('scrollTo with a sticky header in the scroll view', () => {
 
   /**
    * Rows of 40 pt, `items` over them, and the header. A drag moves the
-   * content by its length less 20 pt, as a real touch does. On Android the
+   * content by its length less `slop`: a real touch loses 0 to 20 pt before
+   * the content follows. On Android the
    * tree cuts each frame at the edge of the view, and leaves out what is
    * outside it.
    */
@@ -465,12 +466,14 @@ describe('scrollTo with a sticky header in the scroll view', () => {
     items,
     offset = 0,
     most = 4000,
+    slop = 20,
     platform = 'ios' as 'ios' | 'android',
     header = HEADER as { y: number; height: number } | null,
   }: {
     items: Item[]
     offset?: number
     most?: number
+    slop?: number
     platform?: 'ios' | 'android'
     header?: { y: number; height: number } | null
   }) {
@@ -524,7 +527,7 @@ describe('scrollTo with a sticky header in the scroll view', () => {
       drag: async (from, to) => {
         drags.push([from, to])
         const length = from.y - to.y
-        const moved = Math.sign(length) * Math.max(0, Math.abs(length) - 20)
+        const moved = Math.sign(length) * Math.max(0, Math.abs(length) - slop)
         at = Math.min(most, Math.max(0, at + moved))
       },
     }
@@ -576,20 +579,56 @@ describe('scrollTo with a sticky header in the scroll view', () => {
     },
   )
 
-  it.each(platforms)(
-    "doesn't push the top of a tall card under the header, on %s",
-    async (platform) => {
-      const { driver } = page({
-        items: [{ label: 'Target', y: 1500, height: 237 }],
-        platform,
-      })
+  it.each([
+    ['ios', 0],
+    ['ios', 20],
+    ['android', 0],
+    ['android', 20],
+  ] as const)(
+    "doesn't push the top of a tall card under the header, on %s, with a slop of %i pt",
+    async (platform, slop) => {
+      // Each start puts the card at another place after the last full drag.
+      for (let offset = 400; offset < 580; offset += 10) {
+        const { driver } = page({
+          items: [{ label: 'Target', y: 1500, height: 237 }],
+          offset,
+          slop,
+          platform,
+        })
 
-      const { element } = await scrollTo(driver, to('Target'), {
-        direction: 'down',
-        maxScrolls: 20,
-      })
+        const { element } = await scrollTo(driver, to('Target'), {
+          direction: 'down',
+          maxScrolls: 20,
+        })
 
-      expect(element.frame.y).toBeGreaterThanOrEqual(FREE_TOP)
+        expect(element.frame.y, `from ${offset}`).toBeGreaterThanOrEqual(
+          FREE_TOP,
+        )
+      }
+    },
+  )
+
+  it.each([0, 20])(
+    'shows a card as a whole that fits beside the header, with a slop of %i pt',
+    async (slop) => {
+      for (let offset = 400; offset < 580; offset += 10) {
+        const { driver } = page({
+          items: [{ label: 'Target', y: 1500, height: 120 }],
+          offset,
+          slop,
+        })
+
+        const { element } = await scrollTo(driver, to('Target'), {
+          direction: 'down',
+          maxScrolls: 20,
+        })
+
+        const { y, height } = element.frame
+        expect(y, `from ${offset}`).toBeGreaterThanOrEqual(FREE_TOP)
+        expect(y + height, `from ${offset}`).toBeLessThanOrEqual(
+          VIEW.y + VIEW.height,
+        )
+      }
     },
   )
 
