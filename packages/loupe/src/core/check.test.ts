@@ -12,6 +12,7 @@ import {
   LINKS_CUT_WARNING,
   NO_HIT_SLOPS_WARNING,
   NO_LINK_BOXES_WARNING,
+  NO_PAIR_WARNING,
   NO_PRESSABLES_WARNING,
   PRESSABLES_CUT_WARNING,
   isEmptyScreen,
@@ -1963,6 +1964,37 @@ describe('checkMirrored', () => {
       checked: 1,
     })
     expect(mirrored(wide(0, 700), wide(100, 900)).passed).toBe(false)
+  })
+
+  it.each<[string, UiNode[], UiNode[]]>([
+    ['translated texts', [edit(10, { text: 'تعديل' })], [edit(60)]],
+    ['a text that is there twice', [edit(10), edit(400)], [edit(60)]],
+    ['an empty saved screen', [edit(10)], []],
+  ])("doesn't run, or pass, with nothing to compare: %s", (_, here, there) => {
+    const result = checkMirrored(rtl(here), { mirrorOf: ltr(there) })
+
+    expect(result).toEqual({
+      rule: 'mirrored',
+      passed: false,
+      ran: false,
+      checked: 0,
+      findings: [],
+      warnings: [NO_PAIR_WARNING],
+    })
+    expect(describeResults([result])).toEqual([
+      "mirrored: fail (it didn't run)",
+      `  Warning: ${NO_PAIR_WARNING}`,
+    ])
+  })
+
+  it('finds the defect of a translated element that has an id', () => {
+    const result = checkMirrored(
+      rtl([edit(10, { id: 'edit', text: 'تعديل' })]),
+      { mirrorOf: ltr([edit(60, { id: 'edit' })]) },
+    )
+
+    expect(result).toMatchObject({ passed: false, checked: 1 })
+    expect(result.findings).toHaveLength(1)
   })
 
   it('needs the other screen', () => {

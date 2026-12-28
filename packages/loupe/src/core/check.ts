@@ -131,7 +131,7 @@ export const ruleResultSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      "False when the rule couldn't run, for example inset on an iOS screen with no probe: then it doesn't pass, and its warning says why. Left out when it ran.",
+      "False when the rule couldn't run, for example inset on an iOS screen with no probe, or mirrored with no element that is on both screens: then it doesn't pass, and its warning says why. Left out when it ran.",
     ),
   checked: z.number().describe('The elements that the rule looked at.'),
   findings: z
@@ -1476,6 +1476,10 @@ export function checkCentred(
 /** `mirrored` finds an edge more than this from its mirrored place, in dp. */
 export const MIRROR_TOLERANCE = 1
 
+/** The warning of `mirrored` when it had nothing to compare. */
+export const NO_PAIR_WARNING =
+  "The mirrored rule didn't run: no element has the same id, label or text on both screens, once on each, so there was nothing to compare. When the two directions show two languages, give the elements a testID, and save the other screen again."
+
 const KEYS = ['id', 'label', 'text'] as const
 
 /**
@@ -1553,7 +1557,8 @@ interface Span {
  * the centre of the screen too (`inset` reports it). An element that the
  * other direction centres on the screen can stay where it is. Elements
  * pair up by id, label or text (once on each screen); an edge that touches
- * the screen or the end of the tree isn't compared.
+ * the screen or the end of the tree isn't compared. With no pair, the rule
+ * doesn't run: a pass would hide each defect of the screen.
  *
  * The rule can't tell which direction is wrong, so LTR (from the probe) is
  * the reference, and a finding is about the RTL screen; with no probe, the
@@ -1593,10 +1598,20 @@ export function checkMirrored(
   const live = elements(screen)
   const saved = elements(mirrorOf)
 
+  const paired = liveIsReference ? pairs(saved, live) : pairs(live, saved)
+  if (paired.length === 0) {
+    return {
+      rule: 'mirrored',
+      passed: false,
+      ran: false,
+      checked: 0,
+      findings: [],
+      warnings: [NO_PAIR_WARNING],
+    }
+  }
+
   let checked = 0
-  const findings = (
-    liveIsReference ? pairs(saved, live) : pairs(live, saved)
-  ).flatMap(([node, other]): Finding[] => {
+  const findings = paired.flatMap(([node, other]): Finding[] => {
     const from = other.frame.x
     const to = rectRight(other.frame)
     const otherEdges = knownEdges(other.frame, reference)

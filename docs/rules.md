@@ -88,3 +88,8 @@ with a saved screen of the other direction:
 
 1. Save the screen in the other direction with `ui --out <file>`.
 2. Run `check --mirror-of <file>`.
+
+loupe compares the elements that have the same id, label or text on both
+screens, once on each. With no such element, the rule doesn't run, and the
+check fails (`ran: false`). This happens when the two directions show two
+languages: give the elements a `testID`.
