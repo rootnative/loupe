@@ -4,6 +4,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-28
+
 ### Fixed
 
 - Android: `dismiss` always tapped Wait in an "isn't responding" dialog. A process that hangs, such as System UI after a cold boot, gets its next dialog seconds later, so an agent could call `dismiss` again and again. When the dialog of the same process shows again within 10 minutes, `dismiss` now taps Close app on an emulator. The new `way` is `tap-close`, with the process in `label`. It never closes the app under test, so give `app`: without it, `dismiss` closes only System UI. When it taps Wait again, the result has a warning that says why. The CLI sees that a dialog shows again only in one call, so use `--all` there.
@@ -11,7 +13,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 - `scroll-to` made only one short drag for an element that the edge of its scroll view cuts, so a tall card could stay half under a bar. It now goes on until the whole element shows, or until one more short drag would push its other end out.
 - iOS: `touch-target` never checked a tab, a radio button, a checkbox, a menu item or a `Pressable` with no role, and gave no sign of it. The iOS tree doesn't show that such an element takes a press. With the probe of this release, in the New Architecture, the rule now checks them. So a check that passed before can now give a finding for a real small target. When a selected element shows, such as a tab, and the probe doesn't give the presses, the rule has a warning.
 - `inset` and `overflow` gave a false finding for an element in a turned view, such as a round button with a `rotate`: the UI tree gives it the box around it, which can reach past what shows. With the probe of this release, they now give a warning that names the box. `touch-target` could pass a turned element that is smaller than its box, and now warns about it.
-- `touch-target` failed a text field whose input is small, also when a pressable around it takes the press and focuses it. With the new probe, in the New Architecture or on the web, loupe measures that pressable.
+- `touch-target` failed a text field whose input is small, also when a pressable around it takes the press and focuses it. With the probe of this release, in the New Architecture or on the web, loupe measures that pressable.
 - `scroll-to` dragged the innermost scroll view on the screen, also when the element was outside it. On a page with a vertical carousel in it, `scroll-to` then dragged the carousel, and gave `element_not_found` while the page could still scroll. It now drags the scroll view that holds the element, and starts each drag beside the scroll views inside that one, where there is room. When the tree doesn't hold the element yet, it starts with the innermost scroll view, and goes on with the one around it at the end.
 
 ## [0.1.1] - 2026-12-22
@@ -88,7 +90,8 @@ The first stable version. loupe drives an emulator, a device, or a simulator, op
 - **The app:** `reload` starts it again on a route, `rtl` turns RTL on or off, and `warm` asks Metro for its bundle. In Expo Go, `expo-open` opens the app at a route, and `expo-reload`, `expo-rtl`, and `expo-warm` do what `reload`, `rtl`, and `warm` do, with no app id.
 - **The probe:** when your app renders `<LoupeProbe />` from `@rootnative/loupe-probe`, loupe uses the app's own safe area, route, theme, and the `hitSlop` of each view.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.1...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.2...HEAD
+[0.1.2]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.2
 [0.1.1]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.1
 [0.1.0]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.0
 [0.0.3]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.3

@@ -4,6 +4,8 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-28
+
 ### Added
 
 - The report has a `turned` field: each view in a turned view, with its names and its frame. A turned view has a `rotate`, a `skew` or a `matrix` in its `transform`, and it turns the views in it too. The UI tree gives each of them the box around it, which can be larger than the view. `turnedCut` says when the list stopped at its limit of 50 views. An older loupe ignores both fields.
@@ -44,7 +46,8 @@ The first stable version. The probe gives loupe the facts about a screen that on
 - **The web build.** On a page, the probe stays at the corner of the browser's view, and it reports the box of each link that is larger than its text.
 - Peer dependencies: `react` 18 or later, `react-native` 0.73 or later, and `react-native-safe-area-context` 4 or later.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.1...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.2...HEAD
+[0.1.2]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.2
 [0.1.1]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.1
 [0.1.0]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.0
 [0.0.3]: https://github.com/rootnative/loupe/releases/tag/loupe@0.0.3
