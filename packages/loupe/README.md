@@ -177,6 +177,14 @@ gives the JSON shape, and what to do for each error code.
   [How loupe waits for each screen](https://github.com/rootnative/loupe/blob/main/docs/sweep.md#how-loupe-waits-for-each-screen).
 - On an iOS simulator, `pinch` and `drag --shot` give `unsupported`. See
   [The iOS simulator](https://github.com/rootnative/loupe/blob/main/docs/ios-simulator.md#known-limits).
+- No rule finds a cut text: one that ends in "…" because of its
+  `numberOfLines`, or one that its container clips. The tree gives the whole
+  text, so look at the screenshot too, most of all at a large text size.
+- On iOS, `inset` fails keys of the system keyboard, such as Emoji and
+  Dictate. While the keyboard shows, leave `inset` out with `--rules`.
+- On Android, `inset` fails the surface of an open drawer that fills the
+  height of the screen on purpose. Its items are the ones to look at: they
+  get findings of their own.
 - The web build has limits of its own. See
   [The web build](https://github.com/rootnative/loupe/blob/main/docs/web.md#known-limits).
 
