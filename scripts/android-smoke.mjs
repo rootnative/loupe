@@ -936,6 +936,10 @@ function checkGateSweep() {
   const links = Object.keys(GATE_RULES).flatMap((pattern) =>
     VARIANTS.map((variant) => patternLink(pattern, variant)),
   )
+  // A person's phone often has auto-rotate on. The sweep must leave it on.
+  const autoRotate = ['system', 'accelerometer_rotation']
+  const before = adb('shell', 'settings', 'get', ...autoRotate).trim()
+  adb('shell', 'settings', 'put', ...autoRotate, '1')
   const swept = loupe(
     'sweep',
     ...links.flatMap((link) => ['--url', link]),
@@ -946,6 +950,9 @@ function checkGateSweep() {
     '--app',
     EXPO_GO,
   )
+  const after = adb('shell', 'settings', 'get', ...autoRotate).trim()
+  check(after === '1', `gate: auto-rotate is on after the sweep (${after})`)
+  if (before !== '1') adb('shell', 'settings', 'put', ...autoRotate, '0')
   let report
   try {
     report = JSON.parse(readFileSync(path.join(folder, 'report.json'), 'utf8'))

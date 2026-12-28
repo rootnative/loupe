@@ -1,5 +1,6 @@
 import { type RuleName } from '../../core/check'
 import { restartInDirection } from '../../core/direction'
+import { type Orientation } from '../../core/display'
 import { LoupeError } from '../../core/errors'
 import {
   RESTART_TIMEOUT,
@@ -25,7 +26,12 @@ import { keepChromePage, type KeptPage } from './chrome'
 import { windowPackage } from './foreground'
 import { checkAndroid } from './check'
 import { type AndroidTarget } from './devices'
-import { readAndroidDisplay, rotateAndroid } from './display'
+import {
+  readAndroidDisplay,
+  readAutoRotate,
+  rotateAndroid,
+  turnOnAutoRotate,
+} from './display'
 import { showInExpoGo } from './expo'
 import { openUrlAndroid } from './open-url'
 import { reloadAndroid } from './reload'
@@ -93,6 +99,14 @@ export function androidSweepDriver(
   // The accessibility service that keeps a web page in Chrome's tree: on
   // from the first web link to the end of the sweep.
   let keptPage: KeptPage | undefined
+  // Auto-rotate before the first turn: each turn locks the rotation.
+  let autoRotate: boolean | undefined
+
+  const turnTo = async (orientation: Orientation) => {
+    if ((await readAndroidDisplay(target)).orientation === orientation) return
+    autoRotate ??= await readAutoRotate(target)
+    await rotateAndroid(target, orientation, { timeout: rotateTimeout })
+  }
 
   /** Opens the link in a stopped Expo Go, and waits for the app. */
   const openCold = (
@@ -187,10 +201,7 @@ export function androidSweepDriver(
       }
       await forceStopAndroid(target, app)
     },
-    rotate: async (orientation) => {
-      if ((await readAndroidDisplay(target)).orientation === orientation) return
-      await rotateAndroid(target, orientation, { timeout: rotateTimeout })
-    },
+    rotate: turnTo,
     setTheme: async (theme) => {
       // The first link of each theme checks the probe, also when the setting
       // is that theme already: a variant whose theme the app doesn't show
@@ -260,15 +271,9 @@ export function androidSweepDriver(
     restore: async (look, changed) => [
       ...(keptPage ? await orWarning(keptPage.restore) : []),
       ...(changed.orientation
-        ? await orWarning(async () => {
-            const now = (await readAndroidDisplay(target)).orientation
-            if (now !== look.orientation) {
-              await rotateAndroid(target, look.orientation, {
-                timeout: rotateTimeout,
-              })
-            }
-          })
+        ? await orWarning(() => turnTo(look.orientation))
         : []),
+      ...(autoRotate ? await orWarning(() => turnOnAutoRotate(target)) : []),
       ...(changed.theme
         ? await orWarning(() =>
             restoreThemeAndroid(target, look.theme as ThemeSetting),

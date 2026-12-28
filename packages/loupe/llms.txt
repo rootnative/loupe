@@ -26,7 +26,7 @@ loupe works with React Native apps in Expo Go, in a development build, and React
 
 - Ask the user before you start an emulator or a simulator, and before you open an app or a link on a device.
 - On a real phone and on an iOS simulator, give `--app` (the `app` field) in each call.
-- Put back what you change: the orientation, the theme and RTL. A sweep puts them back itself.
+- Put back what you change: the orientation, the theme and RTL. A sweep puts them back itself. On Android, `rotate` also turns auto-rotate off: turn it on again when it was on.
 - Decide pass or fail with `check` or `sweep`, not with a screenshot alone.
 - Through a pipe, each command prints JSON. Exit codes: 0 passed, 1 failed, 2 a wrong command or option, 130 cancelled.
 

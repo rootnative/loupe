@@ -29,6 +29,11 @@ It doesn't drive an iPhone.
   outside Expo Go. Put back what you changed: after `expo-rtl on`, run
   `expo-rtl off`, and after `rtl on`, run `rtl off`. `sweep` puts the
   orientation and the theme back itself.
+- On Android, `rotate` locks the rotation, so auto-rotate stays off after it.
+  This matters on a real phone. Before the first `rotate`, run `adb shell
+  settings get system accelerometer_rotation`. When it gives `1`, run `adb
+  shell settings put system accelerometer_rotation 1` at the end. `sweep`
+  does this itself.
 
 ## Keep the run cheap
 

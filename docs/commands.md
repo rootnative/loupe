@@ -638,6 +638,8 @@ Its result also has these [shared fields](#shared-result-fields): `route`, `dire
 
 Turn the screen, and wait until it has turned.
 
+On Android, loupe locks the rotation, so auto-rotate goes off and stays off after the command. When it was on before, turn it on again in the quick settings of the device, or with `adb shell settings put system accelerometer_rotation 1`. `sweep` turns it on again itself.
+
 ```sh
 loupe rotate <to> [options]
 ```

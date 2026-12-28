@@ -105,6 +105,30 @@ async function setUserRotation(
   }
 }
 
+/** Whether the screen turns with the device. */
+export async function readAutoRotate(target: AndroidTarget): Promise<boolean> {
+  const value = await target.adb.text([
+    'shell',
+    'settings',
+    'get',
+    'system',
+    'accelerometer_rotation',
+  ])
+  return value.trim() === '1'
+}
+
+/** Ends the lock of `rotateAndroid`, on each Android version. */
+export async function turnOnAutoRotate(target: AndroidTarget): Promise<void> {
+  await target.adb.run([
+    'shell',
+    'settings',
+    'put',
+    'system',
+    'accelerometer_rotation',
+    '1',
+  ])
+}
+
 function setsOwnOrientation({ appOrientation }: WindowDisplay): boolean {
   return (
     appOrientation !== undefined && !FOLLOWS_USER_ROTATION.has(appOrientation)
@@ -141,6 +165,7 @@ function orientationLocked(display: WindowDisplay): LoupeError {
  * the read-back can match by chance: the launcher is in portrait.
  *
  * The lock stays after loupe exits, as when a person turns auto-rotate off.
+ * A sweep ends it with `turnOnAutoRotate`.
  */
 export async function rotateAndroid(
   target: AndroidTarget,

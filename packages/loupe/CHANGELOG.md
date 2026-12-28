@@ -7,6 +7,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 ### Fixed
 
 - `mirrored` passed when no element had the same id, label or text on both screens, for example when RTL shows a translation and the elements have no `testID`. It had compared nothing, and gave no sign of it. The rule now doesn't run then (`ran: false`), so the check fails, and a warning says what to do. A check that passed before can now fail.
+- Android: a `sweep` with more than one orientation left auto-rotate off, also on a real phone. It now turns auto-rotate on again at the end when it was on before. `rotate` still leaves it off, because it locks the rotation: its help, the docs and the skill now say so, and how to turn it on again.
 - `scroll-to` took an element as in view when a sticky header of its scroll view covered it, so a `tap` by name then touched the header. After a drag, loupe now finds a bar that stays at the edge while the content moves, and the element must show beside it. `scroll-to` drags on, or a short way back, until it does. When the bar still covers it at the end, the result is `element_not_found`. Only a drag shows such a bar: an element that is in the scroll view before the first drag still counts as in view.
 - iOS, MCP server: after an update of loupe, a server that still ran the old code stopped a runner of the new version, for example the one of the CLI, and then refused to start its own. The simulator could shut down with it. The server now leaves that runner alone, and only says to reconnect.
 

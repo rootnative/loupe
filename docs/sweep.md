@@ -19,7 +19,8 @@ The [command reference](commands.md#sweep) lists each option.
 A sweep writes `loupe-sweep/report.json`, a screenshot of each screen, and a
 contact sheet of each variant. `--out` gives another folder. A red frame on
 the contact sheet marks a screen that failed. At the end, loupe puts the
-orientation and the theme back.
+orientation and the theme back. On Android, it also turns auto-rotate on
+again when it was on before.
 
 With `--scroll`, loupe also checks each screen once more after it scrolls
 it down.
