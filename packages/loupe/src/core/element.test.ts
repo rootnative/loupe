@@ -197,6 +197,78 @@ describe('findElement', () => {
     )
   })
 
+  describe('an element that its scroll view hides', () => {
+    // A list between a top bar and a bottom bar, as XCUITest gives it: the
+    // rows keep their whole frame under the bars.
+    const row = (text: string, y: number, height = 60) =>
+      node({ text, frame: { x: 0, y, width: 400, height } })
+    const list = (rows: UiNode[]) => [
+      node(
+        {
+          type: 'scrollView',
+          scrollable: true,
+          frame: { x: 0, y: 100, width: 400, height: 600 },
+        },
+        rows,
+      ),
+      node({ text: 'Home', frame: { x: 0, y: 700, width: 100, height: 80 } }),
+    ]
+
+    it("isn't found under a bar beside the scroll view, and the error names scroll-to", () => {
+      const nodes = list([row('Entries', 710)])
+
+      expect(
+        errorOf(() =>
+          findElement(nodes, { by: 'text', value: 'Entries' }, SCREEN),
+        ),
+      ).toMatchObject({
+        code: 'element_not_found',
+        message:
+          'The element with the text "Entries" is in the tree at (0, 710) 400 × 60, but its scroll view doesn\'t show that part: another view, such as a bar, can be there. Scroll it into view with scroll-to first.',
+      })
+      expect(
+        elementsOnScreen(nodes, { by: 'text', value: 'Entries' }, SCREEN),
+      ).toEqual([])
+    })
+
+    it('is touched in the part that the scroll view shows', () => {
+      const { point, element } = findElement(
+        list([row('Entries', 660)]),
+        { by: 'text', value: 'Entries' },
+        SCREEN,
+      )
+
+      expect(point).toEqual({ x: 200, y: 680 })
+      expect(element.frame).toEqual({ x: 0, y: 660, width: 400, height: 60 })
+    })
+
+    it('counts each scroll view around it', () => {
+      const carousel = node(
+        {
+          type: 'scrollView',
+          scrollable: true,
+          frame: { x: 0, y: 690, width: 400, height: 80 },
+        },
+        [row('Under the bar', 705), row('Cut by the bar', 690, 80)],
+      )
+      const nodes = list([carousel])
+
+      expect(
+        elementsOnScreen(nodes, { by: 'text', value: 'Under the bar' }, SCREEN),
+      ).toEqual([])
+      expect(
+        findElement(nodes, { by: 'text', value: 'Cut by the bar' }, SCREEN)
+          .point,
+      ).toEqual({ x: 200, y: 695 })
+    })
+
+    it("doesn't change an element outside a scroll view", () => {
+      expect(
+        findElement(list([]), { by: 'text', value: 'Home' }, SCREEN).point,
+      ).toEqual({ x: 50, y: 740 })
+    })
+  })
+
   it('lists the elements when more than one matches', () => {
     expect(() =>
       findElement(tree, { by: 'id', value: 'title' }, SCREEN),

@@ -239,22 +239,50 @@ export interface FoundElement {
 
 interface OnScreen {
   node: UiNode
-  /** The part of the node on the screen. */
+  /** The part of the node that shows. */
   part: Rect
 }
 
+/**
+ * Each match with a part that shows: on the screen, and inside each scroll
+ * view around it. XCUITest gives the whole frame of a view that its scroll
+ * view hides, also where a bar beside the scroll view is. uiautomator cuts
+ * the frame itself.
+ */
 function onScreen(
   nodes: readonly UiNode[],
   selector: Selector,
   screen: Size | Rect,
 ): OnScreen[] {
-  const screenRect = areaRect(screen)
-  return nodes.flatMap((node) => {
-    const part = matches(node, selector)
-      ? intersection(node.frame, screenRect)
-      : null
-    return part ? [{ node, part }] : []
-  })
+  const found: OnScreen[] = []
+  const walk = (list: readonly UiNode[], clip: Rect) => {
+    for (const node of list) {
+      const part = intersection(node.frame, clip)
+      if (part && matches(node, selector)) found.push({ node, part })
+      if (!node.scrollable) walk(node.children ?? [], clip)
+      else if (part) walk(node.children ?? [], part)
+    }
+  }
+  walk(nodes, areaRect(screen))
+  return found
+}
+
+/**
+ * The first match with a frame on the screen that its scroll view hides: a
+ * bar beside the scroll view can be at that place.
+ */
+export function hiddenByScrollView(
+  nodes: readonly UiNode[],
+  selector: Selector,
+  screen: Size | Rect,
+): Element | undefined {
+  if (onScreen(nodes, selector, screen).length > 0) return undefined
+  const node = everyNode(nodes).find(
+    (each) =>
+      matches(each, selector) &&
+      intersection(each.frame, areaRect(screen)) !== null,
+  )
+  return node && toElement(node)
 }
 
 function toElement({ type, text, label, hint, id, frame }: UiNode): Element {
@@ -262,8 +290,8 @@ function toElement({ type, text, label, hint, id, frame }: UiNode): Element {
 }
 
 /**
- * Each element that the selector names and that is at least partly on the
- * screen, in tree order. A rect for `screen` is the part of the screen to
+ * Each element that the selector names and that shows at least in part, in
+ * tree order. A rect for `screen` is the part of the screen to
  * look in (`areaRect`).
  */
 export function elementsOnScreen(
@@ -271,9 +299,7 @@ export function elementsOnScreen(
   selector: Selector,
   screen: Size | Rect,
 ): Element[] {
-  return onScreen(everyNode(nodes), selector, screen).map(({ node }) =>
-    toElement(node),
-  )
+  return onScreen(nodes, selector, screen).map(({ node }) => toElement(node))
 }
 
 const TOUCH_ANOTHER_WAY = 'Touch one by its point, or by another selector.'
@@ -369,7 +395,7 @@ export function findAboveKeyboard(
     if (
       !(error instanceof LoupeError) ||
       error.code !== 'element_not_found' ||
-      onScreen(everyNode(nodes), selector, screen).length === 0
+      onScreen(nodes, selector, screen).length === 0
     ) {
       throw error
     }
@@ -402,10 +428,17 @@ function findOnScreen(
     throw notFound(all, selector)
   }
 
-  const visible = onScreen(all, selector, screen)
+  const visible = onScreen(nodes, selector, screen)
   const [first] = visible
 
   if (!first) {
+    const hidden = hiddenByScrollView(nodes, selector, screen)
+    if (hidden) {
+      throw new LoupeError(
+        'element_not_found',
+        `The element with the ${describeSelector(selector)} is in the tree at ${describeFrame(hidden.frame)}, but its scroll view doesn't show that part: another view, such as a bar, can be there. Scroll it into view with scroll-to first.`,
+      )
+    }
     throw new LoupeError(
       'element_not_found',
       `The element with the ${describeSelector(selector)} is in the tree, but not on the screen. Scroll it into view first.`,

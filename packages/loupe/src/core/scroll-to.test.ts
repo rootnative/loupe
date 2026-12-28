@@ -142,6 +142,143 @@ describe('scrollTo with the keyboard on the screen', () => {
   })
 })
 
+describe('scrollTo with bars beside the scroll view', () => {
+  const DISPLAY = {
+    orientation: 'portrait' as const,
+    size: { width: 402, height: 874 },
+    pixels: { width: 1206, height: 2622 },
+    scale: 3,
+  }
+  const VIEW = { x: 0, y: 126, width: 402, height: 634 }
+
+  /**
+   * A list from 126 to 760 pt between a top bar and a tab bar. `offset` is
+   * the scroll at the start; a drag moves it by its length, from 0 to `most`.
+   */
+  function list(
+    item: { y: number; height: number; sticky?: boolean },
+    { offset = 0, most = 5000 } = {},
+  ) {
+    let at = offset
+    const driver: ScrollToDriver = {
+      platform: 'ios',
+      read: async () => ({
+        nodes: [
+          {
+            type: 'scrollView',
+            frame: VIEW,
+            scrollable: true as const,
+            children: [
+              {
+                type: 'other',
+                label: 'Card',
+                frame: {
+                  x: 0,
+                  y: item.sticky ? item.y : item.y - at,
+                  width: 402,
+                  height: item.height,
+                },
+              },
+              {
+                type: 'staticText',
+                text: 'Row',
+                frame: { x: 0, y: 200 - at, width: 402, height: 20 },
+              },
+              {
+                type: 'other',
+                frame: { x: 0, y: 126 - at, width: 402, height: 6000 },
+              },
+            ],
+          },
+          {
+            type: 'other',
+            label: 'Home',
+            frame: { x: 0, y: 760, width: 80, height: 80 },
+          },
+        ],
+        display: DISPLAY,
+      }),
+      drag: async (from, to) => {
+        at = Math.min(most, Math.max(0, at + from.y - to.y))
+      },
+    }
+    return driver
+  }
+  const card = { by: 'label', value: 'Card' } as const
+  const whole = ({ y, height }: { y: number; height: number }) =>
+    y >= VIEW.y && y + height <= VIEW.y + VIEW.height
+
+  it('drags on while the element is on the screen, but under the tab bar', async () => {
+    const result = await scrollTo(list({ y: 780, height: 40 }), card, {
+      direction: 'down',
+      maxScrolls: 20,
+    })
+
+    expect(result.scrolls).toBe(1)
+    expect(whole(result.element.frame)).toBe(true)
+  })
+
+  it('says where the element is when the scroll view stops first', async () => {
+    await expect(
+      scrollTo(list({ y: 780, height: 40 }, { most: 0 }), card, {
+        direction: 'down',
+        maxScrolls: 20,
+      }),
+    ).rejects.toMatchObject({
+      code: 'element_not_found',
+      message:
+        'The element with the label "Card" is at (0, 780) 402 × 40, outside the part that its scroll view shows: the scroll view stopped moving after 1 drag down. Another view, such as a bar, can be at that place.',
+    })
+  })
+
+  it.each([
+    ['up', 300],
+    ['up', 440],
+    ['down', 440],
+  ] as const)(
+    'drags %s until a card of %i pt shows as a whole',
+    async (direction, height) => {
+      const start =
+        direction === 'up'
+          ? list({ y: 1000, height }, { offset: 1000 + height - 130 })
+          : list({ y: 755, height })
+      const result = await scrollTo(start, card, { direction, maxScrolls: 20 })
+
+      expect(whole(result.element.frame)).toBe(true)
+    },
+  )
+
+  it("doesn't drag the top of an element out that is longer than the view", async () => {
+    const result = await scrollTo(list({ y: 740, height: 2000 }), card, {
+      direction: 'down',
+      maxScrolls: 20,
+    })
+
+    expect(result.scrolls).toBe(3)
+    expect(result.element.frame.y).toBeGreaterThanOrEqual(VIEW.y)
+  })
+
+  it('makes one short drag for a sticky element at the edge', async () => {
+    const result = await scrollTo(
+      list({ y: 720, height: 40, sticky: true }),
+      card,
+      { direction: 'down', maxScrolls: 20 },
+    )
+
+    expect(result.scrolls).toBe(1)
+  })
+
+  it('finds an item of the bar with no drag', async () => {
+    const result = await scrollTo(
+      list({ y: 780, height: 40 }),
+      { by: 'label', value: 'Home' },
+      { direction: 'down', maxScrolls: 20 },
+    )
+
+    expect(result.scrolls).toBe(0)
+  })
+})
+
 describe("scrollTo on a web page under Safari's bars", () => {
   const SCREEN = { x: 0, y: 0, width: 402, height: 874 }
   const DISPLAY = {

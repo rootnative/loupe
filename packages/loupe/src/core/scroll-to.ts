@@ -4,13 +4,16 @@ import {
   type Element,
   elementsOnScreen,
   findElement,
+  hiddenByScrollView,
   screenAboveKeyboard,
   type Selector,
 } from './element'
 import { LoupeError, throwIfCancelled } from './errors'
 import {
   cutAtIncomingEdge,
+  nudgeLength,
   NUDGE_SHARE,
+  roomInView,
   type ScrollDirection,
   scrollStroke,
   scrollViewFor,
@@ -74,8 +77,11 @@ function drags(count: number): string {
 }
 
 /**
- * Drags the scroll view until the element shows, then once more by a
- * short way when the view cuts it at the edge where content comes in.
+ * Drags the scroll view until the element shows, then by a short way when
+ * the view cuts it at the edge where content comes in: once, and again
+ * while the view still cuts it and the other edge has room for one more. So
+ * an element of up to 70 % of the view shows as a whole. An element that the
+ * last short drag didn't move, such as a sticky one, stays.
  * It stops when a drag doesn't change what the view shows: the end. The
  * on-screen keyboard hides what is under it (`screenAboveKeyboard`), and
  * on a web page so do the browser's bars (`pageTouchArea`): the element
@@ -91,7 +97,7 @@ export async function scrollTo(
   let ui = await driver.read()
   let scrolls = 0
   let view: UiNode | undefined
-  let nudged = false
+  let nudgedFrom: Rect | undefined
   let ended = false
 
   const aboveKeyboard = () =>
@@ -163,8 +169,14 @@ export async function scrollTo(
           direction,
           0.5 / ui.display.scale,
         )
-      if (cut && !nudged && !ended && scrolls < maxScrolls) {
-        nudged = true
+      const { frame } = element
+      const helps =
+        nudgedFrom === undefined ||
+        ((nudgedFrom.x !== frame.x || nudgedFrom.y !== frame.y) &&
+          edge !== null &&
+          roomInView(frame, edge, direction) >= nudgeLength(edge, direction))
+      if (cut && helps && !ended && scrolls < maxScrolls) {
+        nudgedFrom = frame
         await scroll(NUDGE_SHARE)
         continue
       }
@@ -189,10 +201,17 @@ export async function scrollTo(
           `${what} stays under ${name}'s own bars: ${stopped}. The page doesn't scroll it out from under them.`,
         )
       }
+      if (elementsOnScreen(ui.nodes, selector, ui.display.size).length > 0) {
+        throw new LoupeError(
+          'element_not_found',
+          `${what} stays under the keyboard: ${stopped}. The app doesn't move its content above the keyboard.`,
+        )
+      }
+      const hidden = hiddenByScrollView(ui.nodes, selector, ui.display.size)
       throw new LoupeError(
         'element_not_found',
-        elementsOnScreen(ui.nodes, selector, ui.display.size).length > 0
-          ? `${what} stays under the keyboard: ${stopped}. The app doesn't move its content above the keyboard.`
+        hidden
+          ? `${what} is at ${describeFrame(hidden.frame)}, outside the part that its scroll view shows: ${stopped}. Another view, such as a bar, can be at that place.`
           : `${what} didn't show: ${stopped}.`,
       )
     }

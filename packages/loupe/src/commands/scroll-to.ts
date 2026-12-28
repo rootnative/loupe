@@ -21,7 +21,7 @@ export const scrollToCommand = defineCommand({
   summary:
     'Scroll until the element with a text, label, hint or id is in view, and give its frame',
   details:
-    "In view means above the keyboard when one shows, and clear of the browser's bars with Chrome or Safari in front.",
+    "In view means inside its scroll view, so not under a bar beside it, above the keyboard when one shows, and clear of the browser's bars with Chrome or Safari in front.",
   input: z.object({
     text: selectorFields.text.describe(
       'Scroll to the element with this text: the whole text, not a part.',

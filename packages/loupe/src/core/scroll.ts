@@ -146,6 +146,32 @@ export function viewContent(
 }
 
 /**
+ * How far a scroll in the direction can move the element before the view
+ * cuts it at the other edge.
+ */
+export function roomInView(
+  element: Rect,
+  view: Rect,
+  direction: ScrollDirection,
+): number {
+  switch (direction) {
+    case 'down':
+      return element.y - view.y
+    case 'up':
+      return rectBottom(view) - rectBottom(element)
+    case 'right':
+      return element.x - view.x
+    case 'left':
+      return rectRight(view) - rectRight(element)
+  }
+}
+
+/** The length of the view that one short scroll moves (`NUDGE_SHARE`). */
+export function nudgeLength(view: Rect, direction: ScrollDirection): number {
+  return NUDGE_SHARE * (axisOf(direction) === 'y' ? view.height : view.width)
+}
+
+/**
  * True when the element touches the edge of the scroll view where new
  * content comes in: the view can cut it there.
  */

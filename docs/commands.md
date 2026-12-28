@@ -731,7 +731,7 @@ Its result also has these [shared fields](#shared-result-fields): `orientation`,
 
 Scroll until the element with a text, label, hint or id is in view, and give its frame.
 
-In view means above the keyboard when one shows, and clear of the browser's bars with Chrome or Safari in front.
+In view means inside its scroll view, so not under a bar beside it, above the keyboard when one shows, and clear of the browser's bars with Chrome or Safari in front.
 
 ```sh
 loupe scroll-to [options]
