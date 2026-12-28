@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { type WaitTaps } from '../../core/context'
 import { LoupeError } from '../../core/errors'
 import {
   byCommand,
@@ -154,7 +155,8 @@ function emulator(
       .map((call) => call.args.slice(3).join(' '))
       .filter((args) => pattern.test(args))
   return {
-    target: () => selectAndroidDevice(context),
+    target: (waitTaps?: WaitTaps) =>
+      selectAndroidDevice({ ...context, waitTaps }),
     sent: shellCalls(/keyevent|statusbar|input tap/),
     steps: shellCalls(/keyevent|statusbar|input tap|dumpsys input$/),
   }
@@ -547,7 +549,10 @@ describe('dismissAndroid', () => {
     // dialog took the focus while loupe read the app's tree.
     const api34 = round8(34)
     const first = api34.on('ed7bf89', NOT_RESPONDING)
-    const second = api34.on('f00ba12', NOT_RESPONDING)
+    const second = api34.on(
+      'f00ba12',
+      'Application Not Responding: com.google.android.gms',
+    )
     const dialogs = (displays: readonly string[]) =>
       emulator(34, displays, {
         'exec-out uiautomator dump /dev/tty': recorded(
@@ -602,6 +607,179 @@ describe('dismissAndroid', () => {
       })
       expect(sent()).toEqual([])
     })
+  })
+
+  describe('an "isn\'t responding" dialog that shows again after Wait', () => {
+    const LAUNCHER = 'com.google.android.apps.nexuslauncher'
+    const SYSTEM_UI = 'com.android.systemui'
+    const WAIT = 'input tap 540 1358'
+    const CLOSE_APP = 'input tap 540 1232'
+    const ALL = { ...FAST, all: true }
+    const api34 = round8(34)
+    const { main } = api34
+    const dialog = (id: string, hung: string) =>
+      api34.on(id, `Application Not Responding: ${hung}`)
+    const dialogs = (displays: readonly string[], serial?: string) =>
+      emulator(
+        34,
+        displays,
+        {
+          'exec-out uiautomator dump /dev/tty': recorded(
+            'api-34/probe/corner/rotation-0/not-responding.ui-tty.txt',
+          ),
+          [`shell ${WAIT}`]: {},
+          [`shell ${CLOSE_APP}`]: {},
+        },
+        serial,
+      )
+    /** The dialog comes back in one call, and loupe taps Wait. */
+    const waitedTwice = (hung: string) => [
+      dialog('ed7bf89', hung),
+      dialog('f00ba12', hung),
+      main,
+    ]
+    /** The same, with the read of the focus before a tap on Close app. */
+    const thenClosed = (hung: string) => [
+      dialog('ed7bf89', hung),
+      dialog('f00ba12', hung),
+      dialog('f00ba12', hung),
+      main,
+    ]
+    /** The four reads of a call that closes one dialog over the app. */
+    const oneCall = (hung: string) => [
+      dialog('ed7bf89', hung),
+      main,
+      main,
+      main,
+    ]
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('taps Close app in the same call', async () => {
+      const { target, sent } = dialogs(thenClosed(LAUNCHER))
+
+      expect(await dismissAndroid(await target(), EXPO_GO, ALL)).toEqual({
+        app: EXPO_GO,
+        closed: [
+          closed('not-responding', 'tap-wait'),
+          { ...closed('not-responding', 'tap-close'), label: LAUNCHER },
+        ],
+      })
+      expect(sent()).toEqual([WAIT, CLOSE_APP])
+    })
+
+    it('taps Close app in the next call, when the context keeps the taps', async () => {
+      const { target, sent } = dialogs([
+        ...oneCall(LAUNCHER),
+        ...thenClosed(LAUNCHER).slice(1),
+      ])
+      const waitTaps: WaitTaps = new Map()
+
+      await dismissAndroid(await target(waitTaps), EXPO_GO, FAST)
+      expect(sent()).toEqual([WAIT])
+      await dismissAndroid(await target(waitTaps), EXPO_GO, FAST)
+      expect(sent()).toEqual([WAIT, CLOSE_APP])
+    })
+
+    it('taps Wait again after more than 10 minutes', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      const { target, sent } = dialogs([
+        ...oneCall(LAUNCHER),
+        ...oneCall(LAUNCHER),
+      ])
+      const waitTaps: WaitTaps = new Map()
+
+      await dismissAndroid(await target(waitTaps), EXPO_GO, FAST)
+      vi.setSystemTime(Date.now() + 10 * 60_000 + 1)
+      const next = await dismissAndroid(await target(waitTaps), EXPO_GO, FAST)
+      expect(next.warnings).toBeUndefined()
+      expect(sent()).toEqual([WAIT, WAIT])
+    })
+
+    it('gives a process that it closed a Wait first', async () => {
+      const { target, sent } = dialogs([
+        ...thenClosed(LAUNCHER).slice(0, 3),
+        dialog('c0ffee1', LAUNCHER),
+        main,
+      ])
+
+      await dismissAndroid(await target(), EXPO_GO, ALL)
+      expect(sent()).toEqual([WAIT, CLOSE_APP, WAIT])
+    })
+
+    it("doesn't tap Close app when the dialog of the app under test opens on top", async () => {
+      const own = dialog('c0ffee1', EXPO_GO)
+      const { target, sent } = dialogs([
+        dialog('ed7bf89', LAUNCHER),
+        dialog('f00ba12', LAUNCHER),
+        own,
+        own,
+        main,
+      ])
+
+      expect(await dismissAndroid(await target(), EXPO_GO, ALL)).toEqual({
+        app: EXPO_GO,
+        closed: [
+          closed('not-responding', 'tap-wait'),
+          closed('not-responding', 'tap-wait'),
+        ],
+      })
+      expect(sent()).toEqual([WAIT, WAIT])
+    })
+
+    it.each([EXPO_GO, `${EXPO_GO}:remote`])(
+      'never closes the app under test, for %s',
+      async (hung) => {
+        const { target, sent } = dialogs(waitedTwice(hung))
+
+        expect(await dismissAndroid(await target(), EXPO_GO, ALL)).toEqual({
+          app: EXPO_GO,
+          closed: [
+            closed('not-responding', 'tap-wait'),
+            closed('not-responding', 'tap-wait'),
+          ],
+          warnings: [
+            `The "isn't responding" dialog for ${hung} showed again after a tap on Wait, and loupe tapped Wait once more. loupe doesn't close the app under test. The device can be too busy, or the app hangs: wait a moment, then open the app again.`,
+          ],
+        })
+        expect(sent()).toEqual([WAIT, WAIT])
+      },
+    )
+
+    it('asks for the app before it closes an app that it may be', async () => {
+      const { target, sent } = dialogs(waitedTwice(LAUNCHER))
+
+      const { warnings } = await dismissAndroid(await target(), undefined, ALL)
+      expect(warnings).toEqual([
+        `The "isn't responding" dialog for ${LAUNCHER} showed again after a tap on Wait, and loupe tapped Wait once more. Give "app", the package of the app under test, and loupe closes each other app whose dialog shows again.`,
+      ])
+      expect(sent()).toEqual([WAIT, WAIT])
+    })
+
+    it('closes System UI with no app, and warns about the system bars', async () => {
+      const { target, sent } = dialogs(thenClosed(SYSTEM_UI))
+
+      const { warnings } = await dismissAndroid(await target(), undefined, ALL)
+      expect(warnings).toEqual([
+        'loupe closed System UI, and Android starts it again. The system bars can be gone until then, so wait until they show before you check the insets.',
+      ])
+      expect(sent()).toEqual([WAIT, CLOSE_APP])
+    })
+
+    it.each([LAUNCHER, SYSTEM_UI])(
+      'closes nothing on a real device, and names no other app, for %s',
+      async (hung) => {
+        const { target, sent } = dialogs(waitedTwice(hung), 'PHONE123')
+
+        const { warnings } = await dismissAndroid(await target(), EXPO_GO, ALL)
+        expect(warnings).toEqual([
+          `The "isn't responding" dialog showed again after a tap on Wait, and loupe tapped Wait once more. loupe closes no app on a real device: ask the user to answer the dialog.`,
+        ])
+        expect(sent()).toEqual([WAIT, WAIT])
+      },
+    )
   })
 
   it('says to wait when it can\'t read the tree of an "isn\'t responding" dialog', async () => {
@@ -772,8 +950,7 @@ describe('systemLayerOf', () => {
     },
   )
 
-  it('knows an "isn\'t responding" dialog, and no chooser of an app', () => {
-    expect(systemLayerOf(NOT_RESPONDING)).toBe('not-responding')
+  it('knows no chooser of an app', () => {
     expect(
       systemLayerOf('com.example.app/com.example.app.ChooserActivity'),
     ).toBeUndefined()

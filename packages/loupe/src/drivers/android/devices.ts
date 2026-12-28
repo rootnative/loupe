@@ -1,4 +1,4 @@
-import { type CommandContext } from '../../core/context'
+import { type CommandContext, type WaitTaps } from '../../core/context'
 import {
   type Device,
   type DeviceList,
@@ -32,6 +32,8 @@ export interface AndroidTarget {
   adb: SdkTool
   /** The `signal` of the command's context: each wait loop stops on it. */
   signal?: AbortSignal
+  /** The `waitTaps` of the command's context. */
+  waitTaps?: WaitTaps
 }
 
 type Attempt<T> = { value: T } | { error: string }
@@ -323,5 +325,6 @@ export async function selectAndroidDevice(
     apiLevel,
     adb: adb.forDevice(entry.serial),
     signal: context.signal,
+    waitTaps: context.waitTaps,
   }
 }

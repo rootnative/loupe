@@ -180,7 +180,7 @@ Its result:
 
 Close the top layer over the app: the keyboard, a dialog, the app's own menu or sheet, a system sheet or the notification shade. With --all, each layer.
 
-On an iOS simulator, it closes an alert of iOS or of the app, the share sheet, Safari's search intro, and the app's own menu or sheet, with a tap on its scrim where no item is. It doesn't close the keyboard there: iOS can't hide it with a key.
+On Android, it taps Wait in an "isn't responding" dialog. When the dialog of the same process shows again within 10 minutes, it taps Close app, but only on an emulator, and never for the app under test. Give `app`: without it, only System UI gets that tap. The CLI knows an earlier tap only in the same call, so use `--all` there. On an iOS simulator, it closes an alert of iOS or of the app, the share sheet, Safari's search intro, and the app's own menu or sheet, with a tap on its scrim where no item is. It doesn't close the keyboard there: iOS can't hide it with a key.
 
 ```sh
 loupe dismiss [options]

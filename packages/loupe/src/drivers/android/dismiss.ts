@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { labelledOverlays } from '../../core/check'
+import { type WaitTaps } from '../../core/context'
 import { elementsOnScreen, findElement } from '../../core/element'
 import {
   type Closed,
@@ -20,7 +21,7 @@ import { requireAppOnDevice, unreadFocusError } from './foreground'
 import {
   IME_SOURCES,
   type InsetSource,
-  NOT_RESPONDING,
+  notRespondingPackage,
   parseInputFocus,
   parseWindowInsets,
   parseWindowList,
@@ -31,15 +32,23 @@ import { onScreen } from './touch'
 import { readAndroidUi, readEachWindow, readWindowTree } from './ui'
 
 const SHARE_SHEET_PACKAGES = new Set(['android', 'com.android.intentresolver'])
-const WAIT_BUTTON = 'android:id/aerr_wait'
+const SYSTEM_UI = 'com.android.systemui'
 const CANCEL_BUTTON = 'android:id/closeButton'
 const INPUT_METHOD_WINDOW = 'TYPE_INPUT_METHOD'
 /** A keyboard's source is this share of the screen height or more. */
 const KEYBOARD_SHARE = 1 / 5
+/** A dialog this long after a tap on Wait for its process shows again. */
+const SHOWS_AGAIN_MS = 10 * 60_000
+
+/** The buttons of an "isn't responding" dialog that loupe taps. */
+const ANSWERS = {
+  'tap-wait': { id: 'android:id/aerr_wait', name: 'Wait' },
+  'tap-close': { id: 'android:id/aerr_close', name: 'Close app' },
+} as const satisfies Partial<Record<DismissWay, { id: string; name: string }>>
 
 type SystemLayer = Extract<
   Layer,
-  'share-sheet' | 'permission-dialog' | 'notification-shade' | 'not-responding'
+  'share-sheet' | 'permission-dialog' | 'notification-shade'
 >
 
 /**
@@ -50,7 +59,6 @@ type SystemLayer = Extract<
  */
 export function systemLayerOf(title: string): SystemLayer | undefined {
   if (title === 'NotificationShade') return 'notification-shade'
-  if (title.startsWith(NOT_RESPONDING)) return 'not-responding'
 
   const [owner = '', activity = ''] = title.split('/')
   const name = activity.slice(activity.lastIndexOf('.') + 1)
@@ -81,12 +89,24 @@ interface Screen {
   keyboard: KeyboardShows
 }
 
+interface NotResponding {
+  kind: 'layer'
+  layer: 'not-responding'
+  window: string
+  /** The process that doesn't respond. */
+  hung: string
+  /** The dialog of this process shows again after a tap on Wait. */
+  again: boolean
+  way: keyof typeof ANSWERS
+}
+
 type Front =
   | {
       kind: 'layer'
-      layer: Exclude<Layer, 'stylus-sheet' | 'app-overlay'>
+      layer: Exclude<Layer, 'stylus-sheet' | 'app-overlay' | 'not-responding'>
       window?: string
     }
+  | NotResponding
   | { kind: 'layer'; layer: 'stylus-sheet'; cancel: Point }
   | { kind: 'layer'; layer: 'app-overlay'; app: string; label: string }
   | { kind: 'app'; app: string; warning?: string }
@@ -220,6 +240,71 @@ async function appFront(target: AndroidTarget, app: string): Promise<Front> {
   }
 }
 
+function isOfApp(process: string, app: string | undefined): boolean {
+  return app !== undefined && (process === app || process.startsWith(`${app}:`))
+}
+
+/**
+ * Whether loupe can close a process that doesn't respond. A close loses the
+ * state of an app, so loupe never closes the app under test, and nothing on
+ * a real device. With no `app`, only System UI is sure to be another one.
+ */
+function canClose(
+  target: AndroidTarget,
+  app: string | undefined,
+  hung: string,
+): boolean {
+  if (target.kind !== 'emulator') return false
+  return hung === SYSTEM_UI || (app !== undefined && !isOfApp(hung, app))
+}
+
+function waitTapKey(target: AndroidTarget, hung: string): string {
+  return `${target.serial} ${hung}`
+}
+
+/**
+ * The "isn't responding" dialog, and the button that closes it. Wait gives a
+ * busy process more time, but one that hangs gets its next dialog seconds
+ * later. The broadcast `CLOSE_SYSTEM_DIALOGS` would close each dialog in the
+ * queue, but it also closes each app that has one, so also the app under
+ * test.
+ */
+function notRespondingFront(
+  target: AndroidTarget,
+  app: string | undefined,
+  hung: string,
+  window: string,
+  waitTaps: WaitTaps,
+): NotResponding {
+  const tapped = waitTaps.get(waitTapKey(target, hung))
+  const again = tapped !== undefined && Date.now() - tapped <= SHOWS_AGAIN_MS
+  const way = again && canClose(target, app, hung) ? 'tap-close' : 'tap-wait'
+  return { kind: 'layer', layer: 'not-responding', window, hung, again, way }
+}
+
+/** What the caller must know after loupe answered the dialog. */
+function answerWarning(
+  target: AndroidTarget,
+  app: string | undefined,
+  { hung, again, way }: NotResponding,
+): string | undefined {
+  if (way === 'tap-close') {
+    return hung === SYSTEM_UI
+      ? 'loupe closed System UI, and Android starts it again. The system bars can be gone until then, so wait until they show before you check the insets.'
+      : undefined
+  }
+  if (!again) return undefined
+  const own = isOfApp(hung, app)
+  // On a real device, the name of another app is the user's data.
+  const whose = target.kind === 'device' && !own ? '' : ` for ${hung}`
+  const next = own
+    ? "loupe doesn't close the app under test. The device can be too busy, or the app hangs: wait a moment, then open the app again."
+    : target.kind === 'device'
+      ? 'loupe closes no app on a real device: ask the user to answer the dialog.'
+      : 'Give "app", the package of the app under test, and loupe closes each other app whose dialog shows again.'
+  return `The "isn't responding" dialog${whose} showed again after a tap on Wait, and loupe tapped Wait once more. ${next}`
+}
+
 /**
  * What is in front, from the top. loupe closes the shade and an "isn't
  * responding" dialog with no Back, so they come before the keyboard. Over
@@ -230,13 +315,18 @@ async function frontOf(
   target: AndroidTarget,
   app: string | undefined,
   screen: Screen,
+  waitTaps: WaitTaps,
 ): Promise<Front> {
   const { focus, focusId, unreadFocus } = screen.display
   if (unreadFocus !== undefined) throw unreadFocusError(target, unreadFocus)
   if (!focus || !focusId) throw noFocus(target)
 
+  const hung = notRespondingPackage(focus)
+  if (hung !== undefined) {
+    return notRespondingFront(target, app, hung, focusId, waitTaps)
+  }
   const system = systemLayerOf(focus)
-  if (system === 'notification-shade' || system === 'not-responding') {
+  if (system === 'notification-shade') {
     return { kind: 'layer', layer: system, window: focusId }
   }
   if (system) {
@@ -256,20 +346,33 @@ async function frontOf(
   throw unknownWindow(owner, window?.type)
 }
 
-/** Taps "Wait" in an "isn't responding" dialog, which has no app to check. */
-async function tapWait(
+/**
+ * Taps a button of an "isn't responding" dialog, which has no app to check.
+ * The tree read can take seconds, and the next dialog can open on top in
+ * that time. "Close app" there could close the app under test, so loupe
+ * reads the focus again before it. False: the dialog isn't in front, and
+ * loupe tapped nothing.
+ */
+async function tapAnswer(
   target: AndroidTarget,
   display: WindowDisplay,
-): Promise<void> {
+  { way, window }: NotResponding,
+): Promise<boolean> {
+  const { id, name } = ANSWERS[way]
   const tree = await readWindowTree(target, display)
   const { point } = findElement(
     tree.nodes,
-    { by: 'id', value: WAIT_BUTTON },
+    { by: 'id', value: id },
     tree.display.size,
-    'loupe taps "Wait" only when the dialog has one.',
+    `loupe taps "${name}" only when the dialog has one.`,
   )
+  if (way === 'tap-close') {
+    const now = await readScreen(target)
+    if (now.display.focusId !== window) return false
+  }
   const { x, y } = onScreen(tree.display, point)
   await target.adb.run(['shell', 'input', 'tap', String(x), String(y)])
+  return true
 }
 
 async function sendKey(target: AndroidTarget, key: string): Promise<void> {
@@ -315,20 +418,22 @@ async function untilInputFocus(
 /**
  * Closes the layer in front. In Gboard's stylus mode, Back closes the
  * keyboard but also reaches the app, and doesn't close the stylus sheet;
- * Escape closes the keyboard only (round 9b, API 35 and 36).
+ * Escape closes the keyboard only (round 9b, API 35 and 36). Undefined: the
+ * layer isn't in front, and loupe sent nothing.
  */
 async function close(
   target: AndroidTarget,
   front: LayerFront,
   screen: Screen,
-): Promise<DismissWay> {
+): Promise<DismissWay | undefined> {
   switch (front.layer) {
     case 'notification-shade':
       await target.adb.run(['shell', 'cmd', 'statusbar', 'collapse'])
       return 'collapse'
     case 'not-responding':
-      await tapWait(target, screen.display)
-      return 'tap-wait'
+      return (await tapAnswer(target, screen.display, front))
+        ? front.way
+        : undefined
     case 'stylus-sheet': {
       const { x, y } = front.cancel
       await target.adb.run(['shell', 'input', 'tap', String(x), String(y)])
@@ -399,7 +504,7 @@ async function untilGone(
 
 /**
  * The most times that loupe reads the screen again in one call, after
- * another window took the focus during a read of the app's tree.
+ * another window took the focus during a read of the tree.
  */
 const FOCUS_MOVES = 3
 
@@ -435,27 +540,31 @@ export async function dismissAndroid(
   requireAppOnDevice(target, app)
   const options = { limit, interval }
   const closed: Closed[] = []
+  const waitTaps: WaitTaps = target.waitTaps ?? new Map()
+  const warnings = new Set<string>()
+  const withWarnings = (result: Dismissed): Dismissed =>
+    warnings.size > 0 ? { ...result, warnings: [...warnings] } : result
   let screen = await readScreen(target)
   let moves = 0
+  const readAgain = async () => {
+    moves += 1
+    if (moves > FOCUS_MOVES) throw focusKeptMoving(target)
+    screen = await readScreen(target)
+  }
 
   try {
     for (;;) {
-      const front = await frontOf(target, app, screen)
+      const front = await frontOf(target, app, screen, waitTaps)
       if (front.kind === 'moved') {
-        moves += 1
-        if (moves > FOCUS_MOVES) throw focusKeptMoving(target)
-        screen = await readScreen(target)
+        await readAgain()
         continue
       }
       if (front.kind === 'app') {
-        return {
-          app: front.app,
-          closed,
-          ...(front.warning ? { warnings: [front.warning] } : {}),
-        }
+        if (front.warning) warnings.add(front.warning)
+        return withWarnings({ app: front.app, closed })
       }
       if (closed.length >= (all ? MAX_LAYERS : 1)) {
-        return { app, closed, next: front.layer }
+        return withWarnings({ app, closed, next: front.layer })
       }
 
       if (!CLOSED_WITHOUT_KEY.has(front.layer)) {
@@ -463,6 +572,17 @@ export async function dismissAndroid(
       }
       const start = Date.now()
       const way = await close(target, front, screen)
+      if (way === undefined) {
+        await readAgain()
+        continue
+      }
+      if (front.layer === 'not-responding') {
+        const key = waitTapKey(target, front.hung)
+        if (way === 'tap-wait') waitTaps.set(key, Date.now())
+        else waitTaps.delete(key)
+        const warning = answerWarning(target, app, front)
+        if (warning) warnings.add(warning)
+      }
       const after = await untilGone(target, front, options)
       if (!after) {
         const name = LAYER_NAMES[front.layer]
@@ -474,6 +594,9 @@ export async function dismissAndroid(
       closed.push({
         layer: front.layer,
         ...(front.layer === 'app-overlay' ? { label: front.label } : {}),
+        ...(front.layer === 'not-responding' && way === 'tap-close'
+          ? { label: front.hung }
+          : {}),
         way,
         ms: Date.now() - start,
       })

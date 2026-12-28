@@ -15,6 +15,9 @@ export interface HostLoad {
   cpus: number
 }
 
+/** The time of a tap, as `Date.now()` gives it, by device and process. */
+export type WaitTaps = Map<string, number>
+
 /** How far a long command is. `progress` grows with each update. */
 export interface ProgressUpdate {
   progress: number
@@ -62,6 +65,13 @@ export interface CommandContext {
    * doesn't start from old code. None: the code on disk runs.
    */
   codeChanged?: () => string | undefined
+  /**
+   * When loupe last tapped Wait in an "isn't responding" dialog, for each
+   * Android device and process. The MCP server keeps it between two calls,
+   * so `dismiss` sees that a dialog shows again. None: `dismiss` sees that
+   * only in one call.
+   */
+  waitTaps?: WaitTaps
 }
 
 /** A load average of this many for each CPU makes a computer busy. */
@@ -108,5 +118,6 @@ export function createContext(): CommandContext {
       average: loadavg()[0] ?? 0,
       cpus: availableParallelism(),
     }),
+    waitTaps: new Map(),
   }
 }

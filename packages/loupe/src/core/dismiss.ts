@@ -28,10 +28,12 @@ export type Layer = (typeof LAYERS)[number]
  * Escape doesn't close. `collapse`: `cmd statusbar collapse`, which closes
  * the shade and the quick settings in one step; Back closes only one level
  * of the quick settings. `tap-wait`: a tap on "Wait" in an "isn't
- * responding" dialog, so the app gets more time. On iOS, `tap-button`: a
- * tap on the button that closes an alert or a sheet (its label is in
- * `label`), and `tap-outside`: a tap above a sheet, beside a popover, or on
- * the scrim of the app's own overlay where no other element is.
+ * responding" dialog, so the app gets more time. `tap-close`: a tap on
+ * "Close app" there, when the dialog shows again after a tap on "Wait". On
+ * iOS, `tap-button`: a tap on the button that closes an alert or a sheet
+ * (its label is in `label`), and `tap-outside`: a tap above a sheet, beside
+ * a popover, or on the scrim of the app's own overlay where no other element
+ * is.
  */
 export const DISMISS_WAYS = [
   'back',
@@ -39,6 +41,7 @@ export const DISMISS_WAYS = [
   'tap-cancel',
   'collapse',
   'tap-wait',
+  'tap-close',
   'tap-button',
   'tap-outside',
 ] as const
@@ -52,6 +55,7 @@ export interface Closed {
   layer: Layer
   /**
    * The label of an `app-overlay`: its scrim or its outside-press region.
+   * With `tap-close`, the process that loupe closed.
    * On iOS, the label of the button that loupe tapped.
    */
   label?: string
@@ -100,6 +104,7 @@ export const WAY_NAMES: Record<DismissWay, string> = {
   'tap-cancel': 'with a tap on Cancel',
   collapse: 'with a status bar collapse',
   'tap-wait': 'with a tap on Wait',
+  'tap-close': 'with a tap on Close app',
   'tap-button': 'with a tap on its button',
   'tap-outside': 'with a tap above it',
 }

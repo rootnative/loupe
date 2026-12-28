@@ -6,6 +6,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ### Fixed
 
+- Android: `dismiss` always tapped Wait in an "isn't responding" dialog. A process that hangs, such as System UI after a cold boot, gets its next dialog seconds later, so an agent could call `dismiss` again and again. When the dialog of the same process shows again within 10 minutes, `dismiss` now taps Close app on an emulator. The new `way` is `tap-close`, with the process in `label`. It never closes the app under test, so give `app`: without it, `dismiss` closes only System UI. When it taps Wait again, the result has a warning that says why. The CLI sees that a dialog shows again only in one call, so use `--all` there.
 - `inset` and `overflow` gave a false finding for an element in a turned view, such as a round button with a `rotate`: the UI tree gives it the box around it, which can reach past what shows. With the probe of this release, they now give a warning that names the box. `touch-target` could pass a turned element that is smaller than its box, and now warns about it.
 
 ## [0.1.1] - 2026-12-22

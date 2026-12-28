@@ -10,7 +10,7 @@ export interface AdbDeviceEntry {
 }
 
 /** The start of the focus title while an "isn't responding" dialog shows. */
-export const NOT_RESPONDING = 'Application Not Responding: '
+const NOT_RESPONDING = 'Application Not Responding: '
 
 /**
  * The package that an "isn't responding" dialog names, from the focus
