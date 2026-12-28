@@ -106,6 +106,19 @@ export const MAX_HIT_SLOPS = 200
 /** The most views in turned views that the report holds. */
 export const MAX_TURNED = 50
 
+/** The most views that take a press that the report holds. */
+export const MAX_PRESSABLES = 100
+
+/**
+ * The roles that iOS shows as a button. React Native gives no trait to a tab,
+ * a radio button, a checkbox or a menu item, so XCUITest gives them the type
+ * `other`, as it does a `Pressable` with no role.
+ */
+const BUTTON_ROLES = new Set<unknown>(['button', 'togglebutton'])
+
+/** The native button of react-native-gesture-handler. */
+const GESTURE_BUTTON = 'RNGestureHandlerButton'
+
 // The native views of react-native-screens. A stack keeps each screen of its
 // history mounted, in order, and gives each one `activityState: 2`, so only
 // the order tells the screen in front: the last one. A container (tabs, the
@@ -331,6 +344,19 @@ function viewOf(
   return { ...names, ...(frame && { frame }) }
 }
 
+/**
+ * True for a host view that takes a press which the iOS tree doesn't show.
+ * React Native gives `onClick` to the view of each `Pressable`, touchable
+ * and `Text` with a press.
+ */
+function takesHiddenPress(view: Fiber): boolean {
+  const { onClick, role, accessibilityRole } = propsOf(view)
+  return (
+    (typeof onClick === 'function' || hostName(view) === GESTURE_BUTTON) &&
+    !BUTTON_ROLES.has(role ?? accessibilityRole)
+  )
+}
+
 export interface HitSlopReading {
   hitSlops: ProbeHitSlop[]
   /** True when `hitSlops` stopped at `MAX_HIT_SLOPS` with more views to give. */
@@ -352,6 +378,13 @@ export interface HitSlopReading {
   turned?: ProbeView[]
   /** True when `turned` stopped at `MAX_TURNED` with more views to give. */
   turnedCut?: true
+  /**
+   * Each view with a name and a frame that takes a press which the iOS tree
+   * doesn't show. Left out when the options don't ask for it.
+   */
+  pressables?: ProbeView[]
+  /** True when `pressables` stopped at `MAX_PRESSABLES` with more to give. */
+  pressablesCut?: true
 }
 
 export interface HitSlopOptions {
@@ -359,6 +392,8 @@ export interface HitSlopOptions {
   window?: { width: number; height: number }
   /** Default: the global `nativeFabricUIManager` of the New Architecture. */
   manager?: FabricUIManager
+  /** Read `pressables` too: the Android tree shows each press by itself. */
+  pressables?: boolean
 }
 
 /**
@@ -372,7 +407,9 @@ export interface HitSlopOptions {
  * walk skips each screen of react-native-screens that doesn't show. A view
  * outside the window, such as a row of a long list, is left out. The same
  * walk gives each view with a name in a turned view (`isTurned`), with a
- * hitSlop or not: the UI tree gives such a view the box around it.
+ * hitSlop or not: the UI tree gives such a view the box around it. With
+ * `pressables`, it also gives each view that takes a press which the iOS
+ * tree doesn't show (`takesHiddenPress`).
  */
 export function readHitSlops(
   hook: DevToolsHook | undefined = (
@@ -382,6 +419,7 @@ export function readHitSlops(
     window,
     manager = (globalThis as { nativeFabricUIManager?: FabricUIManager })
       .nativeFabricUIManager,
+    pressables: withPressables = false,
   }: HitSlopOptions = {},
 ): HitSlopReading | undefined {
   try {
@@ -389,6 +427,8 @@ export function readHitSlops(
     const found = new Map<string, ProbeHitSlop>()
     const turned = new Map<string, ProbeView>()
     const inTurned = new Set<Fiber>()
+    const pressables = new Map<string, ProbeView>()
+    let pressablesCut = false
     let cut = false
     let turnedCut = false
     let seeThrough: true | undefined
@@ -409,6 +449,15 @@ export function readHitSlops(
         turned.set(key, each)
       }
     }
+    const readPressable = (view: Fiber) => {
+      if (!takesHiddenPress(view)) return
+      const each = viewOf(view, manager)
+      if (!each?.frame || !shown(each.frame)) return
+      const key = JSON.stringify(each)
+      if (pressables.has(key)) return
+      if (pressables.size >= MAX_PRESSABLES) pressablesCut = true
+      else pressables.set(key, each)
+    }
     for (const rendererId of hook.renderers.keys()) {
       for (const root of hook.getFiberRoots(rendererId)) {
         for (const fiber of walk(root.current, shownChildren)) {
@@ -419,6 +468,7 @@ export function readHitSlops(
             if (frame) origin = { x: frame.x, y: frame.y }
           }
           if (!inTurned.has(fiber) && isTurned(fiber)) readTurned(fiber)
+          if (withPressables) readPressable(fiber)
           const hitSlop = hitSlopOf(fiber, manager)
           if (!hitSlop || !shown(hitSlop.frame)) continue
           const key = JSON.stringify(hitSlop)
@@ -437,6 +487,8 @@ export function readHitSlops(
       ...(origin && { origin }),
       ...(turned.size > 0 ? { turned: [...turned.values()] } : {}),
       ...(turnedCut ? { turnedCut: true as const } : {}),
+      ...(withPressables ? { pressables: [...pressables.values()] } : {}),
+      ...(pressablesCut ? { pressablesCut: true as const } : {}),
     }
   } catch {
     return undefined

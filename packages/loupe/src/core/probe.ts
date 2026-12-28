@@ -39,6 +39,10 @@ export const turnedViewSchema = hitSlopSchema.omit({ slop: true })
 
 export type TurnedView = z.infer<typeof turnedViewSchema>
 
+export const pressableSchema = hitSlopSchema.omit({ slop: true })
+
+export type PressableView = z.infer<typeof pressableSchema>
+
 export const pageLinkSchema = z.object({
   label: z.string().optional().describe('The aria-label of the link.'),
   text: z
@@ -126,6 +130,18 @@ export const probeReportSchema = z.object({
     .describe(
       'True when turned stopped at the limit of the probe, so a view in a turned view can be missing.',
     ),
+  pressables: z
+    .array(pressableSchema)
+    .optional()
+    .describe(
+      "On iOS: each view with a name that takes a press which the UI tree doesn't show, such as a tab, a radio button or a Pressable with no role. Empty when there is none. Left out on Android and on a web page, and by an older probe.",
+    ),
+  pressablesCut: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when pressables stopped at the limit of the probe, so a view that takes a press can be missing.',
+    ),
 })
 
 export type ProbeReport = z.infer<typeof probeReportSchema>
@@ -194,6 +210,15 @@ export function turnedOnScreen(
   const report = probe?.report
   if (!probe || !report?.turned) return undefined
   return viewsOnScreen(report.turned, probe.frame, report.origin, zoom)
+}
+
+/** The probe's pressables, with each frame on the screen (`viewsOnScreen`). */
+export function pressablesOnScreen(
+  probe: ProbeReading | undefined,
+): PressableView[] | undefined {
+  const report = probe?.report
+  if (!probe || !report?.pressables) return undefined
+  return viewsOnScreen(report.pressables, probe.frame, report.origin, 1)
 }
 
 /** A route as the probe gives it: `settings/` and `/settings?tab=1` give `/settings`. */

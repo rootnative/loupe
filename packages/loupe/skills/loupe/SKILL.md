@@ -68,7 +68,9 @@ it again. Images and `ui` trees cost the most.
    runner. `insets` on iOS reads only the
    app's probe. In the iOS tree, a static text has its words in `text`,
    `id` is the testID, and a touchable view with no role (a plain
-   `Pressable`) isn't `clickable`. On iOS, `dismiss` closes an alert only
+   `Pressable`) isn't `clickable`, and neither is a tab, a radio button or
+   a checkbox. `touch-target` checks these only with the probe of this
+   version; with none, measure them in the `ui` tree. On iOS, `dismiss` closes an alert only
    with a button that cancels it (Cancel, Close, Not Now, Don’t Allow),
    closes the app's own menu or sheet with a tap on its scrim where no item
    is, and stops at the keyboard. loupe reads these labels in English: on

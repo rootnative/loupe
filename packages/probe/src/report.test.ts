@@ -158,6 +158,36 @@ describe('encodeProbeReport', () => {
     ).toEqual({ v: PROBE_FORMAT, ...report, turned })
   })
 
+  it('carries the views that take a press, with only their own fields, and says when they stopped at the limit', () => {
+    const tab = {
+      id: 'tab-scan',
+      text: 'Scan',
+      frame: { x: 0, y: 760, width: 80.33, height: 80 },
+    }
+    const pressables = [tab]
+    const larger = [{ ...tab, onClick: 'secret' }]
+
+    expect(
+      decode(
+        encodeProbeReport({
+          ...report,
+          pressables: larger,
+          pressablesCut: true,
+        }),
+      ),
+    ).toEqual({
+      v: PROBE_FORMAT,
+      ...report,
+      pressables,
+      pressablesCut: true,
+    })
+    expect(
+      decode(
+        encodeProbeReport({ ...report, pressables: [], pressablesCut: false }),
+      ),
+    ).toEqual({ v: PROBE_FORMAT, ...report, pressables: [] })
+  })
+
   it('carries only the report fields of a larger object', () => {
     const larger = {
       ...report,

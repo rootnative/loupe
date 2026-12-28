@@ -69,6 +69,11 @@ An element that you can press fails when it's smaller than 48 × 48 dp
   the view at its frame too. Else, when only the largest `hitSlop` makes it
   whole, loupe gives a warning, not a finding.
 - For a text field, loupe measures the input, not the box around it.
+- On iOS, the tree doesn't show that a tab, a radio button, a checkbox, a
+  menu item or a `Pressable` with no role takes a press. loupe checks them
+  only with the probe of this version, in the New Architecture. Without it,
+  a selected element, such as a tab, gives a warning, and the others give
+  no sign.
 - In Safari, a link takes the size of its box from the page's probe:
   Safari's tree gives it the frame of its text.
 

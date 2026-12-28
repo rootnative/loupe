@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_HIT_SLOPS, MAX_TURNED, readHitSlops, slopOf } from './hit-slop'
+import {
+  MAX_HIT_SLOPS,
+  MAX_PRESSABLES,
+  MAX_TURNED,
+  readHitSlops,
+  slopOf,
+} from './hit-slop'
 
 interface TestFiber {
   tag: number
@@ -459,6 +465,88 @@ describe('readHitSlops', () => {
 
     expect(reading?.cut).toBe(true)
     expect(reading?.turned).toEqual([{ label: 'Add a part' }])
+  })
+
+  describe('the views that take a press which iOS does not show', () => {
+    const box = { x: 0, y: 760, width: 80.33, height: 80 }
+    const onClick = () => {}
+    const at = (fiberAt: TestFiber, { x, y, width, height } = box) => ({
+      ...fiberAt,
+      stateNode: {
+        getBoundingClientRect: () => ({ left: x, top: y, width, height }),
+      },
+    })
+    const press = (label: string, props: Record<string, unknown> = {}) =>
+      at(view({ onClick, accessibilityLabel: label, ...props }))
+    const read = (root: TestFiber) =>
+      readHitSlops(hookOf(root), {
+        window: { width: 402, height: 874 },
+        pressables: true,
+      })
+
+    it('gives a tab with its names and its frame', () => {
+      const root = component([
+        at(view({ onClick, role: 'tab', testID: 'tab-scan' }, [text('Scan')])),
+      ])
+
+      expect(read(root)).toEqual({
+        hitSlops: [],
+        cut: false,
+        pressables: [{ id: 'tab-scan', text: 'Scan', frame: box }],
+      })
+    })
+
+    it('leaves out a button, which iOS shows, and a view with no press', () => {
+      const root = component([
+        press('No role'),
+        press('Radio', { accessibilityRole: 'radio' }),
+        press('Role wins', { role: 'tab', accessibilityRole: 'button' }),
+        at(native('RNGestureHandlerButton', { testID: 'gesture' }, [])),
+        press('Button', { role: 'button' }),
+        press('Old button', { accessibilityRole: 'button' }),
+        press('Toggle', { role: 'togglebutton' }),
+        at(view({ accessibilityLabel: 'Card' })),
+        at(view({ onClick: undefined, accessibilityLabel: 'Off' })),
+      ])
+
+      expect(
+        read(root)?.pressables?.map(({ id, label }) => label ?? id),
+      ).toEqual(['No role', 'Radio', 'Role wins', 'gesture'])
+    })
+
+    it('leaves out a view with no name, with no frame, or outside the window', () => {
+      const root = component([
+        at(view({ onClick })),
+        view({ onClick, accessibilityLabel: 'Not measured' }),
+        at(view({ onClick, accessibilityLabel: 'Below' }), { ...box, y: 900 }),
+      ])
+
+      expect(read(root)?.pressables).toEqual([])
+    })
+
+    it('says when they stop at the limit', () => {
+      const tabs = (count: number) =>
+        read(
+          component(
+            Array.from({ length: count }, (_, index) => press(`Tab ${index}`)),
+          ),
+        )
+
+      const atLimit = tabs(MAX_PRESSABLES)
+      expect(atLimit?.pressables).toHaveLength(MAX_PRESSABLES)
+      expect(atLimit).not.toHaveProperty('pressablesCut')
+
+      const over = tabs(MAX_PRESSABLES + 1)
+      expect(over?.pressables).toHaveLength(MAX_PRESSABLES)
+      expect(over?.pressablesCut).toBe(true)
+    })
+
+    it('reads them only when the options ask for it', () => {
+      expect(readHitSlops(hookOf(press('Scan')))).toEqual({
+        hitSlops: [],
+        cut: false,
+      })
+    })
   })
 
   it('gives none with no DevTools hook, and none when the walk fails', () => {

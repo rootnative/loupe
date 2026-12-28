@@ -113,6 +113,32 @@ export interface ProbeReport {
    * be missing. Left out otherwise.
    */
   turnedCut?: boolean
+  /**
+   * On iOS: the views that take a press, where iOS doesn't show it: a tab, a
+   * radio button, a checkbox, or a `Pressable` with no role. Empty when there
+   * is none. Left out on Android and on the web, and when the probe can't
+   * read the views.
+   */
+  pressables?: ProbeView[]
+  /**
+   * True when `pressables` stopped at its limit, so a view that takes a
+   * press can be missing. Left out otherwise.
+   */
+  pressablesCut?: boolean
+}
+
+function onlyView({ id, label, text, frame }: ProbeView): ProbeView {
+  return {
+    id,
+    label,
+    text,
+    frame: frame && {
+      x: frame.x,
+      y: frame.y,
+      width: frame.width,
+      height: frame.height,
+    },
+  }
 }
 
 export function encodeProbeReport(report: ProbeReport): string {
@@ -131,6 +157,8 @@ export function encodeProbeReport(report: ProbeReport): string {
     seeThrough,
     turned,
     turnedCut,
+    pressables,
+    pressablesCut,
   } = report
 
   // The fields are named one by one. A caller can pass a larger object, and
@@ -177,18 +205,10 @@ export function encodeProbeReport(report: ProbeReport): string {
       })),
       linksCut: linksCut === true ? true : undefined,
       seeThrough: seeThrough === true ? true : undefined,
-      turned: turned?.map(({ id, label, text, frame }) => ({
-        id,
-        label,
-        text,
-        frame: frame && {
-          x: frame.x,
-          y: frame.y,
-          width: frame.width,
-          height: frame.height,
-        },
-      })),
+      turned: turned?.map(onlyView),
       turnedCut: turnedCut === true ? true : undefined,
+      pressables: pressables?.map(onlyView),
+      pressablesCut: pressablesCut === true ? true : undefined,
     })
   )
 }

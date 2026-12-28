@@ -82,6 +82,56 @@ describe('checkIosUi', () => {
     expect(named.some((name) => name?.includes('scroll bar'))).toBe(false)
   })
 
+  it("checks the size of a tab, which only the probe's report shows as a press", async () => {
+    const tab = { x: 0, y: 300, width: 60, height: 32 }
+    const report = {
+      v: 1,
+      insets: { top: 0, right: 0, bottom: 21, left: 62 },
+      window: { width: 874, height: 402 },
+      scale: 3,
+      direction: 'ltr',
+      hitSlops: [],
+      origin: { x: 0, y: 0 },
+      pressables: [{ id: 'tab-scan', text: 'Scan', frame: tab }],
+    }
+    const frame = { x: 0, y: 0, width: 874, height: 402 }
+    const tree = {
+      type: 'application',
+      frame,
+      children: [
+        {
+          type: 'window',
+          frame,
+          children: [
+            {
+              type: 'other',
+              label: `loupe:${JSON.stringify(report)}`,
+              frame: { x: 0, y: 0, width: 1, height: 1 },
+            },
+            {
+              type: 'other',
+              identifier: 'tab-scan',
+              label: 'Scan',
+              selected: true,
+              frame: { ...tab, x: 200 },
+            },
+          ],
+        },
+      ],
+    }
+    const { runner } = fakeRunner({})
+    const { check } = await checkIosUi(
+      runner,
+      TARGET,
+      EXPO_GO,
+      { display: LANDSCAPE, app: EXPO_GO, ...iosTreeOf(tree, TARGET) },
+      ['touch-target'],
+    )
+
+    expect(check.results[0]).toMatchObject({ passed: false, checked: 1 })
+    expect(check.results[0]?.findings[0]?.element.id).toBe('tab-scan')
+  })
+
   it("doesn't run the inset rule with no probe, fails it, and says why", async () => {
     const { runner } = fakeRunner({})
     const ui = { ...centredDefect(), probe: undefined }

@@ -6,12 +6,21 @@ import { LoupeProbe } from './probe'
 
 // react-dom/server runs no effects, so these tests render on a DOM, with
 // the same stand-in for React Native as `probe.test.tsx`.
-const state = vi.hoisted(() => ({ reads: 0 }))
+const state = vi.hoisted(() => ({
+  reads: 0,
+  os: 'ios',
+  options: undefined as unknown,
+}))
 
 vi.mock('react-native', () => ({
   View: () => null,
   StyleSheet: { create: <T,>(styles: T): T => styles },
   I18nManager: { isRTL: false },
+  Platform: {
+    get OS() {
+      return state.os
+    },
+  },
   useWindowDimensions: () => ({ width: 402, height: 874, scale: 3 }),
   useColorScheme: () => 'light',
 }))
@@ -27,8 +36,9 @@ vi.mock('react-native-safe-area-context', async () => {
 const MOVING_READS = 20
 
 vi.mock('./hit-slop', () => ({
-  readHitSlops: () => {
+  readHitSlops: (_hook: unknown, options: unknown) => {
     state.reads += 1
+    state.options = options
     return {
       hitSlops: [
         {
@@ -55,6 +65,7 @@ beforeEach(() => {
   vi.stubGlobal('__DEV__', true)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   state.reads = 0
+  state.os = 'ios'
 })
 
 afterEach(() => {
@@ -96,5 +107,18 @@ describe('LoupeProbe on a screen whose views move', () => {
     show('/settings')
 
     expect(state.reads).toBe(2)
+  })
+})
+
+describe('LoupeProbe and the views that take a press', () => {
+  it.each([
+    ['ios', true],
+    ['android', false],
+    ['web', false],
+  ])('on %s, asks for them: %s', (os, pressables) => {
+    state.os = os
+    show('/appbar')
+
+    expect(state.options).toMatchObject({ pressables })
   })
 })

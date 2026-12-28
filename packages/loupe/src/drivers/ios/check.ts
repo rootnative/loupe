@@ -9,7 +9,11 @@ import {
 import { LoupeError } from '../../core/errors'
 import { NO_INSETS } from '../../core/insets'
 import { type Image } from '../../core/png'
-import { hitSlopsOnScreen, turnedOnScreen } from '../../core/probe'
+import {
+  hitSlopsOnScreen,
+  pressablesOnScreen,
+  turnedOnScreen,
+} from '../../core/probe'
 import { decodeCapture } from '../../core/screenshot'
 import { checkedPageOf, pageLinks, pageZoom } from '../../core/web'
 import { type IosTarget } from '../select'
@@ -103,6 +107,8 @@ export async function checkIosUi(
     hitSlopsCut: ui.probe?.report?.hitSlopsCut,
     turned: turnedOnScreen(ui.probe, pageZoom(ui)),
     turnedCut: ui.probe?.report?.turnedCut,
+    pressables: pressablesOnScreen(ui.probe),
+    pressablesCut: ui.probe?.report?.pressablesCut,
     links: pageLinks(ui),
     linksCut: ui.probe?.report?.linksCut,
     insets: { safeArea },

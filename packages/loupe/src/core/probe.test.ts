@@ -5,6 +5,7 @@ import {
   hitSlopsOnScreen,
   isProbeLabel,
   normalRoute,
+  pressablesOnScreen,
   type ProbeNode,
   type ProbeReport,
   readProbe,
@@ -286,6 +287,27 @@ describe('turnedOnScreen', () => {
     expect(
       turnedOnScreen({ report: REPORT, frame: FRAME, warnings: [] }),
     ).toBeUndefined()
+  })
+})
+
+describe('pressablesOnScreen', () => {
+  it('moves each frame to the screen, and tells none on the screen from a probe that gives none', () => {
+    const reading = (pressables: ProbeReport['pressables']) => ({
+      report: { ...REPORT, origin: { x: 0, y: 0 }, pressables },
+      frame: { x: 0, y: 24, width: 0.38, height: 0.38 },
+      warnings: [],
+    })
+
+    expect(
+      pressablesOnScreen(
+        reading([
+          { id: 'tab', frame: { x: 16, y: 120, width: 80, height: 32 } },
+        ]),
+      ),
+    ).toEqual([{ id: 'tab', frame: { x: 16, y: 144, width: 80, height: 32 } }])
+    expect(pressablesOnScreen(reading([]))).toEqual([])
+    expect(pressablesOnScreen(reading(undefined))).toBeUndefined()
+    expect(pressablesOnScreen(undefined)).toBeUndefined()
   })
 })
 

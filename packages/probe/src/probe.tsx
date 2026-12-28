@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import {
   I18nManager,
+  Platform,
   StyleSheet,
   useColorScheme,
   useWindowDimensions,
@@ -103,7 +104,10 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
   // The probe renders again only when the views give another answer.
   const refresh = useCallback(() => {
     const next = {
-      hitSlops: readHitSlops(undefined, { window: shownWindow.current }),
+      hitSlops: readHitSlops(undefined, {
+        window: shownWindow.current,
+        pressables: Platform.OS === 'ios',
+      }),
       links: readLinks(),
     }
     const text = JSON.stringify(next)
@@ -149,6 +153,8 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
     seeThrough: views.hitSlops?.seeThrough,
     turned: views.hitSlops?.turned,
     turnedCut: views.hitSlops?.turnedCut,
+    pressables: views.hitSlops?.pressables,
+    pressablesCut: views.hitSlops?.pressablesCut,
   })
 
   // No `accessible` prop: with it, the view is an accessibility element on

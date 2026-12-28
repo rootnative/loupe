@@ -12,6 +12,8 @@ import {
   LINKS_CUT_WARNING,
   NO_HIT_SLOPS_WARNING,
   NO_LINK_BOXES_WARNING,
+  NO_PRESSABLES_WARNING,
+  PRESSABLES_CUT_WARNING,
   isEmptyScreen,
   isOverlay,
   type RuleResult,
@@ -1172,6 +1174,107 @@ describe('an iOS tab bar', () => {
         (finding) => finding.message,
       ),
     ).toEqual(['label "Explore" reaches 22 pt into the bottom inset.'])
+  })
+})
+
+describe('checkTouchTarget with a press that iOS does not show', () => {
+  // XCUITest gives a tab the type `other`, with no sign of its role.
+  const tab = (name: string, width: number, extra: Partial<UiNode> = {}) =>
+    node([400, 200, width, 32], {
+      type: 'other',
+      label: name,
+      id: `tab-${name}`,
+      ...extra,
+    })
+  const sized = (name: string, width: number, height = 32) => ({
+    id: `tab-${name}`,
+    text: name,
+    frame: { x: 400, y: 200, width, height },
+  })
+  const ios = (nodes: UiNode[]): CheckedScreen => ({
+    ...screen([root(nodes, 'window')]),
+    platform: 'ios',
+  })
+
+  it('finds a small tab that the probe gives, and passes a tab that is large enough', () => {
+    const large = node([200, 200, 80, 80], { type: 'other', id: 'tab-Plans' })
+    const result = checkTouchTarget({
+      ...ios([tab('Scan', 60, { selected: true }), large]),
+      hitSlops: [],
+      pressables: [
+        sized('Scan', 60),
+        { id: 'tab-Plans', frame: { x: 200, y: 200, width: 80, height: 80 } },
+      ],
+    })
+
+    expect(result).toMatchObject({ passed: false, checked: 2 })
+    expect(result.findings.map(({ message }) => message)).toEqual([
+      'label "Scan" is 60 × 32 pt; a touch target needs 44 × 44 pt.',
+    ])
+    expect(result.warnings).toBeUndefined()
+  })
+
+  it('matches by the name and the size, also after a scroll moved the tab', () => {
+    const at = (view: ReturnType<typeof sized>, y: number) => ({
+      ...view,
+      frame: { ...view.frame, y },
+    })
+    const checked = (pressables: CheckedScreen['pressables']) =>
+      checkTouchTarget({ ...ios([tab('Scan', 60)]), pressables }).checked
+
+    expect(checked([at(sized('Scan', 60), 700)])).toBe(1)
+    expect(checked([sized('Plans', 60)])).toBe(0)
+    expect(checked([sized('Scan', 90)])).toBe(0)
+    expect(checked([{ text: 'Scan' }])).toBe(0)
+  })
+
+  it('takes the pressable once, not the text of the same size in it', () => {
+    const inner = node([400, 200, 60, 32], { type: 'staticText', text: 'Scan' })
+    const result = checkTouchTarget({
+      ...ios([tab('Scan', 60, { children: [inner] })]),
+      pressables: [sized('Scan', 60)],
+    })
+
+    expect(result.checked).toBe(1)
+    expect(result.findings).toHaveLength(1)
+  })
+
+  it('adds the hitSlop of the tab to its size', () => {
+    const slop = { top: 6, right: 0, bottom: 6, left: 0 }
+    const result = checkTouchTarget({
+      ...ios([tab('Scan', 60)]),
+      pressables: [sized('Scan', 60)],
+      hitSlops: [{ ...sized('Scan', 60), slop }],
+    })
+
+    expect(result).toMatchObject({ passed: true, checked: 1, findings: [] })
+  })
+
+  it('warns about a selected element when the probe gives no presses', () => {
+    const tabs = ios([tab('Scan', 60, { selected: true }), tab('Plans', 60)])
+    const warningsOf = (more: Partial<CheckedScreen>) =>
+      checkTouchTarget({ ...tabs, ...more }).warnings
+
+    expect(warningsOf({})).toEqual([NO_PRESSABLES_WARNING])
+    expect(warningsOf({ pressables: [] })).toBeUndefined()
+    expect(warningsOf({ platform: 'android' })).toBeUndefined()
+    // A page's probe is on the web, where it gives no presses.
+    expect(
+      warningsOf({ area: { x: 0, y: 24, width: 900, height: 352 } }),
+    ).toBeUndefined()
+    expect(checkTouchTarget(ios([tab('Scan', 60)])).warnings).toBeUndefined()
+    expect(
+      checkTouchTarget(
+        ios([tab('Scan', 60, { selected: true, clickable: true })]),
+      ).warnings,
+    ).not.toContain(NO_PRESSABLES_WARNING)
+  })
+
+  it('says when the probe stopped at its limit', () => {
+    expect(
+      checkTouchTarget({ ...ios([]), pressables: [], pressablesCut: true })
+        .warnings,
+    ).toEqual([PRESSABLES_CUT_WARNING])
   })
 })
 

@@ -11,7 +11,12 @@ import { LoupeError } from './errors'
 import { type ColumnSpan, inkColumns } from './ink'
 import { EDGES, type Edge, type InsetsReading } from './insets'
 import { type Image, type PixelRect } from './png'
-import { type HitSlop, type PageLink, type TurnedView } from './probe'
+import {
+  type HitSlop,
+  type PageLink,
+  type PressableView,
+  type TurnedView,
+} from './probe'
 import {
   type Axis,
   isExpoGoOverlay,
@@ -83,6 +88,17 @@ export const LINKS_CUT_WARNING =
 /** A rule gives it when the probe's `turned` stopped at its limit. */
 export const TURNED_CUT_WARNING =
   "The app's probe stopped at its limit of views in a turned view. An element here can be in a turned view that the probe didn't send: then its frame is the box around it, and its numbers can be wrong."
+
+/** `touch-target` gives it when the probe's `pressables` stopped at its limit. */
+export const PRESSABLES_CUT_WARNING =
+  "The app's probe stopped at its limit of views that take a press which iOS doesn't show. The rule can miss an element here, such as a tab."
+
+/**
+ * A `touch-target` warning on iOS when an element is selected, as a tab is,
+ * but neither the tree nor the probe says that it takes a press.
+ */
+export const NO_PRESSABLES_WARNING =
+  "An element here is selected, such as a tab, but iOS doesn't show that it takes a press, so the rule didn't check it or the elements beside it. Render <LoupeProbe /> of @rootnative/loupe-probe at the version of loupe, or measure them in the ui tree."
 
 /** `centred` finds an element more than this off centre, in dp. */
 export const CENTRE_TOLERANCE = 4
@@ -197,6 +213,13 @@ export interface CheckedScreen extends ScreenTree {
   turned?: readonly TurnedView[]
   /** True when the probe's `turned` stopped at its limit. */
   turnedCut?: boolean
+  /**
+   * The views that take a press which the iOS tree doesn't show, from the
+   * probe. None: the probe doesn't give them.
+   */
+  pressables?: readonly PressableView[]
+  /** True when the probe's `pressables` stopped at its limit. */
+  pressablesCut?: boolean
   /**
    * On a web page, the links whose box is larger than their text, from the
    * probe, in dp. Safari's tree gives a link the frame of its text.
@@ -576,6 +599,38 @@ function isSameFrame(a: Rect, b: Rect): boolean {
   )
 }
 
+/** True when a view of the probe and an element have one name in common. */
+function isNamedAs(
+  { id, label, text }: PressableView | TurnedView,
+  node: UiNode,
+): boolean {
+  return (
+    (id !== undefined && id === node.id) ||
+    (label !== undefined && label === node.label) ||
+    (text !== undefined && namesOf(node).includes(withoutGlyphs(text)))
+  )
+}
+
+/**
+ * True for an element that takes a press which the iOS tree doesn't show,
+ * from the probe: the same name and the same size. The place doesn't count,
+ * because a scroll moves the views and the probe doesn't report again. The
+ * text inside a pressable has its words too, but it's no target of its own.
+ */
+function takesHiddenPress(node: UiNode, screen: CheckedScreen): boolean {
+  if (node.type === 'staticText') return false
+  const { width, height } = node.frame
+  return Boolean(
+    screen.pressables?.some(
+      (view) =>
+        view.frame !== undefined &&
+        Math.abs(view.frame.width - width) <= SAME_FRAME &&
+        Math.abs(view.frame.height - height) <= SAME_FRAME &&
+        isNamedAs(view, node),
+    ),
+  )
+}
+
 /**
  * True for an element in a turned view, from the probe. A name alone counts
  * only for a view with no frame: another element can have the same name. An
@@ -589,15 +644,12 @@ function isTurned(
   screen: CheckedScreen,
 ): boolean {
   if (!screen.turned?.length) return false
-  const names = namesOf(node)
   const clip = scrollViews.at(-1)?.shown ?? screenRect(screen)
   const own = intersection(node.frame, clip)
   const centre = rectCentre(node.frame)
-  return screen.turned.some(({ id, label, text, frame }) => {
-    const named =
-      (id !== undefined && id === node.id) ||
-      (label !== undefined && label === node.label) ||
-      (text !== undefined && names.includes(withoutGlyphs(text)))
+  return screen.turned.some((view) => {
+    const { frame } = view
+    const named = isNamedAs(view, node)
     if (!frame) return named
     const cut = intersection(frame, clip)
     if (own && cut && isSameFrame(own, cut)) return true
@@ -838,12 +890,17 @@ function inlineWarning(
  * its limit. A size up to 1 px short is rounding (`sizeRounding`). An
  * element in a turned view (`isTurned`) gives a warning, also when it
  * passes: a turn makes the box larger, never smaller, so a finding stays.
+ * On iOS, the tree doesn't show that a tab, a radio button or a `Pressable`
+ * with no role takes a press: the probe gives those (`takesHiddenPress`).
+ * With none from the probe, a selected element there gives a warning.
  */
 export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const placed = place(screen)
+  const takesTouch = (node: UiNode) =>
+    Boolean(node.clickable || node.longClickable) ||
+    takesHiddenPress(node, screen)
   const checked = placed.filter(
-    ({ node, shown }) =>
-      (node.clickable || node.longClickable) && shown !== null,
+    ({ node, shown }) => shown !== null && takesTouch(node),
   )
   const near = sizeRounding(screen)
   const areas = [screenRect(screen), treeArea(screen)]
@@ -854,6 +911,17 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
   const differing: string[] = []
   const inline: InlineTarget[] = []
   const turned: UiNode[] = []
+  const missesPresses =
+    screen.platform === 'ios' &&
+    !screen.area &&
+    !screen.pressables &&
+    placed.some(
+      ({ node, shown }) =>
+        shown !== null &&
+        node.selected &&
+        !takesTouch(node) &&
+        namesOf(node).length > 0,
+    )
   let unmatched = false
   let boxless = false
 
@@ -936,6 +1004,8 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
     ...differing,
     ...(turned.length > 0 ? [turnedWarning(turned, min, unit)] : []),
     ...(screen.turnedCut && checked.length > 0 ? [TURNED_CUT_WARNING] : []),
+    ...(screen.pressablesCut ? [PRESSABLES_CUT_WARNING] : []),
+    ...(missesPresses ? [NO_PRESSABLES_WARNING] : []),
     ...(screen.hitSlopsCut && unmatched ? [HIT_SLOPS_CUT_WARNING] : []),
     ...(!screen.hitSlops && findings.length > 0 ? [NO_HIT_SLOPS_WARNING] : []),
     ...(boxless && !screen.links ? [NO_LINK_BOXES_WARNING] : []),
