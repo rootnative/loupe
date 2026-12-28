@@ -35,7 +35,8 @@
 // waits for the probe; `background --for` keeps the app's run on
 // `/appstate`; `expo-reload` starts a new run on the same route; `check`
 // finds the small tab, radio button and `Pressable` with no role on
-// `/presses`, which only the probe reports as a press.
+// `/presses`, which only the probe reports as a press; and on `/fields` it
+// finds the small input in no box, not the ones in a box that focuses them.
 //
 // The gate: one `sweep` of the patterns, both variants, in portrait and
 // landscape-left (each defect fails its rule, each fixed twin passes every
@@ -79,6 +80,7 @@ import {
   stopMetro,
   warmMetro,
 } from './lib/expo-go.mjs'
+import { judgeFields } from './lib/fields.mjs'
 import { RUNNER_DIR } from './lib/ios-runner.mjs'
 import { connectMcp, firstJson } from './lib/mcp.mjs'
 import {
@@ -372,6 +374,7 @@ async function checkProbeApp() {
     checkExpoReload()
     checkSteps()
     checkPresses()
+    checkFields()
     checkGateSweep()
     checkGateRtl(saveLtrScreens())
     checkSweepDirection()
@@ -629,6 +632,25 @@ function checkPresses() {
     'check on /presses: the small tab, radio button and Pressable with no role are found, the large ones pass',
     passed,
     `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}tab ${tab ? `${tab.type}, clickable ${tab.clickable ?? false}` : 'not in the tree'}; probe gives ${tree.data?.probe?.pressables?.length ?? 'no'} pressables; exit ${checked.exit}; ${result?.checked} checked; findings: ${found.join(', ') || 'none'}; warnings: ${warnings.join(' | ') || 'none'}`,
+  )
+}
+
+/** `check --rules touch-target` on the probe app's `/fields` (`judgeFields`). */
+function checkFields() {
+  const opened = inExpoGo(
+    'open-url',
+    `exp://127.0.0.1:${PORT}/--/fields`,
+    '--wait-id',
+    'bare-field',
+  )
+  const tree = inExpoGo('ui')
+  const checked = inExpoGo('check', '--rules', 'touch-target')
+  const { passed, detail } = judgeFields(tree, checked)
+  if (!passed) keepScreen('fields.png')
+  checkGate(
+    'check on /fields: the 24 pt input in no box is found, the two in a box that focuses them pass',
+    passed,
+    `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}${detail}`,
   )
 }
 

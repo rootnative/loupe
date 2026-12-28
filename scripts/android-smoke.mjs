@@ -41,6 +41,7 @@ import {
   stopMetro,
   warmMetro,
 } from './lib/expo-go.mjs'
+import { judgeFields } from './lib/fields.mjs'
 import { connectMcp, firstJson } from './lib/mcp.mjs'
 import { webSmoke } from './lib/web-smoke.mjs'
 import { settle } from './lib/settle.mjs'
@@ -383,6 +384,7 @@ async function checkProbeApp(metro) {
   checkOverlay()
   checkOverlayDismiss()
   checkSlop()
+  checkFields()
   checkSteps()
   await checkMcp()
   checkGateSweep()
@@ -635,6 +637,26 @@ function checkSlop() {
     `check --rules touch-target on /slop: the 24 dp button found, the 40 dp and 32 dp ones pass with the probe's hitSlop (exit ${checked.exit}; findings: ${findings.join(', ') || 'none'}; warnings: ${warnings.join(' | ') || 'none'})`,
   )
   if (!passed) keepScreen('slop.png')
+}
+
+/** `check --rules touch-target` on the probe app's `/fields` (`judgeFields`). */
+function checkFields() {
+  loupe(
+    'open-url',
+    `exp://127.0.0.1:${PORT}/--/fields`,
+    '--app',
+    EXPO_GO,
+    '--wait-id',
+    'bare-field',
+  )
+  const tree = loupe('ui', '--app', EXPO_GO)
+  const checked = loupe('check', '--rules', 'touch-target', '--app', EXPO_GO)
+  const { passed, detail } = judgeFields(tree, checked)
+  check(
+    passed,
+    `check on /fields: the 24 dp input in no box is found, the two in a box that focuses them pass (${detail})`,
+  )
+  if (!passed) keepScreen('fields.png')
 }
 
 /**
