@@ -279,6 +279,163 @@ describe('scrollTo with bars beside the scroll view', () => {
   })
 })
 
+describe('scrollTo with a scroll view inside the page', () => {
+  const DISPLAY = {
+    orientation: 'landscape-left' as const,
+    size: { width: 874, height: 402 },
+    pixels: { width: 2622, height: 1206 },
+    scale: 3,
+  }
+  // The frames of a recorded page on an iPhone 16 Pro: a vertical carousel
+  // with one item per screen, higher than the part of the page that shows,
+  // and 25 pt free on each side of it.
+  const PAGE = { x: 62, y: 64, width: 750, height: 317 }
+  const CAROUSEL = { x: 87, y: 1233, width: 700, height: 360 }
+  const ITEMS = 5
+  const MOST = 1765
+
+  /**
+   * The touch goes to the view under its first point. A drag on the carousel
+   * goes one item on when it's longer than a quarter of the item, else the
+   * carousel snaps back.
+   */
+  function page({ whole = true, start = 0, carousel = CAROUSEL } = {}) {
+    const platform = whole ? ('ios' as const) : ('android' as const)
+    const type = (ios: string, android: string) => (whole ? ios : android)
+    let at = start
+    let item = 0
+    const taken = { page: 0, carousel: 0 }
+    const read = () => {
+      const top = carousel.y - at
+      const button = { x: 103, y: 1716 - at, width: 196, height: 205 }
+      const inPage = ({ y, height }: { y: number; height: number }) =>
+        whole || (y < PAGE.y + PAGE.height && y + height > PAGE.y)
+      return [
+        {
+          type: type('scrollView', 'android.widget.ScrollView'),
+          frame: PAGE,
+          scrollable: true as const,
+          children: [
+            {
+              type: 'other',
+              frame: { x: 62, y: 64 - at, width: 750, height: 2082 },
+            },
+            {
+              type: type('scrollView', 'android.widget.ScrollView'),
+              frame: { ...carousel, y: top },
+              scrollable: true as const,
+              children: Array.from({ length: ITEMS }, (_, index) => ({
+                type: 'other',
+                label: `Item ${index + 1}`,
+                frame: {
+                  ...carousel,
+                  y: top + (index - item) * carousel.height,
+                },
+              })).filter(({ frame }) => inPage(frame)),
+            },
+            { type: 'button', label: 'Below', frame: button },
+          ].filter(({ frame }) => inPage(frame)),
+        },
+      ]
+    }
+    const driver: ScrollToDriver = {
+      platform,
+      read: async () => ({ nodes: read(), display: DISPLAY }),
+      drag: async (from, to) => {
+        const top = carousel.y - at
+        const onCarousel =
+          from.x >= carousel.x &&
+          from.x <= carousel.x + carousel.width &&
+          from.y >= top &&
+          from.y <= top + carousel.height
+        const length = from.y - to.y
+        if (onCarousel) {
+          taken.carousel += 1
+          if (length > carousel.height / 4) item = Math.min(ITEMS - 1, item + 1)
+        } else {
+          taken.page += 1
+          at = Math.min(MOST, Math.max(0, at + length))
+        }
+      },
+    }
+    return { driver, taken }
+  }
+  const below = { by: 'label', value: 'Below' } as const
+  const down = { direction: 'down', maxScrolls: 20 } as const
+  const inPage = ({ y, height }: { y: number; height: number }) =>
+    y >= PAGE.y && y + height <= PAGE.y + PAGE.height
+
+  it.each([
+    ['from the top', 0],
+    ['from a place where the carousel fills the page', 1200],
+    ['from a place where the page cuts the element', 1360],
+  ])('drags the page that holds the element, %s', async (_, start) => {
+    const { driver, taken } = page({ start })
+
+    const result = await scrollTo(driver, below, down)
+
+    expect(inPage(result.element.frame)).toBe(true)
+    expect(taken.carousel).toBe(0)
+    expect(result.scrollView?.frame).toEqual(PAGE)
+  })
+
+  it('goes on with the page when the scroll view inside it is at its end', async () => {
+    const { driver, taken } = page({ whole: false, start: 1200 })
+
+    const result = await scrollTo(driver, below, down)
+
+    expect(inPage(result.element.frame)).toBe(true)
+    expect(taken.carousel).toBe(ITEMS)
+    expect(taken.page).toBeGreaterThan(0)
+  })
+
+  it('drags only the view that `in` names', async () => {
+    const { driver, taken } = page({ whole: false, start: 1200 })
+    const named: ScrollToDriver = {
+      ...driver,
+      read: async () => {
+        const ui = await driver.read()
+        const [first] = ui.nodes
+        return {
+          ...ui,
+          nodes: [
+            {
+              ...first!,
+              children: first!.children?.map((node) =>
+                node.scrollable ? { ...node, id: 'carousel' } : node,
+              ),
+            },
+          ],
+        }
+      },
+    }
+
+    await expect(
+      scrollTo(named, below, { ...down, in: 'carousel' }),
+    ).rejects.toMatchObject({
+      code: 'element_not_found',
+      message:
+        'The element with the label "Below" didn\'t show: the scroll view stopped moving after 5 drags down.',
+    })
+    expect(taken.page).toBe(0)
+  })
+
+  it('stops when each scroll view is at its end', async () => {
+    const { driver, taken } = page({ whole: false, start: 1200 })
+
+    await expect(
+      scrollTo(driver, { by: 'label', value: 'Nowhere' }, down),
+    ).rejects.toMatchObject({
+      code: 'element_not_found',
+      message: expect.stringMatching(
+        /^The element with the label "Nowhere" didn't show: the scroll view stopped moving after \d+ drags down\.$/,
+      ),
+    })
+    expect(taken.page).toBeGreaterThan(1)
+    expect(taken.carousel + taken.page).toBeLessThan(20)
+  })
+})
+
 describe("scrollTo on a web page under Safari's bars", () => {
   const SCREEN = { x: 0, y: 0, width: 402, height: 874 }
   const DISPLAY = {

@@ -3,6 +3,7 @@ import {
   cutAtIncomingEdge,
   scrollStroke,
   scrollViewFor,
+  scrollViewsFor,
   shownFrame,
   viewContent,
 } from './scroll'
@@ -146,6 +147,103 @@ describe('scrollViewFor on iOS, with rows of horizontal lists in a page', () => 
       expect(point.y).toBeGreaterThanOrEqual(126)
       expect(point.y).toBeLessThanOrEqual(874)
     }
+  })
+})
+
+describe('scrollViewsFor', () => {
+  const named = (label: string) => (each: UiNode) => each.label === label
+  const target = node([0, 900, 400, 40], { label: 'Target' })
+  const tall = node([0, 0, 400, 2000])
+
+  it('gives the scroll views around the element, from the inside out', () => {
+    const list = scroller([0, 400, 400, 300], undefined, [target])
+    const other = scroller([0, 0, 400, 390])
+    const page = scroller([0, 0, 400, 800], undefined, [other, list])
+
+    expect(
+      scrollViewsFor([page], 'down', SCREEN, 'android', named('Target')),
+    ).toEqual([list, page])
+  })
+
+  it('leaves out one of the other axis, and one with too little on the screen', () => {
+    const row = scroller(
+      [0, 780, 400, 200],
+      'android.widget.HorizontalScrollView',
+      [target],
+    )
+    const low = scroller([0, 780, 400, 200], undefined, [row])
+    const page = scroller([0, 0, 400, 800], undefined, [low])
+
+    expect(
+      scrollViewsFor([page], 'down', SCREEN, 'android', named('Target')),
+    ).toEqual([page])
+  })
+
+  it('starts at the innermost one when the tree has no such element', () => {
+    const list = scroller([0, 300, 400, 500])
+    const page = scroller([0, 0, 400, 800], undefined, [list, target])
+
+    expect(
+      scrollViewsFor([page], 'down', SCREEN, 'android', named('Nowhere')),
+    ).toEqual([list, page])
+    expect(
+      scrollViewsFor([target], 'down', SCREEN, 'android', named('Nowhere')),
+    ).toEqual([])
+  })
+
+  it('gives a web view in a web view of the same frame once', () => {
+    const web = (children: UiNode[]) =>
+      scroller([0, 0, 400, 800], 'webView', children)
+
+    expect(
+      scrollViewsFor(
+        [web([web([tall, target])])],
+        'down',
+        SCREEN,
+        'ios',
+        named('Target'),
+      ),
+    ).toHaveLength(1)
+  })
+})
+
+describe('scrollStroke beside the scroll views inside', () => {
+  const frame = { x: 0, y: 100, width: 400, height: 500 }
+  const inner = (x: number, width: number, y = 300, height = 300) => ({
+    x,
+    y,
+    width,
+    height,
+  })
+  const startOf = (
+    inside: { x: number; y: number; width: number; height: number }[],
+    direction: 'down' | 'up' = 'down',
+  ) => scrollStroke(frame, direction, 0.6, inside).from.x
+
+  it('starts in the widest strip beside them, and stays in it', () => {
+    const { from, to } = scrollStroke(frame, 'down', 0.6, [inner(60, 316)])
+
+    expect(from).toEqual({ x: 30, y: 500 })
+    expect(to).toEqual({ x: 30, y: 200 })
+    expect(startOf([inner(30, 200), inner(220, 100)])).toBe(360)
+  })
+
+  it('keeps the middle when they are not where the drag starts', () => {
+    expect(startOf([inner(16, 368)], 'up')).toBe(200)
+    expect(startOf([inner(0, 150)])).toBe(200)
+  })
+
+  it('keeps the middle when the strips are too narrow', () => {
+    expect(startOf([inner(8, 384)])).toBe(200)
+    expect(startOf([inner(-50, 500)])).toBe(200)
+  })
+
+  it('takes a strip above or below for a drag to the side', () => {
+    const { from } = scrollStroke(frame, 'right', 0.6, [
+      inner(0, 400, 150, 350),
+    ])
+
+    expect(from).toEqual({ x: 320, y: 550 })
   })
 })
 

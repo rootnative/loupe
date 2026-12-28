@@ -55,7 +55,7 @@ export const scrollToCommand = defineCommand({
       .min(1)
       .optional()
       .describe(
-        'The id of the scroll view to drag. By default, the innermost scroll view on the screen that scrolls along the direction; the largest one when there are more.',
+        'The id of the scroll view to drag. By default, the innermost one around the element that scrolls along the direction. When the tree has no such element yet, the innermost one on the screen; the largest one when there are more. When that one is at its end, loupe goes on with the scroll view around it.',
       ),
     app: appField,
     device: deviceField,

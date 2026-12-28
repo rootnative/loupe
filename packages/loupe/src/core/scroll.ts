@@ -41,6 +41,12 @@ function area({ width, height }: Rect): number {
  */
 const MIN_SHOWN = 40
 
+/** True for a scroll view with at least `MIN_SHOWN` on the screen. */
+function canDrag(node: UiNode, screen: Rect): boolean {
+  const shown = node.scrollable ? intersection(node.frame, screen) : null
+  return shown !== null && shown.width >= MIN_SHOWN && shown.height >= MIN_SHOWN
+}
+
 /**
  * The part of `frame` on the screen, or in the part of it that `screen`
  * gives as a rect; the whole frame when none shows.
@@ -79,10 +85,7 @@ export function scrollViewFor(
   }
 
   const screenRect = areaRect(screen)
-  const scrollers = everyNode(nodes).filter((node) => {
-    const shown = node.scrollable && intersection(node.frame, screenRect)
-    return shown && shown.width >= MIN_SHOWN && shown.height >= MIN_SHOWN
-  })
+  const scrollers = everyNode(nodes).filter((node) => canDrag(node, screenRect))
   const along = scrollers.filter(
     (node) => scrollsAlong(node, platform) === axisOf(direction),
   )
@@ -98,24 +101,173 @@ export function scrollViewFor(
   )
 }
 
+/** Two scroll views with edges this close are one place, in dp (pt on iOS). */
+const SAME_PLACE = 0.5
+
+function near(a: number, b: number): boolean {
+  return Math.abs(a - b) <= SAME_PLACE
+}
+
+function isSameFrame(a: Rect, b: Rect): boolean {
+  return (
+    near(a.x, b.x) &&
+    near(a.y, b.y) &&
+    near(a.width, b.width) &&
+    near(a.height, b.height)
+  )
+}
+
+/**
+ * True for one scroll view in two readings. Its place doesn't count: a
+ * scroll of the view around it moves it.
+ */
+export function isSameView(a: UiNode, b: UiNode): boolean {
+  return (
+    a.type === b.type &&
+    a.id === b.id &&
+    near(a.frame.width, b.frame.width) &&
+    near(a.frame.height, b.frame.height)
+  )
+}
+
+/** For each node that `isTarget` takes, the nodes around it, from the inside out. */
+function nodesAround(
+  nodes: readonly UiNode[],
+  isTarget: (node: UiNode) => boolean,
+): UiNode[][] {
+  const found: UiNode[][] = []
+  const walk = (list: readonly UiNode[], around: UiNode[]) => {
+    for (const node of list) {
+      if (isTarget(node)) found.push(around)
+      walk(node.children ?? [], [node, ...around])
+    }
+  }
+  walk(nodes, [])
+  return found
+}
+
+/**
+ * The scroll views that can bring an element into view, from the inside
+ * out: the ones around the first element that `isTarget` takes. When none
+ * holds such an element, for example because Android's tree leaves out what
+ * doesn't show, the view of `scrollViewFor` and the ones around it. A view
+ * with the frame of the one inside it is left out: Safari's tree has a web
+ * view in a web view.
+ */
+export function scrollViewsFor(
+  nodes: readonly UiNode[],
+  direction: ScrollDirection,
+  screen: Size | Rect,
+  platform: Platform,
+  isTarget: (node: UiNode) => boolean,
+): UiNode[] {
+  const screenRect = areaRect(screen)
+  const along = (around: readonly UiNode[]) =>
+    around.filter(
+      (node) =>
+        canDrag(node, screenRect) &&
+        scrollsAlong(node, platform) === axisOf(direction),
+    )
+  const holders = nodesAround(nodes, isTarget)
+    .map(along)
+    .find((views) => views.length > 0)
+  const first = holders
+    ? null
+    : scrollViewFor(nodes, direction, screen, platform)
+  const views =
+    holders ??
+    (first
+      ? [first, ...along(nodesAround(nodes, (node) => node === first)[0] ?? [])]
+      : [])
+  return views.filter((view, index) => {
+    const inside = views[index - 1]
+    return !inside || !isSameFrame(inside.frame, view.frame)
+  })
+}
+
+/**
+ * The frames of the scroll views inside `view` that scroll along the
+ * direction too: each takes a drag that starts on it.
+ */
+export function scrollersInside(
+  view: UiNode,
+  direction: ScrollDirection,
+  platform: Platform,
+): Rect[] {
+  return everyNode(view.children ?? [])
+    .filter(
+      (node) =>
+        node.scrollable && scrollsAlong(node, platform) === axisOf(direction),
+    )
+    .map(({ frame }) => frame)
+}
+
+/** The start and the end of a rect along one axis. */
+function span({ x, y, width, height }: Rect, axis: Axis): [number, number] {
+  return axis === 'x' ? [x, x + width] : [y, y + height]
+}
+
+function isWithin(value: number, [start, end]: [number, number]): boolean {
+  return value >= start && value <= end
+}
+
+/** The narrowest strip beside a scroll view that a drag starts in, in dp (pt on iOS). */
+const MIN_STRIP = 8
+
+/**
+ * Where a drag that starts at `start` along `axis` lies on the other axis:
+ * the middle of `frame`, or of the widest strip beside the scroll views in
+ * `inside` when one of them is in the middle. With no such strip, the
+ * middle.
+ */
+function clearOf(
+  frame: Rect,
+  axis: Axis,
+  start: number,
+  inside: readonly Rect[],
+): number {
+  const across: Axis = axis === 'x' ? 'y' : 'x'
+  const [first, last] = span(frame, across)
+  const middle = (first + last) / 2
+  const taken = inside
+    .filter((rect) => isWithin(start, span(rect, axis)))
+    .map((rect) => span(rect, across))
+    .sort(([a], [b]) => a - b)
+  if (!taken.some((part) => isWithin(middle, part))) return middle
+
+  let widest = { width: MIN_STRIP, middle }
+  let free = first
+  for (const [from, to] of [...taken, [last, last] as const]) {
+    const end = Math.min(from, last)
+    if (end - free > widest.width) {
+      widest = { width: end - free, middle: (free + end) / 2 }
+    }
+    free = Math.max(free, to)
+  }
+  return widest.middle
+}
+
 /**
  * The start and the end of a drag that scrolls `frame` by `share` of its
- * length, centred in it. To show what is below, the touch moves up.
+ * length, centred in it. To show what is below, the touch moves up. It
+ * starts beside the scroll views in `inside` where it can (`clearOf`).
  */
 export function scrollStroke(
   frame: Rect,
   direction: ScrollDirection,
   share = SCROLL_SHARE,
+  inside: readonly Rect[] = [],
 ): { from: Point; to: Point } {
-  const start = 0.5 + share / 2
-  const end = 0.5 - share / 2
-  const along = (at: number): Point =>
-    axisOf(direction) === 'y'
-      ? { x: frame.x + frame.width / 2, y: frame.y + frame.height * at }
-      : { x: frame.x + frame.width * at, y: frame.y + frame.height / 2 }
-  return direction === 'down' || direction === 'right'
-    ? { from: along(start), to: along(end) }
-    : { from: along(end), to: along(start) }
+  const axis = axisOf(direction)
+  const [first, last] = span(frame, axis)
+  const forward = direction === 'down' || direction === 'right'
+  const at = (part: number) => first + (last - first) * part
+  const start = at(forward ? 0.5 + share / 2 : 0.5 - share / 2)
+  const end = at(forward ? 0.5 - share / 2 : 0.5 + share / 2)
+  const across = clearOf(frame, axis, start, inside)
+  const point = (value: number): Point =>
+    axis === 'y' ? { x: across, y: value } : { x: value, y: across }
+  return { from: point(start), to: point(end) }
 }
 
 /**

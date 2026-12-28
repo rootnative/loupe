@@ -5,18 +5,22 @@ import {
   elementsOnScreen,
   findElement,
   hiddenByScrollView,
+  matches,
   screenAboveKeyboard,
   type Selector,
 } from './element'
 import { LoupeError, throwIfCancelled } from './errors'
 import {
   cutAtIncomingEdge,
+  isSameView,
   nudgeLength,
   NUDGE_SHARE,
   roomInView,
   type ScrollDirection,
+  scrollersInside,
   scrollStroke,
   scrollViewFor,
+  scrollViewsFor,
   shownFrame,
   viewContent,
 } from './scroll'
@@ -82,7 +86,9 @@ function drags(count: number): string {
  * while the view still cuts it and the other edge has room for one more. So
  * an element of up to 70 % of the view shows as a whole. An element that the
  * last short drag didn't move, such as a sticky one, stays.
- * It stops when a drag doesn't change what the view shows: the end. The
+ * It drags the scroll view that holds the element (`scrollViewsFor`). When a
+ * drag doesn't change what the view shows, the view is at its end, and
+ * `scrollTo` goes on with the scroll view around it, if there is one. The
  * on-screen keyboard hides what is under it (`screenAboveKeyboard`), and
  * on a web page so do the browser's bars (`pageTouchArea`): the element
  * must show in the rest of the screen, and each drag stays there.
@@ -99,6 +105,8 @@ export async function scrollTo(
   let view: UiNode | undefined
   let nudgedFrom: Rect | undefined
   let ended = false
+  /** The scroll views that a drag didn't move any more. */
+  const atEnd: UiNode[] = []
 
   const aboveKeyboard = () =>
     areaRect(screenAboveKeyboard(ui.nodes, ui.display.size, ui.keyboard))
@@ -108,26 +116,32 @@ export async function scrollTo(
     return (page && intersection(above, page)) ?? above
   }
 
-  const scroll = async (share?: number) => {
-    const next = scrollViewFor(
+  const views = (isTarget: (node: UiNode) => boolean) => {
+    if (options.in === undefined) {
+      return scrollViewsFor(ui.nodes, direction, free(), platform, isTarget)
+    }
+    const named = scrollViewFor(
       ui.nodes,
       direction,
       free(),
       platform,
       options.in,
     )
-    if (!next) {
-      throw new LoupeError(
-        'element_not_found',
-        `The element with the ${describeSelector(selector)} isn't on the screen, and no scroll view on the screen scrolls ${direction}.`,
-      )
-    }
+    return named ? [named] : []
+  }
+  const nextView = () =>
+    views((node) => matches(node, selector)).find(
+      (each) => !atEnd.some((other) => isSameView(each, other)),
+    )
+
+  const scroll = async (next: UiNode, share?: number) => {
     view = next
     const before = viewContent(ui.nodes, next.frame, platform, app)
     const { from, to } = scrollStroke(
       shownFrame(next.frame, free()),
       direction,
       share,
+      scrollersInside(next, direction, platform),
     )
     try {
       await driver.drag(from, to, next.frame)
@@ -156,28 +170,29 @@ export async function scrollTo(
         shown,
         'Scroll to one by another selector.',
       )
-      const around =
-        view ?? scrollViewFor(ui.nodes, direction, shown, platform, options.in)
-      // The keyboard and the browser's bars cut the view as its edge does.
-      const edge = around && shownFrame(around.frame, shown)
-      const cut =
-        edge !== null &&
-        intersection(element.frame, edge) !== null &&
-        cutAtIncomingEdge(
-          element.frame,
-          edge,
-          direction,
-          0.5 / ui.display.scale,
-        )
       const { frame } = element
+      const cut = views(
+        (node) =>
+          matches(node, selector) &&
+          node.frame.x === frame.x &&
+          node.frame.y === frame.y,
+      )
+        // The keyboard and the browser's bars cut the view as its edge does.
+        .map((around) => ({ around, edge: shownFrame(around.frame, shown) }))
+        .find(
+          ({ edge }) =>
+            intersection(frame, edge) !== null &&
+            cutAtIncomingEdge(frame, edge, direction, 0.5 / ui.display.scale),
+        )
       const helps =
         nudgedFrom === undefined ||
         ((nudgedFrom.x !== frame.x || nudgedFrom.y !== frame.y) &&
-          edge !== null &&
-          roomInView(frame, edge, direction) >= nudgeLength(edge, direction))
+          cut !== undefined &&
+          roomInView(frame, cut.edge, direction) >=
+            nudgeLength(cut.edge, direction))
       if (cut && helps && !ended && scrolls < maxScrolls) {
         nudgedFrom = frame
-        await scroll(NUDGE_SHARE)
+        await scroll(cut.around, NUDGE_SHARE)
         continue
       }
       return {
@@ -187,7 +202,9 @@ export async function scrollTo(
         ...(view ? { scrollView: toElement(view) } : {}),
       }
     }
-    if (ended) {
+    if (ended && view) atEnd.push(view)
+    const next = nextView()
+    if (!next && view) {
       const what = `The element with the ${describeSelector(selector)}`
       const stopped = `the scroll view stopped moving after ${drags(scrolls)} ${direction}`
       const browser = browserOf(ui.app)
@@ -221,7 +238,13 @@ export async function scrollTo(
         `The element with the ${describeSelector(selector)} didn't show after ${drags(scrolls)} ${direction}. Give a higher max-scrolls to go on.`,
       )
     }
+    if (!next) {
+      throw new LoupeError(
+        'element_not_found',
+        `The element with the ${describeSelector(selector)} isn't on the screen, and no scroll view on the screen scrolls ${direction}.`,
+      )
+    }
     throwIfCancelled(driver.signal)
-    await scroll()
+    await scroll(next)
   }
 }

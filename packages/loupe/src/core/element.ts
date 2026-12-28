@@ -130,7 +130,8 @@ function valueOf(node: UiNode, by: Selector['by']): string | undefined {
   return node[by]
 }
 
-function matches(node: UiNode, { by, value }: Selector): boolean {
+/** True for a node that the selector names, on the screen or not. */
+export function matches(node: UiNode, { by, value }: Selector): boolean {
   const own = valueOf(node, by)
   if (own === value) return true
   // A native view's resource-id has the package in front: com.example:id/title.

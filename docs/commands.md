@@ -745,7 +745,7 @@ loupe scroll-to [options]
 | `--id <string>` | Scroll to the element with this id: the resource-id on Android, or the part after ":id/"; the testID on iOS. |
 | `--direction down\|up\|left\|right` | Where the content to show is: down shows what is below, so the touch moves up. (default: "down") |
 | `--max-scrolls <number>` | The most drags. Each one moves the scroll view by 60 % of its length. (default: 20) |
-| `--in <string>` | The id of the scroll view to drag. By default, the innermost scroll view on the screen that scrolls along the direction; the largest one when there are more. |
+| `--in <string>` | The id of the scroll view to drag. By default, the innermost one around the element that scrolls along the direction. When the tree has no such element yet, the innermost one on the screen; the largest one when there are more. When that one is at its end, loupe goes on with the scroll view around it. |
 
 It also takes these [shared options](#shared-options): `--app`, `--device`.
 
