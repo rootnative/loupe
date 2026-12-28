@@ -83,7 +83,7 @@ export const probeReportSchema = z.object({
     .array(hitSlopSchema)
     .optional()
     .describe(
-      "The views of the app with a hitSlop, which the UI tree doesn't show. Left out when the probe can't read them, and by an older probe.",
+      "The views of the app with a hitSlop, which the UI tree doesn't show. A text field in a pressable that takes the press for it counts too: its slop reaches to the edges of that pressable. Left out when the probe can't read them, and by an older probe.",
     ),
   origin: z
     .object({

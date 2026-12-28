@@ -9,6 +9,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 - The report has a `turned` field: each view in a turned view, with its names and its frame. A turned view has a `rotate`, a `skew` or a `matrix` in its `transform`, and it turns the views in it too. The UI tree gives each of them the box around it, which can be larger than the view. `turnedCut` says when the list stopped at its limit of 50 views. An older loupe ignores both fields.
 - On iOS, the report has a `pressables` field: each view that takes a press which the iOS tree doesn't show, with its names and its frame. React Native gives iOS no trait for a tab, a radio button, a checkbox, a menu item or a `Pressable` with no role, so the tree shows them as plain views. `pressablesCut` says when the list stopped at its limit of 100 views. An older loupe ignores both fields.
 
+### Fixed
+
+- The report gave nothing for a text input in a pressable that focuses it, as many text field components have. So loupe measured the input alone, about 24 dp high, and failed `touch-target` for a field that a finger can hit. `hitSlops` now holds such an input, and its `hitSlop` reaches to the edges of the pressable. The pressable must have `accessible={false}` (on the web, no keyboard stop), one text input in it, and a height of 96 dp at most. This works with an older loupe too.
+
 ## [0.1.1] - 2026-12-22
 
 ### Fixed

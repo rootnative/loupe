@@ -737,6 +737,25 @@ describe('checkTouchTarget with the hitSlop that the probe gives', () => {
     expect(result).not.toHaveProperty('warnings')
   })
 
+  it('adds the reach of the box around a text field, by its name or by its frame', () => {
+    const field = (y: number, label?: string) =>
+      node([40, y, 322, 24.33], { type: 'textField', label, clickable: true })
+    const reach = { top: 16, right: 16, bottom: 15.67, left: 16 }
+    const result = checkTouchTarget({
+      ...screen([root([field(116, 'Email'), field(216), field(316, 'City')])]),
+      platform: 'ios',
+      hitSlops: [
+        { label: 'Email', slop: reach, frame: rect(40, 116, 322, 24.33) },
+        { slop: reach, frame: rect(40, 216, 322, 24.33) },
+      ],
+    })
+
+    expect(result.checked).toBe(3)
+    expect(result.findings.map(({ element }) => element.label)).toEqual([
+      'City',
+    ])
+  })
+
   it('gives the finding of a view with no name when no frame is its own', () => {
     const toggle = node([326, 200.67, 52, 32], {
       type: 'switch',

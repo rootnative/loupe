@@ -11,6 +11,7 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 - `scroll-to` made only one short drag for an element that the edge of its scroll view cuts, so a tall card could stay half under a bar. It now goes on until the whole element shows, or until one more short drag would push its other end out.
 - iOS: `touch-target` never checked a tab, a radio button, a checkbox, a menu item or a `Pressable` with no role, and gave no sign of it. The iOS tree doesn't show that such an element takes a press. With the probe of this release, in the New Architecture, the rule now checks them. So a check that passed before can now give a finding for a real small target. When a selected element shows, such as a tab, and the probe doesn't give the presses, the rule has a warning.
 - `inset` and `overflow` gave a false finding for an element in a turned view, such as a round button with a `rotate`: the UI tree gives it the box around it, which can reach past what shows. With the probe of this release, they now give a warning that names the box. `touch-target` could pass a turned element that is smaller than its box, and now warns about it.
+- `touch-target` failed a text field whose input is small, also when a pressable around it takes the press and focuses it. With the new probe, in the New Architecture or on the web, loupe measures that pressable.
 
 ## [0.1.1] - 2026-12-22
 

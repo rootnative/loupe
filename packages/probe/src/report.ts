@@ -41,7 +41,11 @@ export interface ProbeView {
   frame?: ProbeFrame
 }
 
-/** The hitSlop of one view. The UI tree doesn't show hitSlop. */
+/**
+ * The hitSlop of one view. The UI tree doesn't show hitSlop. For a text input
+ * in a pressable that takes the press for it, `slop` reaches to the edges of
+ * that pressable.
+ */
 export interface ProbeHitSlop extends ProbeView {
   slop: ProbeInsets
 }

@@ -84,7 +84,7 @@ holds `loupe:` and a short JSON report:
 | `direction` | `ltr` or `rtl`. |
 | `colorScheme` | `light` or `dark`: the `colorScheme` prop, else the system's. Left out when neither gives one. |
 | `route` | The `route` prop, when you pass one. |
-| `hitSlops` | Each view with a `hitSlop` and a `testID`, an accessibility label or text inside it: those names, the `hitSlop` of each side, and the view's `frame` in the window. A view outside the window is left out. 200 at most. Left out when React Native gives no React DevTools hook. |
+| `hitSlops` | Each view with a `hitSlop` and a `testID`, an accessibility label or text inside it: those names, the `hitSlop` of each side, and the view's `frame` in the window. A text input in a pressable that takes the press for it counts too, also with no name: its `hitSlop` reaches to the edges of that pressable. A view outside the window is left out. 200 at most. Left out when React Native gives no React DevTools hook. |
 | `origin` | The probe's own place in the window, in the unit of the frames. Left out when the probe can't measure itself. |
 | `hitSlopsCut` | `true` when `hitSlops` stopped at 200 views, so a view with a `hitSlop` can be missing. Left out otherwise. |
 | `links` | On a web page only: each link (`<a href>`, `role="link"`) whose box is larger than its text, with an `aria-label` or text inside it: those names, and the width and height of its box in CSS px. 200 at most. Left out of a native app. |
@@ -122,6 +122,14 @@ the route, the theme, the safe area or the window changes, and 200 ms
 after React changes the app's views. So a view that shows later on the
 same route, such as an item of a menu that opens, is in the report a
 moment after it shows.
+
+A text field often has a pressable around its input, and a press on that
+box focuses the input. The tree gives only the input, which can be as low as
+one line of text. So the probe reports how far the box reaches past the
+input. It takes a pressable with `accessible={false}` (on the web, one with
+no keyboard stop), one text input in it, and a height of 96 dp at most. A
+taller one, such as a pressable around the whole screen that closes the
+keyboard, doesn't count.
 
 Screen readers skip the view: TalkBack and VoiceOver don't read it.
 

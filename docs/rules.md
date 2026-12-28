@@ -68,7 +68,11 @@ An element that you can press fails when it's smaller than 48 × 48 dp
   tree doesn't show, such as a switch with no label, gets the `hitSlop` of
   the view at its frame too. Else, when only the largest `hitSlop` makes it
   whole, loupe gives a warning, not a finding.
-- For a text field, loupe measures the input, not the box around it.
+- A text field often has a pressable around its input: a press on the box
+  focuses the input. With the probe of this version, in the New
+  Architecture or on the web, loupe measures that box. It must have
+  `accessible={false}`, one input in it, and a height of 96 dp at most.
+  Without it, loupe measures the input alone, and the finding can be wrong.
 - On iOS, the tree doesn't show that a tab, a radio button, a checkbox, a
   menu item or a `Pressable` with no role takes a press. loupe checks them
   only with the probe of this version, in the New Architecture. Without it,

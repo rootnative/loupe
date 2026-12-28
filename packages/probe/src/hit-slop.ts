@@ -116,6 +116,22 @@ export const MAX_PRESSABLES = 100
  */
 const BUTTON_ROLES = new Set<unknown>(['button', 'togglebutton'])
 
+/** A text input: its native names on iOS and Android, and its DOM elements. */
+const TEXT_INPUTS = new Set([
+  'RCTSinglelineTextInputView',
+  'RCTMultilineTextInputView',
+  'AndroidTextInput',
+  'input',
+  'textarea',
+])
+
+/**
+ * The tallest box of a one-line text field, in dp (pt on iOS): two touch
+ * targets of 48 dp. A taller press around an input can be the one around a
+ * whole screen that closes the keyboard.
+ */
+const MAX_FIELD_HEIGHT = 96
+
 /** The native button of react-native-gesture-handler. */
 const GESTURE_BUTTON = 'RNGestureHandlerButton'
 
@@ -255,17 +271,73 @@ function namesOf(view: Fiber): Omit<ProbeView, 'frame'> | undefined {
 }
 
 /**
+ * True for a view that takes a press but isn't an element of its own, so the
+ * press is there for a view inside it: `accessible={false}` on native, and
+ * no stop for the keyboard on the web.
+ */
+function pressesForInside(view: Fiber): boolean {
+  const { onClick, accessible, tabIndex } = propsOf(view)
+  if (typeof onClick !== 'function') return false
+  const node = view.stateNode
+  return typeof node === 'object' && node !== null && isDomElement(node)
+    ? Number(tabIndex ?? -1) < 0
+    : accessible === false
+}
+
+/**
+ * The text input inside a view that takes the press for it, and how far that
+ * view reaches past the input on each side. Undefined with more than one
+ * input inside, because the press can focus only one of them.
+ */
+function fieldReach(
+  view: Fiber,
+  manager: FabricUIManager | undefined,
+): { input: Fiber; reach: ProbeInsets } | undefined {
+  if (!pressesForInside(view)) return undefined
+  const box = frameOf(view, manager)
+  if (!box || box.height > MAX_FIELD_HEIGHT) return undefined
+  const [input, ...others] = [...walk(view, shownChildren)].filter((fiber) =>
+    TEXT_INPUTS.has(hostName(fiber) ?? ''),
+  )
+  if (!input || others.length > 0) return undefined
+  const frame = frameOf(input, manager)
+  if (!frame) return undefined
+  const past = (distance: number) => Math.max(0, round2(distance))
+  const reach = slopOf({
+    top: past(frame.y - box.y),
+    right: past(box.x + box.width - frame.x - frame.width),
+    bottom: past(box.y + box.height - frame.y - frame.height),
+    left: past(frame.x - box.x),
+  })
+  return reach && { input, reach }
+}
+
+/** The larger of two hitSlops on each side. */
+function widest(a: ProbeInsets, b: ProbeInsets): ProbeInsets {
+  return {
+    top: Math.max(a.top, b.top),
+    right: Math.max(a.right, b.right),
+    bottom: Math.max(a.bottom, b.bottom),
+    left: Math.max(a.left, b.left),
+  }
+}
+
+/**
  * The hitSlop of one host view, with the names that loupe matches, and its
- * frame when the probe can measure it.
+ * frame when the probe can measure it. `reach` is what `fieldReach` gives
+ * for a text input. An input with no name counts too, because loupe can
+ * match it by its frame.
  */
 function hitSlopOf(
   view: Fiber,
   manager: FabricUIManager | undefined,
+  reach: ProbeInsets | undefined,
 ): ProbeHitSlop | undefined {
-  const slop = slopOf(propsOf(view).hitSlop)
+  const own = slopOf(propsOf(view).hitSlop)
+  const slop = own && reach ? widest(own, reach) : (own ?? reach)
   if (!slop) return undefined
   const names = namesOf(view)
-  if (!names) return undefined
+  if (!names && !reach) return undefined
   const frame = frameOf(view, manager)
   return { ...names, slop, ...(frame && { frame }) }
 }
@@ -405,7 +477,9 @@ export interface HitSlopOptions {
  * helper must never crash the app. A stack keeps the screens of its history
  * mounted, and their views can have the names of the views in front, so the
  * walk skips each screen of react-native-screens that doesn't show. A view
- * outside the window, such as a row of a long list, is left out. The same
+ * outside the window, such as a row of a long list, is left out. A text
+ * input in a pressable that takes the press for it (`fieldReach`) gets the
+ * reach of that pressable as its hitSlop. The same
  * walk gives each view with a name in a turned view (`isTurned`), with a
  * hitSlop or not: the UI tree gives such a view the box around it. With
  * `pressables`, it also gives each view that takes a press which the iOS
@@ -428,6 +502,7 @@ export function readHitSlops(
     const turned = new Map<string, ProbeView>()
     const inTurned = new Set<Fiber>()
     const pressables = new Map<string, ProbeView>()
+    const reaches = new Map<Fiber, ProbeInsets>()
     let pressablesCut = false
     let cut = false
     let turnedCut = false
@@ -469,7 +544,12 @@ export function readHitSlops(
           }
           if (!inTurned.has(fiber) && isTurned(fiber)) readTurned(fiber)
           if (withPressables) readPressable(fiber)
-          const hitSlop = hitSlopOf(fiber, manager)
+          const field = fieldReach(fiber, manager)
+          // The walk comes to the outer pressable first: the larger one.
+          if (field && !reaches.has(field.input)) {
+            reaches.set(field.input, field.reach)
+          }
+          const hitSlop = hitSlopOf(fiber, manager, reaches.get(fiber))
           if (!hitSlop || !shown(hitSlop.frame)) continue
           const key = JSON.stringify(hitSlop)
           if (!found.has(key) && found.size >= MAX_HIT_SLOPS) {

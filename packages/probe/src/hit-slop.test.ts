@@ -467,6 +467,124 @@ describe('readHitSlops', () => {
     expect(reading?.turned).toEqual([{ label: 'Add a part' }])
   })
 
+  describe('a text input in a pressable that takes the press for it', () => {
+    type Frame = [x: number, y: number, width: number, height: number]
+    const onClick = () => {}
+    const frames = new Map<object, Frame>()
+    const manager = {
+      measureInWindow: (node: unknown, callback: (...frame: Frame) => void) => {
+        const frame = frames.get(node as object)
+        if (frame) callback(...frame)
+      },
+    }
+    const at = (frame: Frame, fiberAt: TestFiber) => {
+      const node = {}
+      frames.set(node, frame)
+      return { ...fiberAt, stateNode: { node } }
+    }
+    const input = (
+      props: Record<string, unknown> = { accessibilityLabel: 'Email' },
+      frame: Frame = [40, 216, 322, 24.33],
+      type = 'RCTSinglelineTextInputView',
+    ) => at(frame, native(type, props, []))
+    const box = (
+      children: TestFiber[],
+      props: Record<string, unknown> = {},
+      frame: Frame = [24, 200, 354, 56],
+    ) =>
+      at(
+        frame,
+        view({ onClick, accessible: false, ...props }, [component(children)]),
+      )
+    const read = (root: TestFiber) =>
+      readHitSlops(hookOf(root), { manager })?.hitSlops
+    const reach = { top: 16, right: 16, bottom: 15.67, left: 16 }
+    const frame = { x: 40, y: 216, width: 322, height: 24.33 }
+
+    it.each([
+      'RCTSinglelineTextInputView',
+      'RCTMultilineTextInputView',
+      'AndroidTextInput',
+    ])('gives the reach of the pressable as the hitSlop of a %s', (type) => {
+      const root = box([input({ testID: 'email' }, undefined, type)])
+
+      expect(read(root)).toEqual([{ id: 'email', slop: reach, frame }])
+    })
+
+    it('gives an input with no name too, by its frame', () => {
+      expect(read(box([input({})]))).toEqual([{ slop: reach, frame }])
+    })
+
+    it("keeps the larger side of the reach and the input's own hitSlop", () => {
+      const root = box([
+        input({ accessibilityLabel: 'Email', hitSlop: { top: 20, left: 4 } }),
+      ])
+
+      expect(read(root)?.[0]?.slop).toEqual({ ...reach, top: 20 })
+    })
+
+    it('takes the outer one of two pressables, and no side below 0', () => {
+      const inner = box([input()], {}, [40, 210, 300, 36])
+      expect(read(inner)?.[0]?.slop).toEqual({
+        top: 6,
+        right: 0,
+        bottom: 5.67,
+        left: 0,
+      })
+      expect(read(box([inner]))?.[0]?.slop).toEqual(reach)
+    })
+
+    it.each<[string, TestFiber]>([
+      [
+        'around a whole screen, which can close the keyboard',
+        box([input()], {}, [0, 0, 402, 874]),
+      ],
+      [
+        'with two inputs in it',
+        box([input(), input({ accessibilityLabel: 'Password' })]),
+      ],
+      ['that is an element of its own', box([input()], { accessible: true })],
+      ['with no press', box([input()], { onClick: undefined })],
+      ['with the size of the input', box([input()], {}, [40, 216, 322, 24.33])],
+      ['with no input', box([view({ accessibilityLabel: 'Email' })])],
+    ])('leaves out a pressable %s', (_, root) => {
+      expect(read(root)).toEqual([])
+    })
+
+    it('gives none where the probe cannot measure, as in the old architecture', () => {
+      const root = view({ onClick, accessible: false }, [
+        native('AndroidTextInput', { testID: 'email' }, []),
+      ])
+
+      expect(read(root)).toEqual([])
+    })
+
+    it('takes a pressable with no keyboard stop on the web', () => {
+      const onPage = ([x, y, width, height]: Frame, fiberAt: TestFiber) => ({
+        ...fiberAt,
+        stateNode: {
+          getBoundingClientRect: () => ({ left: x, top: y, width, height }),
+        },
+      })
+      const page = (tabIndex?: unknown) =>
+        onPage(
+          [24, 200, 354, 56],
+          native('div', { onClick, tabIndex }, [
+            onPage(
+              [40, 216, 322, 24.33],
+              native('input', { 'aria-label': 'Email' }, []),
+            ),
+          ]),
+        )
+
+      const found = [{ label: 'Email', slop: reach, frame }]
+      expect(read(page(-1))).toEqual(found)
+      expect(read(page('-1'))).toEqual(found)
+      expect(read(page())).toEqual(found)
+      expect(read(page(0))).toEqual([])
+    })
+  })
+
   describe('the views that take a press which iOS does not show', () => {
     const box = { x: 0, y: 760, width: 80.33, height: 80 }
     const onClick = () => {}
