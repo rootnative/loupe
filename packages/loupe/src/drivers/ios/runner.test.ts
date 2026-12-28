@@ -297,6 +297,64 @@ describe('ensureRunner', () => {
     expect(starts).toHaveLength(1)
   })
 
+  it.each([
+    ['the runner of another loupe version', 'runner', { version: '99.0.0' }, 0],
+    [
+      'a start of another loupe version',
+      'silent',
+      { version: '99.0.0', startedAt: Date.now() },
+      0,
+    ],
+    ["a runner that doesn't answer a ping", 'runner', {}, Infinity],
+    [
+      'a start that is older than the start limit',
+      'silent',
+      { startedAt: 1 },
+      0,
+    ],
+  ] as const)(
+    'leaves %s alone from old code, and says to reconnect',
+    async (_, how, change, unanswered) => {
+      let state = ''
+      const { context, calls, starts, recordFile, ...rest } = setup(
+        how,
+        (call) => (call.file === 'ps' ? psOf(state) : {}),
+      )
+      state = rest.state
+      await ensureRunner(context, TARGET, {
+        ...FAST,
+        root,
+        ...(how === 'silent' ? { deadline: Date.now() } : {}),
+      }).then(
+        (client) => client.close(),
+        () => {},
+      )
+      const record = JSON.parse(readFileSync(recordFile, 'utf8'))
+      const changed = JSON.stringify({ ...record, ...change })
+      writeFileSync(recordFile, changed)
+      starts[0]!.unanswered = unanswered
+
+      await expect(
+        ensureRunner(
+          { ...context, codeChanged: () => 'Reconnect the MCP server.' },
+          TARGET,
+          { ...FAST, ...PINGS, root },
+        ),
+      ).rejects.toMatchObject({
+        code: 'tool_failed',
+        message: expect.stringMatching(/Reconnect the MCP server\.$/),
+      })
+
+      expect(starts).toHaveLength(1)
+      expect(starts[0]?.killed).toBe(false)
+      expect(starts[0]?.requests).not.toContainEqual(
+        expect.objectContaining({ cmd: 'quit' }),
+      )
+      expect(calls.filter(({ file }) => file === 'kill')).toEqual([])
+      expect(readFileSync(recordFile, 'utf8')).toBe(changed)
+    },
+  )
+
   it('connects to the runner of the record, and starts no second one', async () => {
     const { context, starts } = setup()
     ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()

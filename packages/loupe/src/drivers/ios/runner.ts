@@ -228,9 +228,24 @@ type Found =
   | { client?: undefined; starting: Starting }
   | { client?: undefined; starting?: undefined; why: string | undefined }
 
+/**
+ * Throws when loupe's code on disk changed after this process started: its
+ * runner would come from old code. Call it before loupe stops a runner too:
+ * the one that runs can be of the new code, for another process.
+ */
+function refuseOldCode(context: CommandContext, target: IosTarget): void {
+  const changed = context.codeChanged?.()
+  if (!changed) return
+  throw new LoupeError(
+    'tool_failed',
+    `loupe didn't start its iOS runner on ${target.name}: a runner that old code starts can wait minutes and fail. ${changed}`,
+  )
+}
+
 /** The runner of the record, when it still answers to its token. */
 async function running(
   context: CommandContext,
+  target: IosTarget,
   record: RunnerRecord | undefined,
   folder: string,
   recordFile: string,
@@ -241,6 +256,7 @@ async function running(
   if (startedAt !== undefined && record.version === version) {
     return startToWaitFor(
       context,
+      target,
       { ...record, startedAt },
       folder,
       recordFile,
@@ -264,9 +280,11 @@ async function running(
     if (client && (await answers(client, slowPing))) return { client }
     why = `the old one didn't answer a ping in ${(ping + slowPing) / 1000} s`
   }
-  if (client) {
-    await client.request({ cmd: 'quit' }, { timeout: 5000 }).catch(() => {})
-    client.close()
+  try {
+    refuseOldCode(context, target)
+    await client?.request({ cmd: 'quit' }, { timeout: 5000 }).catch(() => {})
+  } finally {
+    client?.close()
   }
   await stopOldRun(context, record.pid, derived)
   return { why }
@@ -279,6 +297,7 @@ async function running(
  */
 async function startToWaitFor(
   context: CommandContext,
+  target: IosTarget,
   record: RunnerRecord & { startedAt: number },
   folder: string,
   recordFile: string,
@@ -297,6 +316,7 @@ async function startToWaitFor(
   if (young && (await runsRunner(context, record.pid, derived))) {
     return { starting: startedBefore(context, record, folder, options) }
   }
+  refuseOldCode(context, target)
   await stopOldRun(context, record.pid, derived)
   return {
     why: young
@@ -555,6 +575,7 @@ export async function ensureRunner(
   const recordFile = path.join(folder, `runner-${target.udid}.json`)
   const found = await running(
     context,
+    target,
     readRecord(recordFile),
     folder,
     recordFile,
@@ -586,13 +607,7 @@ export async function ensureRunner(
   } else {
     why = found.why
   }
-  const changed = context.codeChanged?.()
-  if (changed) {
-    throw new LoupeError(
-      'tool_failed',
-      `loupe didn't start its iOS runner on ${target.name}: a runner that old code starts can wait minutes and fail. ${changed}`,
-    )
-  }
+  refuseOldCode(context, target)
   try {
     return await start(context, target, folder, recordFile, options, why)
   } catch (error) {
