@@ -436,6 +436,238 @@ describe('scrollTo with a scroll view inside the page', () => {
   })
 })
 
+describe('scrollTo with a sticky header in the scroll view', () => {
+  const DISPLAY = {
+    orientation: 'landscape-left' as const,
+    size: { width: 874, height: 402 },
+    pixels: { width: 2622, height: 1206 },
+    scale: 3,
+  }
+  // The frames of a recorded page on an iPhone 16 Pro: a search field and
+  // chips, 128 pt high, that stick to the top of the scroll view.
+  const VIEW = { x: 62, y: 64, width: 750, height: 317 }
+  const HEADER = { y: 422, height: 128 }
+  const FREE_TOP = VIEW.y + HEADER.height
+
+  interface Item {
+    label: string
+    y: number
+    height: number
+  }
+
+  /**
+   * Rows of 40 pt, `items` over them, and the header. A drag moves the
+   * content by its length less 20 pt, as a real touch does. On Android the
+   * tree cuts each frame at the edge of the view, and leaves out what is
+   * outside it.
+   */
+  function page({
+    items,
+    offset = 0,
+    most = 4000,
+    platform = 'ios' as 'ios' | 'android',
+    header = HEADER as { y: number; height: number } | null,
+  }: {
+    items: Item[]
+    offset?: number
+    most?: number
+    platform?: 'ios' | 'android'
+    header?: { y: number; height: number } | null
+  }) {
+    let at = offset
+    const drags: [Point, Point][] = []
+    const place = (y: number, height: number) => {
+      const frame = { x: VIEW.x, y, width: VIEW.width, height }
+      if (platform === 'ios') return frame
+      const top = Math.max(y, VIEW.y)
+      const bottom = Math.min(y + height, VIEW.y + VIEW.height)
+      return bottom > top ? { ...frame, y: top, height: bottom - top } : null
+    }
+    const node = (label: string, y: number, height: number) => {
+      const frame = place(y, height)
+      return frame ? [{ type: 'button', label, frame }] : []
+    }
+    const driver: ScrollToDriver = {
+      platform,
+      read: async () => {
+        const top = header ? Math.max(VIEW.y, header.y - at) : 0
+        const bar = header && place(top, header.height)
+        return {
+          nodes: [
+            {
+              type:
+                platform === 'ios' ? 'scrollView' : 'android.widget.ScrollView',
+              frame: VIEW,
+              scrollable: true as const,
+              children: [
+                ...Array.from({ length: 60 }, (_, index) =>
+                  node(`Row ${index + 1}`, 64 + index * 80 - at, 40),
+                ).flat(),
+                ...items.flatMap(({ label, y, height }) =>
+                  node(label, y - at, height),
+                ),
+                ...(bar
+                  ? [
+                      {
+                        type: 'other',
+                        frame: bar,
+                        children: node('Search', top + 12, 56),
+                      },
+                    ]
+                  : []),
+              ],
+            },
+          ],
+          display: DISPLAY,
+        }
+      },
+      drag: async (from, to) => {
+        drags.push([from, to])
+        const length = from.y - to.y
+        const moved = Math.sign(length) * Math.max(0, Math.abs(length) - 20)
+        at = Math.min(most, Math.max(0, at + moved))
+      },
+    }
+    return { driver, drags }
+  }
+  const to = (value: string) => ({ by: 'label', value }) as const
+  const platforms = [['ios'], ['android']] as const
+
+  it.each(platforms)(
+    'brings an element out from under the header after the first drag, on %s',
+    async (platform) => {
+      // The first drag moves it from 385 to 215 pt. A header of 200 pt, to
+      // 264 pt, covers all of it there.
+      const { driver, drags } = page({
+        items: [{ label: 'Target', y: 985, height: 24 }],
+        header: { y: 422, height: 200 },
+        offset: 600,
+        platform,
+      })
+
+      const { element, scrolls } = await scrollTo(driver, to('Target'), {
+        direction: 'down',
+        maxScrolls: 10,
+      })
+
+      expect(element.frame.y).toBeGreaterThanOrEqual(264)
+      expect(element.frame.y + 24).toBeLessThanOrEqual(VIEW.y + VIEW.height)
+      expect(scrolls).toBe(drags.length)
+      expect(scrolls).toBeGreaterThan(1)
+      expect(scrolls).toBeLessThanOrEqual(4)
+    },
+  )
+
+  it.each(platforms)(
+    'drags on, up, while the element is only under the header, on %s',
+    async (platform) => {
+      const { driver } = page({
+        items: [{ label: 'Target', y: 1000, height: 24 }],
+        offset: 1400,
+        platform,
+      })
+
+      const { element } = await scrollTo(driver, to('Target'), {
+        direction: 'up',
+        maxScrolls: 10,
+      })
+
+      expect(element.frame.y).toBeGreaterThanOrEqual(FREE_TOP)
+    },
+  )
+
+  it.each(platforms)(
+    "doesn't push the top of a tall card under the header, on %s",
+    async (platform) => {
+      const { driver } = page({
+        items: [{ label: 'Target', y: 1500, height: 237 }],
+        platform,
+      })
+
+      const { element } = await scrollTo(driver, to('Target'), {
+        direction: 'down',
+        maxScrolls: 20,
+      })
+
+      expect(element.frame.y).toBeGreaterThanOrEqual(FREE_TOP)
+    },
+  )
+
+  it('starts each drag below the header that it knows', async () => {
+    const { driver, drags } = page({
+      items: [{ label: 'Target', y: 900, height: 24 }],
+      offset: 1600,
+    })
+
+    await scrollTo(driver, to('Target'), { direction: 'up', maxScrolls: 20 })
+
+    const later = drags.slice(1)
+    expect(later.length).toBeGreaterThan(1)
+    expect(later.flat().every(({ y }) => y >= FREE_TOP)).toBe(true)
+  })
+
+  it('needs few more drags than on a page with no header', async () => {
+    const options = { direction: 'up', maxScrolls: 40 } as const
+    const items = [{ label: 'Target', y: 900, height: 24 }]
+    const plain = page({ items, offset: 3400, header: null })
+    const covered = page({ items, offset: 3400 })
+
+    const { scrolls } = await scrollTo(plain.driver, to('Target'), options)
+    const result = await scrollTo(covered.driver, to('Target'), options)
+
+    expect(result.scrolls).toBeLessThanOrEqual(scrolls * 1.25)
+  })
+
+  it('finds an element of the header where a drag makes it stick', async () => {
+    const { driver } = page({ items: [], header: { y: 500, height: 128 } })
+
+    const { element, scrolls } = await scrollTo(driver, to('Search'), {
+      direction: 'down',
+      maxScrolls: 9,
+    })
+
+    expect(element.frame.y).toBeGreaterThanOrEqual(VIEW.y + 12)
+    expect(scrolls).toBeLessThanOrEqual(2)
+  })
+
+  it('takes the same drags as before on a page with no bar', async () => {
+    const { driver } = page({
+      items: [{ label: 'Target', y: 985, height: 24 }],
+      offset: 600,
+      header: null,
+      platform: 'android',
+    })
+
+    const { element, scrolls } = await scrollTo(driver, to('Target'), {
+      direction: 'down',
+      maxScrolls: 10,
+    })
+
+    expect(scrolls).toBe(1)
+    expect(element.frame.y).toBeCloseTo(215, 0)
+  })
+
+  it('says that the element stays under the header', async () => {
+    // The page is too short to bring it out: at the top, the header is over it.
+    const { driver } = page({
+      items: [{ label: 'Target', y: 80, height: 24 }],
+      header: { y: 64, height: 128 },
+      offset: 60,
+    })
+
+    await expect(
+      scrollTo(
+        driver,
+        { by: 'label', value: 'Target' },
+        { direction: 'up', maxScrolls: 5 },
+      ),
+    ).rejects.toMatchObject({
+      code: 'element_not_found',
+      message: expect.stringContaining('stays under a bar'),
+    })
+  })
+})
+
 describe("scrollTo on a web page under Safari's bars", () => {
   const SCREEN = { x: 0, y: 0, width: 402, height: 874 }
   const DISPLAY = {

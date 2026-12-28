@@ -177,6 +177,9 @@ gives the JSON shape, and what to do for each error code.
   [How loupe waits for each screen](https://github.com/rootnative/loupe/blob/main/docs/sweep.md#how-loupe-waits-for-each-screen).
 - On an iOS simulator, `pinch` and `drag --shot` give `unsupported`. See
   [The iOS simulator](https://github.com/rootnative/loupe/blob/main/docs/ios-simulator.md#known-limits).
+- `tap` by name doesn't see a sticky header that covers the element, and
+  neither does `scroll-to` when it makes no drag. The tree doesn't tell which
+  view is on top, so look at a `screenshot` when the app has such a header.
 - No rule finds a cut text: one that ends in "…" because of its
   `numberOfLines`, or one that its container clips. The tree gives the whole
   text, so look at the screenshot too, most of all at a large text size.

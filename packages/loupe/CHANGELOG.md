@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Fixed
+
+- `scroll-to` took an element as in view when a sticky header of its scroll view covered it, so a `tap` by name then touched the header. After a drag, loupe now finds a bar that stays at the edge while the content moves, and the element must show beside it. `scroll-to` drags on, or a short way back, until it does. When the bar still covers it at the end, the result is `element_not_found`. Only a drag shows such a bar: an element that is in the scroll view before the first drag still counts as in view.
+
 ## [0.1.2] - 2026-12-28
 
 ### Fixed

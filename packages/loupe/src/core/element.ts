@@ -238,6 +238,20 @@ export interface FoundElement {
   point: Point
 }
 
+/**
+ * A scroll view with bars over its content: each one keeps its place at an
+ * edge while the content moves, as a sticky header does (`coverOf`).
+ */
+export interface Cover {
+  view: UiNode
+  /** The bars, each a node inside `view`. */
+  bars: ReadonlySet<UiNode>
+  /** The part of the view on the screen. */
+  shown: Rect
+  /** The part of `shown` that no bar covers. */
+  free: Rect
+}
+
 interface OnScreen {
   node: UiNode
   /** The part of the node that shows. */
@@ -248,23 +262,34 @@ interface OnScreen {
  * Each match with a part that shows: on the screen, and inside each scroll
  * view around it. XCUITest gives the whole frame of a view that its scroll
  * view hides, also where a bar beside the scroll view is. uiautomator cuts
- * the frame itself.
+ * the frame itself. Neither tells what a bar of `cover` hides.
  */
 function onScreen(
   nodes: readonly UiNode[],
   selector: Selector,
   screen: Size | Rect,
+  cover?: Cover,
 ): OnScreen[] {
   const found: OnScreen[] = []
-  const walk = (list: readonly UiNode[], clip: Rect) => {
+  // `whole` is the clip with no bar over it: the bars themselves show there.
+  const walk = (list: readonly UiNode[], clip: Rect, whole: Rect) => {
     for (const node of list) {
-      const part = intersection(node.frame, clip)
+      const shows = cover?.bars.has(node) ? whole : clip
+      const part = intersection(node.frame, shows)
       if (part && matches(node, selector)) found.push({ node, part })
-      if (!node.scrollable) walk(node.children ?? [], clip)
-      else if (part) walk(node.children ?? [], part)
+      const children = node.children ?? []
+      if (!node.scrollable) {
+        walk(children, shows, whole)
+        continue
+      }
+      const inner = intersection(node.frame, whole)
+      if (!part || !inner) continue
+      const free = node === cover?.view ? intersection(part, cover.free) : part
+      walk(children, free ?? part, inner)
     }
   }
-  walk(nodes, areaRect(screen))
+  const area = areaRect(screen)
+  walk(nodes, area, area)
   return found
 }
 
@@ -293,14 +318,17 @@ function toElement({ type, text, label, hint, id, frame }: UiNode): Element {
 /**
  * Each element that the selector names and that shows at least in part, in
  * tree order. A rect for `screen` is the part of the screen to
- * look in (`areaRect`).
+ * look in (`areaRect`). What a bar of `cover` hides doesn't show.
  */
 export function elementsOnScreen(
   nodes: readonly UiNode[],
   selector: Selector,
   screen: Size | Rect,
+  cover?: Cover,
 ): Element[] {
-  return onScreen(nodes, selector, screen).map(({ node }) => toElement(node))
+  return onScreen(nodes, selector, screen, cover).map(({ node }) =>
+    toElement(node),
+  )
 }
 
 const TOUCH_ANOTHER_WAY = 'Touch one by its point, or by another selector.'
@@ -315,8 +343,11 @@ export function findElement(
   selector: Selector,
   screen: Size | Rect,
   whenAmbiguous = TOUCH_ANOTHER_WAY,
+  cover?: Cover,
 ): FoundElement {
-  return foundOf(findOnScreen(nodes, selector, screen, whenAmbiguous))
+  return foundOf(
+    findOnScreen(nodes, selector, screen, whenAmbiguous, { cover }),
+  )
 }
 
 function foundOf({ node, part }: OnScreen): FoundElement {
@@ -388,7 +419,11 @@ export function findAboveKeyboard(
   free: Size,
 ): FoundElement {
   const touch = (area: Size) =>
-    foundOf(findOnScreen(nodes, selector, area, TOUCH_ANOTHER_WAY, true))
+    foundOf(
+      findOnScreen(nodes, selector, area, TOUCH_ANOTHER_WAY, {
+        forTouch: true,
+      }),
+    )
   if (free.height >= screen.height) return touch(screen)
   try {
     return touch(free)
@@ -422,14 +457,14 @@ function findOnScreen(
   selector: Selector,
   screen: Size | Rect,
   whenAmbiguous: string,
-  forTouch = false,
+  { forTouch = false, cover }: { forTouch?: boolean; cover?: Cover } = {},
 ): OnScreen {
   const all = everyNode(nodes)
   if (!all.some((node) => matches(node, selector))) {
     throw notFound(all, selector)
   }
 
-  const visible = onScreen(nodes, selector, screen)
+  const visible = onScreen(nodes, selector, screen, cover)
   const [first] = visible
 
   if (!first) {

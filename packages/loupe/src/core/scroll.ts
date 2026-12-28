@@ -21,13 +21,26 @@ export function axisOf(direction: ScrollDirection): Axis {
   return direction === 'down' || direction === 'up' ? 'y' : 'x'
 }
 
+export function oppositeOf(direction: ScrollDirection): ScrollDirection {
+  switch (direction) {
+    case 'down':
+      return 'up'
+    case 'up':
+      return 'down'
+    case 'left':
+      return 'right'
+    case 'right':
+      return 'left'
+  }
+}
+
 /** The share of the scroll view that one scroll moves. */
 export const SCROLL_SHARE = 0.6
 
 /** The share of the last, short scroll that brings a cut element in. */
 export const NUDGE_SHARE = 0.3
 
-function everyNode(nodes: readonly UiNode[]): UiNode[] {
+export function everyNode(nodes: readonly UiNode[]): UiNode[] {
   return nodes.flatMap((node) => [node, ...everyNode(node.children ?? [])])
 }
 
@@ -39,7 +52,7 @@ function area({ width, height }: Rect): number {
  * The least part of a scroll view on the screen, along each axis, that
  * loupe drags, in dp (pt on iOS): less leaves no room for a drag.
  */
-const MIN_SHOWN = 40
+export const MIN_SHOWN = 40
 
 /** True for a scroll view with at least `MIN_SHOWN` on the screen. */
 function canDrag(node: UiNode, screen: Rect): boolean {
@@ -104,11 +117,11 @@ export function scrollViewFor(
 /** Two scroll views with edges this close are one place, in dp (pt on iOS). */
 const SAME_PLACE = 0.5
 
-function near(a: number, b: number): boolean {
+export function near(a: number, b: number): boolean {
   return Math.abs(a - b) <= SAME_PLACE
 }
 
-function isSameFrame(a: Rect, b: Rect): boolean {
+export function isSameFrame(a: Rect, b: Rect): boolean {
   return (
     near(a.x, b.x) &&
     near(a.y, b.y) &&
@@ -203,7 +216,10 @@ export function scrollersInside(
 }
 
 /** The start and the end of a rect along one axis. */
-function span({ x, y, width, height }: Rect, axis: Axis): [number, number] {
+export function span(
+  { x, y, width, height }: Rect,
+  axis: Axis,
+): [number, number] {
   return axis === 'x' ? [x, x + width] : [y, y + height]
 }
 
