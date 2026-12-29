@@ -131,7 +131,7 @@ export const checkCommand = defineCommand({
       .regex(/^[a-z-]+(,[a-z-]+)*$/, 'The rules are a comma list.')
       .optional()
       .describe(
-        `The rules to run, as a comma list. Each one by default: ${RULES.join(', ')} (mirrored only with --mirror-of).`,
+        `The rules to run, as a comma list. Each one by default: ${RULES.join(', ')} (mirrored only with --mirror-of). A text that the screen cuts with a "…" gives a finding only when you name truncated here, else a warning.`,
       ),
     centred: centredField('text (the whole text)'),
     centredLabel: centredField('accessibility label'),
@@ -152,6 +152,7 @@ export const checkCommand = defineCommand({
       input.rules === undefined
         ? RULES.filter((rule) => rule !== 'mirrored' || input.mirrorOf)
         : rulesOf(input.rules)
+    const failTruncated = input.rules !== undefined
     const centred: Selector[] = [
       ...(input.centred ?? []).map((value) => ({ by: 'text' as const, value })),
       ...(input.centredLabel ?? []).map((value) => ({
@@ -188,6 +189,7 @@ export const checkCommand = defineCommand({
       const { check } = await checkAndroidUi(target, input.app, ui, names, {
         centred,
         mirrorOf,
+        failTruncated,
       })
       return check
     }
@@ -203,6 +205,7 @@ export const checkCommand = defineCommand({
       const { check } = await checkIosUi(runner, target, app, ui, names, {
         centred,
         mirrorOf,
+        failTruncated,
       })
       return check
     })

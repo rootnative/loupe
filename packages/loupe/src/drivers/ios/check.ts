@@ -1,5 +1,6 @@
 import {
   type CheckOptions,
+  IMAGE_RULES,
   RULE_CHECKS,
   type RuleName,
   type RuleResult,
@@ -49,8 +50,8 @@ function noInsetRule(target: IosTarget, ui: IosUi, why: string): RuleResult {
 /**
  * Runs the rules on a screen that `readIosUi` gave. The safe area comes
  * from the probe; with none, the inset rule doesn't run (`safeAreaSource:
- * "none"`), and the others take no insets. A screenshot comes when the
- * `centred` rule runs or `shot` asks for one; it must have the size of the
+ * "none"`), and the others take no insets. A screenshot comes when a rule
+ * of `IMAGE_RULES` runs or `shot` asks for one; it must have the size of the
  * tree's screen, else `not_idle`.
  */
 export async function checkIosUi(
@@ -82,7 +83,7 @@ export async function checkIosUi(
 
   let png: Buffer | undefined
   let image: Image | undefined
-  if (shot || names.includes('centred')) {
+  if (shot || names.some((name) => IMAGE_RULES.has(name))) {
     png = (await captureIos(runner, target, app)).png
     image = decodeCapture(png)
     const { pixels } = ui.display

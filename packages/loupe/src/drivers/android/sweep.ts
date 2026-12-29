@@ -1,4 +1,4 @@
-import { type RuleName } from '../../core/check'
+import { type CheckOptions, type RuleName } from '../../core/check'
 import { restartInDirection } from '../../core/direction'
 import { type Orientation } from '../../core/display'
 import { LoupeError } from '../../core/errors'
@@ -87,9 +87,10 @@ export function androidSweepDriver(
   rules: readonly RuleName[],
   {
     waitTimeout,
+    failTruncated,
     rotateTimeout = 5000,
     coldTimeout = RESTART_TIMEOUT,
-  }: SweepTiming,
+  }: SweepTiming & Pick<CheckOptions, 'failTruncated'>,
   metro?: SweepMetro,
   port = DEFAULT_PORT,
 ): SweepDriver {
@@ -239,7 +240,7 @@ export function androidSweepDriver(
         target,
         app,
         rules,
-        {},
+        { failTruncated },
         true,
       )
       if (!png)

@@ -93,3 +93,19 @@ loupe compares the elements that have the same id, label or text on both
 screens, once on each. With no such element, the rule doesn't run, and the
 check fails (`ran: false`). This happens when the two directions show two
 languages: give the elements a `testID`.
+
+## `truncated`
+
+The screen cuts a text and ends it in "…", because of its `numberOfLines`,
+or of `text-overflow` on the web. The tree gives the whole text, so loupe
+finds the "…" in a screenshot.
+
+- By default, this gives a warning with each cut text and the place of its
+  "…", and the rule passes: an app can cut a text on purpose, for example in
+  a card. A sweep puts the warning in its report.
+- To make each one a finding, name the rule: `--rules truncated`, or add it
+  to your list of rules.
+- A text that has "…" or "..." itself doesn't count, and neither does an
+  image.
+- loupe misses a text that is cut with no "…" (`ellipsizeMode="clip"`), one
+  that its container clips, and some over a photo or in very small type.

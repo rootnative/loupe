@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Added
+
+- The rule `truncated`, in `check` and `sweep`: a text that the screen cuts with a "…", because of its `numberOfLines` or of `text-overflow` on the web. The tree gives the whole text, so loupe finds the "…" in the screenshot, with no probe. By default the rule passes and gives a warning with each cut text, because an app can cut a text on purpose. Name it in `--rules` to make each one a finding.
+
 ### Fixed
 
 - `tap`, `double-tap`, `hold` and `pinch` by name touched a sticky header when it covered the element, with no error. They now touch the part of the element that shows beside the header. When the header covers all of it, or leaves less than 8 dp, they give `element_not_found` and touch nothing: run `scroll-to`, then try again. loupe knows the header by its shape in one reading: a wide view with named content, at one edge of the scroll view, that takes at most half of it. When a screenshot shows the element, touch it by its point.

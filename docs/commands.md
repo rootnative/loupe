@@ -134,7 +134,7 @@ loupe check [options]
 
 | Option | Description |
 | --- | --- |
-| `--rules <string>` | The rules to run, as a comma list. Each one by default: inset, overflow, centred, touch-target, mirrored (mirrored only with --mirror-of). |
+| `--rules <string>` | The rules to run, as a comma list. Each one by default: inset, overflow, centred, touch-target, mirrored, truncated (mirrored only with --mirror-of). A text that the screen cuts with a "…" gives a finding only when you name truncated here, else a warning. |
 | `--centred <string>` | For the centred rule: the element with this text (the whole text) must be at the centre of its container, whatever sits beside it. Give it once for each element. (can repeat) |
 | `--centred-label <string>` | For the centred rule: the element with this accessibility label must be at the centre of its container, whatever sits beside it. Give it once for each element. (can repeat) |
 | `--centred-id <string>` | For the centred rule: the element with this id must be at the centre of its container, whatever sits beside it. Give it once for each element. (can repeat) |
@@ -777,7 +777,7 @@ loupe sweep [options]
 | `--url <string>` | A link to open and check: a deep link or a web page. Give it once for each screen. (required, can repeat) |
 | `--orientation <string>` | The orientations to check, as a comma list of portrait, landscape-left, portrait-upside-down, landscape-right. Left out: only the one that the device has, and loupe turns nothing. |
 | `--theme <string>` | The themes to check, as a comma list of light, dark. Left out: only the one that the device has, and loupe sets nothing. |
-| `--rules <string>` | The rules to run on each screen, as a comma list. Each one by default: inset, overflow, centred, touch-target. |
+| `--rules <string>` | The rules to run on each screen, as a comma list. Each one by default: inset, overflow, centred, touch-target, truncated. A text that the screen cuts with a "…" gives a finding only when you name truncated here, else a warning in the report. |
 | `--out <string>` | The folder for report.json, the screenshots (\<variant>/\<number>.png) and the contact sheets (\<variant>.png). Files that are there are replaced. (default: "loupe-sweep") |
 | `--scroll` | Also scroll each screen down once, by 60 % of its largest vertical scroll view, and check it again: \<variant>/\<number>-scrolled.png and \<variant>-scrolled.png. Then loupe scrolls back to the top. |
 | `--direction <string>` | The layout directions to check, as a comma list of ltr, rtl. It needs app. For an app in Expo Go (app host.exp.exponent, or host.exp.Exponent on iOS), loupe sets each one in app.json as expo-rtl does, opens the app again, and puts app.json back at the end. For another app, loupe sets React Native's forceRTL flag as rtl does, starts the app again, and removes the flag at the end; on Android that needs a debug build. Left out: only the direction that the app has. |

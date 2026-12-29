@@ -1,4 +1,4 @@
-import { type RuleName } from '../../core/check'
+import { type CheckOptions, type RuleName } from '../../core/check'
 import { type CommandContext } from '../../core/context'
 import { restartInDirection } from '../../core/direction'
 import { LoupeError } from '../../core/errors'
@@ -112,10 +112,11 @@ export function iosSweepDriver(
   rules: readonly RuleName[],
   {
     waitTimeout,
+    failTruncated,
     rotateTimeout = 5000,
     coldTimeout = RESTART_TIMEOUT,
     resendAfter = RESEND_AFTER_MS,
-  }: IosSweepTiming,
+  }: IosSweepTiming & Pick<CheckOptions, 'failTruncated'>,
   metro?: SweepMetro,
 ): SweepDriver {
   let lastUrl: string | undefined
@@ -308,7 +309,7 @@ export function iosSweepDriver(
         target,
         app,
         rules,
-        {},
+        { failTruncated },
         true,
       )
       if (!png) {

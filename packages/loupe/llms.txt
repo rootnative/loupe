@@ -32,13 +32,14 @@ loupe works with React Native apps in Expo Go, in a development build, and React
 
 ## What loupe finds
 
-`check` and `sweep` run five rules. Each finding gives the element and its numbers in dp.
+`check` and `sweep` run six rules. Each finding gives the element and its numbers in dp.
 
 - [`inset`](https://github.com/rootnative/loupe/blob/main/docs/rules.md#inset): an element under a system bar or the cutout, or outside the safe area.
 - [`overflow`](https://github.com/rootnative/loupe/blob/main/docs/rules.md#overflow): an element that a screen edge cuts.
 - [`centred`](https://github.com/rootnative/loupe/blob/main/docs/rules.md#centred): a text between two elements, off the centre of its container.
 - [`touch-target`](https://github.com/rootnative/loupe/blob/main/docs/rules.md#touch-target): an element too small to touch.
 - [`mirrored`](https://github.com/rootnative/loupe/blob/main/docs/rules.md#mirrored): in RTL, an element on the side where LTR puts it.
+- [`truncated`](https://github.com/rootnative/loupe/blob/main/docs/rules.md#truncated): a text that the screen cuts with a "…". It's a warning, or a finding when you name the rule in `--rules`.
 
 ## Commands
 

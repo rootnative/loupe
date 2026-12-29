@@ -1,5 +1,6 @@
 import {
   type CheckOptions,
+  IMAGE_RULES,
   RULE_CHECKS,
   type RuleName,
   type ScreenCheck,
@@ -33,7 +34,7 @@ export interface CheckedAndroid {
 
 /**
  * Runs the rules on a screen that `readAndroidUi` gave: the insets, then a
- * screenshot when the `centred` rule runs or `shot` asks for one. The
+ * screenshot when a rule of `IMAGE_RULES` runs or `shot` asks for one. The
  * screenshot must have the size of the tree's screen, else `not_idle`.
  */
 export async function checkAndroidUi(
@@ -48,7 +49,7 @@ export async function checkAndroidUi(
   const insets = await insetsOfUi(target, ui)
   let png: Buffer | undefined
   let image: Image | undefined
-  if (shot || names.includes('centred')) {
+  if (shot || names.some((name) => IMAGE_RULES.has(name))) {
     png = (await captureAndroid(target, app)).png
     image = decodeCapture(png)
     const { pixels } = ui.display

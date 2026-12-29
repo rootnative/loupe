@@ -8,6 +8,7 @@ import { encodePng } from '../core/png'
 import { SEE_THROUGH_WARNING } from '../drivers/android/check'
 import { FULL_SCREEN_KEYBOARD_WARNING } from '../drivers/android/keyboard'
 import { runCommand } from '../core/run-command'
+import { withCutText } from '../testing/cut-text'
 import { byCommand, fakeContext, type FakeRun } from '../testing/fake-exec'
 import {
   chromeDisplays,
@@ -248,7 +249,7 @@ describe('check', () => {
     expect(shown.warnings).not.toContain(FULL_SCREEN_KEYBOARD_WARNING)
   })
 
-  it('reads the screen once, and takes a screenshot only for centred', async () => {
+  it('reads the screen once, and takes a screenshot only for centred and truncated', async () => {
     const all = pattern(36, 'ltr/rotation-1', 'inset-fixed')
     const some = pattern(36, 'ltr/rotation-1', 'inset-fixed')
 
@@ -279,6 +280,32 @@ describe('check', () => {
     })
   })
 
+  it('warns of a cut text, and fails for it only when the caller names the rule', async () => {
+    const shot = recorded('api-36/check/ltr/rotation-1/inset-fixed.png')
+    const cut = {
+      stdout: withCutText(
+        Buffer.from(shot.stdout ?? ''),
+        [1106, 514, 1294, 565],
+      ),
+    }
+    const screen = () =>
+      pattern(36, 'ltr/rotation-1', 'inset-fixed', cut).context
+
+    const usual = await checked(screen())
+    const named = await checked(screen(), { rules: 'truncated' })
+
+    expect(usual.passed).toBe(true)
+    expect(usual.results.at(-1)).toMatchObject({
+      rule: 'truncated',
+      findings: [],
+      warnings: [expect.stringContaining('"inset · fixed" at (433.52, ')],
+    })
+    expect(named.passed).toBe(false)
+    expect(named.results).toMatchObject([
+      { rule: 'truncated', findings: [{ element: { text: 'inset · fixed' } }] },
+    ])
+  })
+
   it('prints each rule and each finding, and exits 1 when one fails', async () => {
     const { context } = pattern(36, 'ltr/rotation-1', 'sheet-defect')
     const out: string[] = []
@@ -296,6 +323,7 @@ describe('check', () => {
       expect.stringMatching(/^overflow: pass \(\d+ elements\)$/),
       'centred: pass (0 elements)',
       expect.stringMatching(/^touch-target: pass \(\d+ elements\)$/),
+      expect.stringMatching(/^truncated: pass \(\d+ elements\)$/),
     ])
   })
 
@@ -526,6 +554,7 @@ describe('check --mirror-of', () => {
       'centred',
       'touch-target',
       'mirrored',
+      'truncated',
     ])
   })
 

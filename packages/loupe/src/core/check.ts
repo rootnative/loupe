@@ -8,6 +8,7 @@ import {
   type Selector,
 } from './element'
 import { LoupeError } from './errors'
+import { ellipsesIn } from './ellipsis'
 import { type ColumnSpan, inkColumns } from './ink'
 import { EDGES, type Edge, type InsetsReading } from './insets'
 import { type Image, type PixelRect } from './png'
@@ -46,9 +47,16 @@ export const RULES = [
   'centred',
   'touch-target',
   'mirrored',
+  'truncated',
 ] as const
 
 export type RuleName = (typeof RULES)[number]
+
+/** The rules that look at a screenshot. */
+export const IMAGE_RULES: ReadonlySet<RuleName> = new Set([
+  'centred',
+  'truncated',
+])
 
 /** The smallest touch target: 48 × 48 dp on Android, 44 × 44 pt on iOS. */
 export const MIN_TOUCH_TARGET: Readonly<Record<Platform, number>> = {
@@ -141,7 +149,7 @@ export const ruleResultSchema = z.object({
     .array(z.string())
     .optional()
     .describe(
-      'Notes that are no finding: an element that you named but the rule could not check, a touch target that a hitSlop can make whole, an element in a turned view, whose frame is only the box around it, or a probe that stopped at its limit of views.',
+      'Notes that are no finding: an element that you named but the rule could not check, a touch target that a hitSlop can make whole, an element in a turned view, whose frame is only the box around it, a probe that stopped at its limit of views, or the texts that the screen cuts with a "…", which are findings only when you name the truncated rule.',
     ),
 })
 
@@ -200,6 +208,7 @@ export interface CheckedScreen extends ScreenTree {
   /**
    * A screenshot of the same screen, in px. `centred` finds the ink of a
    * text in it; with no image, it takes the whole frame as the ink.
+   * `truncated` finds the "…" of a cut text in it.
    */
   image?: Image
   /** The views with a hitSlop, from the probe. The tree doesn't show it. */
@@ -234,6 +243,11 @@ export interface CheckOptions {
   centred?: readonly Selector[]
   /** The same screen in the other layout direction (`mirrored`). */
   mirrorOf?: ScreenTree
+  /**
+   * True when the caller names `truncated`: then each cut text is a finding.
+   * Else it's a warning, because an app can cut a text on purpose.
+   */
+  failTruncated?: boolean
 }
 
 /** One node, with what the rules need to know about where it sits. */
@@ -1675,6 +1689,92 @@ export function checkMirrored(
   }
 }
 
+/** A text that itself has the dots, such as "Loading…". */
+const OWN_DOTS = /…|⋯|\.\.\./
+
+/** The most cut texts that the warning names. */
+const CUT_NAMES = 5
+
+/**
+ * The texts that the screen cuts: the tree gives the whole text, and the
+ * screenshot shows a "…" in it (`numberOfLines`, or `text-overflow` on the
+ * web). A "…" belongs to the smallest element that holds it: the frame of a
+ * card shows the "…" of each text in it, and on iOS the tree can have the
+ * button of the card beside its texts.
+ */
+export function checkTruncated(
+  screen: CheckedScreen,
+  { failTruncated = false }: CheckOptions = {},
+): RuleResult {
+  const { image } = screen
+  if (!image) {
+    return {
+      rule: 'truncated',
+      passed: false,
+      ran: false,
+      checked: 0,
+      findings: [],
+      warnings: [
+        "The truncated rule didn't run: it finds a cut text in a screenshot, and there is none.",
+      ],
+    }
+  }
+  const { scale } = screen.display
+  const wordsOf = (node: UiNode) => node.text || node.label || node.hint
+  const named = place(screen).flatMap(({ node, shown }) => {
+    const words = wordsOf(node)
+    return shown &&
+      words &&
+      !/image/i.test(node.type) &&
+      !everyNode(node.children ?? []).some(wordsOf)
+      ? [{ node, shown, hasDots: OWN_DOTS.test(words) }]
+      : []
+  })
+  const checked = named.filter(({ hasDots }) => !hasDots)
+  const areaOf = ({ width, height }: Rect) => width * height
+  const cut = checked.flatMap(({ node, shown }) => {
+    const [dots] = ellipsesIn(image, toPixelRect(shown, scale), scale)
+      .map((rect) => ({
+        x: rect.x / scale,
+        y: rect.y / scale,
+        width: rect.width / scale,
+        height: rect.height / scale,
+      }))
+      .filter(
+        (rect) =>
+          !named.some(
+            (other) =>
+              areaOf(other.shown) < areaOf(shown) &&
+              containsRect(other.shown, rect, tolerance(screen)),
+          ),
+      )
+    return dots ? [{ node, x: round2(dots.x), y: round2(dots.y) }] : []
+  })
+  const findings = cut.map(({ node, x, y }) => ({
+    element: toElement(node),
+    message: `${name(node)} is cut: the screen shows it with a "…" at (${x}, ${y}).`,
+    details: { x, y },
+  }))
+  const names = cut
+    .slice(0, CUT_NAMES)
+    .map(({ node, x, y }) => `${name(node)} at (${x}, ${y})`)
+  const more =
+    cut.length > CUT_NAMES ? `; and ${cut.length - CUT_NAMES} more` : ''
+  return {
+    rule: 'truncated',
+    passed: !failTruncated || findings.length === 0,
+    checked: checked.length,
+    findings: failTruncated ? findings : [],
+    ...(cut.length > 0 && !failTruncated
+      ? {
+          warnings: [
+            `The screen cuts ${cut.length === 1 ? 'a text' : `${cut.length} texts`} with a "…": ${names.join('; ')}${more}. An app can do that on purpose, so it's no finding. To make it one, name truncated in rules.`,
+          ],
+        }
+      : {}),
+  }
+}
+
 export const RULE_CHECKS: Record<
   RuleName,
   (screen: CheckedScreen, options?: CheckOptions) => RuleResult
@@ -1684,6 +1784,7 @@ export const RULE_CHECKS: Record<
   centred: checkCentred,
   'touch-target': checkTouchTarget,
   mirrored: checkMirrored,
+  truncated: checkTruncated,
 }
 
 /** The rules of a comma list, such as "inset,overflow". */

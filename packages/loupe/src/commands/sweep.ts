@@ -186,7 +186,7 @@ export const sweepCommand = defineCommand({
       .regex(LIST, 'The rules are a comma list.')
       .optional()
       .describe(
-        `The rules to run on each screen, as a comma list. Each one by default: ${SWEEP_RULES.join(', ')}.`,
+        `The rules to run on each screen, as a comma list. Each one by default: ${SWEEP_RULES.join(', ')}. A text that the screen cuts with a "…" gives a finding only when you name truncated here, else a warning in the report.`,
       ),
     out: z
       .string()
@@ -339,7 +339,7 @@ export const sweepCommand = defineCommand({
             target,
             app,
             rules,
-            { waitTimeout },
+            { waitTimeout, failTruncated: input.rules !== undefined },
             metro,
           ),
           sweepInput,
@@ -354,7 +354,7 @@ export const sweepCommand = defineCommand({
           target,
           input.app,
           rules,
-          { waitTimeout },
+          { waitTimeout, failTruncated: input.rules !== undefined },
           metro,
           port,
         ),

@@ -159,6 +159,8 @@ directions.
 - `centred`: a text between two elements, off the centre of its container.
 - `touch-target`: an element too small to touch.
 - `mirrored`: in RTL, an element on the side where LTR puts it.
+- `truncated`: a text that the screen cuts with a "…". It's a warning, or a
+  finding when you name the rule.
 
 Each finding gives the element and its numbers in dp.
 [The rules](https://github.com/rootnative/loupe/blob/main/docs/rules.md)
@@ -182,9 +184,9 @@ gives the JSON shape, and what to do for each error code.
   edge of the scroll view. It misses a header that sits outside the scroll
   view, and one that has only a single text and no view around it. Look at a
   `screenshot` when the app has such a header.
-- No rule finds a cut text: one that ends in "…" because of its
-  `numberOfLines`, or one that its container clips. The tree gives the whole
-  text, so look at the screenshot too, most of all at a large text size.
+- No rule finds a text that its container clips, or that is cut with no "…".
+  The tree gives the whole text, so look at the screenshot too, most of all
+  at a large text size.
 - On iOS, `inset` fails keys of the system keyboard, such as Emoji and
   Dictate. While the keyboard shows, leave `inset` out with `--rules`.
 - On Android, `inset` fails the surface of an open drawer that fills the

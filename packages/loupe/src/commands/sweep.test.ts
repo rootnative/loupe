@@ -7,6 +7,7 @@ import { pngSize } from '../core/png'
 import { runCommand } from '../core/run-command'
 import { sweepReportSchema } from '../core/sweep'
 import { RECORD_PATH } from '../expo/app-config'
+import { withCutText } from '../testing/cut-text'
 import { byCommand, fakeContext } from '../testing/fake-exec'
 import { fakeFetch } from '../testing/fake-fetch'
 import {
@@ -42,6 +43,8 @@ interface Slow {
   lag?: number
   /** The probe gives no route. */
   noRoute?: boolean
+  /** The screenshots show the text "overflow · fixed" with a "…". */
+  cutText?: boolean
 }
 
 /**
@@ -50,7 +53,7 @@ interface Slow {
  * so the screen keeps still. Before the first link, the app is open on
  * `/centred/fixed`.
  */
-function emulator({ lag = 0, noRoute = false }: Slow = {}) {
+function emulator({ lag = 0, noRoute = false, cutText = false }: Slow = {}) {
   let shown = 'centred-fixed'
   let before = shown
   let lagging = 0
@@ -87,7 +90,15 @@ function emulator({ lag = 0, noRoute = false }: Slow = {}) {
       return { ...dump, stdout: text.replace(/,"route":"[^"]*"/, '') }
     }
     if (args === 'exec-out screencap -p') {
-      return recorded(`${STEP}/${screen()}.png`)
+      const shot = recorded(`${STEP}/${screen()}.png`)
+      return cutText
+        ? {
+            stdout: withCutText(
+              Buffer.from(shot.stdout ?? ''),
+              [415, 1174, 665, 1225],
+            ),
+          }
+        : shot
     }
     return fixed(call)
   })
@@ -296,6 +307,20 @@ describe('sweep', { timeout: 30_000 }, () => {
         ],
       }),
     ])
+  })
+
+  it('fails a cut text only when the rules name it', async () => {
+    const sweepOf = (folder: string, rules?: string) =>
+      swept(
+        { url: [link('overflow/fixed')], rules, out: path.join(out, folder) },
+        { cutText: true },
+      )
+
+    const usual = await sweepOf('cut-usual')
+    const named = await sweepOf('cut-named', 'overflow,truncated')
+
+    expect(usual.data).toMatchObject({ passed: true, warned: [] })
+    expect(named.data.failures).toMatchObject([{ rules: ['truncated'] }])
   })
 
   it('runs only the rules of the list', async () => {

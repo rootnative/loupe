@@ -2222,7 +2222,7 @@ try {
     'check runs the rules on Safari, and fails inset, which needs a probe',
     checked.ok &&
       checked.data.safeAreaSource === 'none' &&
-      checked.data.results.length === 4 &&
+      checked.data.results.length === 5 &&
       checked.data.passed === false &&
       inset?.ran === false &&
       inset.checked === 0 &&

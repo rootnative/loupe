@@ -73,6 +73,7 @@ describe('rulesOf', () => {
       'centred',
       'touch-target',
       'mirrored',
+      'truncated',
     ])
     expect(rulesOf('touch-target, inset,inset')).toEqual([
       'touch-target',
