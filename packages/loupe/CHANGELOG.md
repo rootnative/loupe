@@ -12,7 +12,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 - `scroll-to` dragged to the end for a `text` that only a label has, such as the text of a button on iOS, and its error named no close element. The error now lists the close ones, as the one of `tap` does. On Android, it also names such a label that a drag took off the screen.
 - iOS: in both cases, `scroll-to` now fails with no more drags when the tree has the rest of the scroll view. In a virtual list that didn't render each row yet, in a native list and on a web page, it still drags to the end first.
 - The close ones in an `element_not_found` start with the elements that have exactly the name.
-- `tap`, `double-tap` and `hold` by name: when the wait after the touch ran out, the error said only that the touch ran, also when nothing on the screen changed. It now says when the tree is the same as before the touch, and to touch another part of the element by its point. An example is the file picker of iOS, where a tap on the name of a file did nothing, and a tap on its icon picked the file.
+- `tap`, `double-tap` and `hold` by name: when the wait after the touch ran out, the error said only that the touch ran, also when nothing on the screen changed. It now says when the tree is the same as before the touch, and to touch another part of the element by its point.
+- iOS: a `tap` by name on a file or a folder in the icon view of the file picker did nothing, with no error, because only the icon takes the tap there. `tap`, `double-tap` and `hold` by name now go to the icon. In the Files app itself, they still go to the name, where a tap can start a rename.
 
 ## [0.1.3] - 2026-12-29
 

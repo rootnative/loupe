@@ -13,6 +13,7 @@ import { type WaitInput, type Waited } from '../../core/wait'
 import { aimOnPage, selectorNodes } from '../../core/web'
 import { type IosTarget } from '../select'
 import { readIosDisplay, requireIosApp } from './display'
+import { aimAtFileIcon } from './file-grid'
 import { withKeyboardWarningIos } from './keyboard'
 import { withRunner } from './runner'
 import {
@@ -47,7 +48,8 @@ export async function aimIos(
     free,
     likelyCovers(nodes, ui.display.size, 'ios'),
   )
-  return { ...aimOnPage(ui, found, browser), tree: ui.nodes }
+  const aim = aimAtFileIcon(ui.nodes, aimOnPage(ui, found, browser), app)
+  return { ...aim, tree: ui.nodes }
 }
 
 /**

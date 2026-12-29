@@ -364,6 +364,38 @@ describe('aimIos', () => {
     })
   })
 
+  it('aims at the icon of a file in the file picker', async () => {
+    const node = (
+      type: string,
+      [x, y, width, height]: [number, number, number, number],
+      rest: object = {},
+    ) => ({ type, frame: { x, y, width, height }, ...rest })
+    const cell = node('cell', [140, 190, 122, 206], {
+      children: [
+        node('image', [170, 194, 63, 84]),
+        node('staticText', [143, 285, 116, 23], { label: 'notes' }),
+      ],
+    })
+    const files = node('collectionView', [0, 72, 402, 802], {
+      identifier: 'File View',
+      children: [cell],
+    })
+    const { runner } = fakeRunner({
+      display: PORTRAIT,
+      tree: {
+        tree: node('application', [0, 0, 402, 874], {
+          children: [node('window', [0, 0, 402, 874], { children: [files] })],
+        }),
+      },
+    })
+
+    expect(
+      await aimIos(runner, TARGET, EXPO_GO, {
+        selector: { by: 'text', value: 'notes' },
+      }),
+    ).toMatchObject({ element: { text: 'notes' }, point: { x: 201.5, y: 236 } })
+  })
+
   it('aims at an element by its testID', async () => {
     const { runner } = fakeRunner({
       display: PORTRAIT,

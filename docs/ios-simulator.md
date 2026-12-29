@@ -76,3 +76,6 @@ iOS gives loupe no safe area, so loupe reads it from the
 - `dismiss` closes an alert of iOS or of the app, the share sheet, Safari's
   search intro, and the app's own menu or sheet. It doesn't close the
   keyboard: iOS can't hide it with a key.
+- In the icon view of the file picker, only the icon of a file takes a tap,
+  not its name. So a `tap` by name goes to the icon there. A `tap` by point
+  goes where you send it.
