@@ -893,3 +893,251 @@ describe("scrollTo on a web page under Safari's bars", () => {
     expect(drags).toEqual([])
   })
 })
+
+describe("scrollTo for an element that the direction can't show", () => {
+  const DISPLAY = {
+    orientation: 'portrait' as const,
+    size: { width: 400, height: 800 },
+    pixels: { width: 1200, height: 2400 },
+    scale: 3,
+  }
+  const VIEW = { x: 0, y: 100, width: 400, height: 600 }
+  const LENGTH = 3000
+  const MOST = LENGTH - VIEW.height
+
+  interface Item {
+    text?: string
+    label?: string
+    at: number
+    /** In the tree wherever the list is, as the footer of a virtual list. */
+    always?: boolean
+  }
+
+  /** A row of text each 100 pt, so the page has no empty stretch. */
+  const ROWS: Item[] = Array.from({ length: 30 }, (_, index) => ({
+    text: `Row ${index}`,
+    at: index * 100,
+  }))
+
+  /**
+   * A page of 3000 pt, scrolled by `start`. `ahead` is how far past the
+   * screen the tree has the items: a virtual list renders only the near ones,
+   * and uiautomator gives only the ones that show.
+   */
+  function page(
+    items: readonly Item[],
+    {
+      start = 0,
+      ahead = LENGTH,
+      platform = 'ios',
+      type = platform === 'ios' ? 'scrollView' : 'android.widget.ScrollView',
+    }: {
+      start?: number
+      ahead?: number
+      platform?: 'ios' | 'android'
+      type?: string
+    } = {},
+  ) {
+    let at = start
+    const made = { drags: 0 }
+    const driver: ScrollToDriver = {
+      platform,
+      read: async () => ({
+        nodes: [
+          {
+            type,
+            frame: VIEW,
+            scrollable: true as const,
+            children: [
+              {
+                type: 'other',
+                frame:
+                  platform === 'ios'
+                    ? { ...VIEW, y: VIEW.y - at, height: LENGTH }
+                    : VIEW,
+                children: items
+                  .filter(
+                    (item) =>
+                      item.always ||
+                      (item.at < at + VIEW.height + ahead &&
+                        item.at + 40 > at - ahead),
+                  )
+                  .map((item) => ({
+                    type: item.text ? 'staticText' : 'button',
+                    text: item.text,
+                    label: item.label,
+                    frame: {
+                      x: 16,
+                      y: VIEW.y + item.at - at,
+                      width: 200,
+                      height: 40,
+                    },
+                  })),
+              },
+            ],
+          },
+        ],
+        display: DISPLAY,
+      }),
+      drag: async (from, to) => {
+        made.drags += 1
+        at = Math.min(MOST, Math.max(0, at + from.y - to.y))
+      },
+    }
+    return { driver, made }
+  }
+  const down = { direction: 'down', maxScrolls: 20 } as const
+
+  it.each([
+    ['down', 'above', 'up', 100, 1000, -800],
+    ['up', 'below', 'down', 2500, 1000, 1600],
+  ] as const)(
+    'drags nothing %s for an element %s the screen, and names the direction %s',
+    async (direction, side, way, at, start, y) => {
+      const { driver, made } = page([...ROWS, { label: 'Units', at }], {
+        start,
+      })
+
+      await expect(
+        scrollTo(
+          driver,
+          { by: 'label', value: 'Units' },
+          { ...down, direction },
+        ),
+      ).rejects.toMatchObject({
+        code: 'element_not_found',
+        message: `The element with the label "Units" is at (16, ${y}) 200 × 40, ${side} the part that its scroll view shows. Give direction ${way} to reach it.`,
+      })
+      expect(made.drags).toBe(0)
+    },
+  )
+
+  it('names the nearest of the elements that it is past', async () => {
+    const { driver } = page(
+      [...ROWS, { label: 'Edit', at: 100 }, { label: 'Edit', at: 800 }],
+      { start: 1000 },
+    )
+
+    await expect(
+      scrollTo(driver, { by: 'label', value: 'Edit' }, down),
+    ).rejects.toMatchObject({
+      message: expect.stringContaining('is at (16, -100) 200 × 40, above'),
+    })
+  })
+
+  it('drags nothing for a text that only a label has', async () => {
+    const { driver, made } = page([...ROWS, { label: 'All', at: 200 }])
+
+    await expect(
+      scrollTo(driver, { by: 'text', value: 'All' }, down),
+    ).rejects.toMatchObject({
+      code: 'element_not_found',
+      message:
+        'No element has the text "All", and the tree has the rest of the scroll view too, so a scroll down can\'t show one. Close ones: label "All" at (16, 300) 200 × 40.',
+    })
+    expect(made.drags).toBe(0)
+  })
+
+  it('drags on for a text that a virtual list renders later, with a label of the same name', async () => {
+    const { driver } = page(
+      [...ROWS, { label: 'Dairy', at: 0 }, { text: 'Dairy', at: 2000 }],
+      { ahead: 250 },
+    )
+
+    const result = await scrollTo(driver, { by: 'text', value: 'Dairy' }, down)
+
+    expect(result.element.text).toBe('Dairy')
+  })
+
+  it('drags on when a virtual list has its footer in the tree, but not the rows before it', async () => {
+    const { driver } = page(
+      [
+        ...ROWS,
+        { label: 'Dairy', at: 0 },
+        { text: 'Dairy', at: 2000 },
+        { text: 'The end', at: 2950, always: true },
+      ],
+      { ahead: 250 },
+    )
+
+    const result = await scrollTo(driver, { by: 'text', value: 'Dairy' }, down)
+
+    expect(result.element.text).toBe('Dairy')
+  })
+
+  it('drags on for the next one of a virtual list, with one above the screen', async () => {
+    const { driver } = page(
+      [...ROWS, { label: 'Edit', at: 800 }, { label: 'Edit', at: 2400 }],
+      { start: 1000, ahead: 250 },
+    )
+
+    const result = await scrollTo(driver, { by: 'label', value: 'Edit' }, down)
+
+    expect(result.scrolls).toBeGreaterThan(0)
+  })
+
+  it.each(['collectionView', 'webView'])(
+    'drags to the end of a %s, whose tree can lack the rest, and then says where the element is',
+    async (type) => {
+      const { driver, made } = page([...ROWS, { label: 'Units', at: 1100 }], {
+        start: 1200,
+        type,
+      })
+
+      await expect(
+        scrollTo(driver, { by: 'label', value: 'Units' }, down),
+      ).rejects.toMatchObject({
+        code: 'element_not_found',
+        message:
+          'The element with the label "Units" didn\'t show: the scroll view stopped moving after 5 drags down. It is at (16, -1200) 200 × 40, above the part that its scroll view shows. Give direction up to reach it.',
+      })
+      expect(made.drags).toBe(5)
+    },
+  )
+
+  it('names the direction, not a higher max-scrolls, when the drags run out', async () => {
+    const { driver } = page([...ROWS, { label: 'Units', at: 100 }], {
+      start: 1000,
+      type: 'collectionView',
+    })
+
+    await expect(
+      scrollTo(
+        driver,
+        { by: 'label', value: 'Units' },
+        { ...down, maxScrolls: 1 },
+      ),
+    ).rejects.toMatchObject({
+      message:
+        'The element with the label "Units" didn\'t show after 1 drag down. It is at (16, -1160) 200 × 40, above the part that its scroll view shows. Give direction up to reach it.',
+    })
+  })
+
+  it('names the close ones at the end: a label that holds the text', async () => {
+    const { driver } = page([
+      ...ROWS,
+      { label: ', Password generator, Strong passwords, ', at: 2900 },
+    ])
+
+    await expect(
+      scrollTo(driver, { by: 'text', value: 'Password generator' }, down),
+    ).rejects.toMatchObject({
+      message:
+        'The element with the text "Password generator" didn\'t show: the scroll view stopped moving after 8 drags down. Close ones: label ", Password generator, Strong passwords, " at (16, 600) 200 × 40.',
+    })
+  })
+
+  it("names the label that a drag took out of Android's tree", async () => {
+    const { driver } = page([...ROWS, { label: 'Open in Maps', at: 1000 }], {
+      ahead: 0,
+      platform: 'android',
+    })
+
+    await expect(
+      scrollTo(driver, { by: 'text', value: 'Open in Maps' }, down),
+    ).rejects.toMatchObject({
+      message:
+        'The element with the text "Open in Maps" didn\'t show: the scroll view stopped moving after 8 drags down. On the way, loupe passed an element with the label "Open in Maps".',
+    })
+  })
+})

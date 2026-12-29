@@ -147,7 +147,7 @@ export function describeFrame({ x, y, width, height }: Rect): string {
   return `(${round2(x)}, ${round2(y)}) ${round2(width)} × ${round2(height)}`
 }
 
-function describeSelector({ by, value }: Selector): string {
+export function describeSelector({ by, value }: Selector): string {
   return `${by} ${JSON.stringify(value)}`
 }
 
@@ -198,6 +198,7 @@ function nearMatches(all: readonly UiNode[], selector: Selector): NearMatch[] {
           wordsOf(value).some((word) => word.startsWith(first)),
         )
   const seen = new Set<string>()
+  const isSame = ({ value }: NearMatch) => value === selector.value
   return near
     .filter(({ by, value, frame }) => {
       const key = `${by} ${value} ${describeFrame(frame)}`
@@ -205,23 +206,38 @@ function nearMatches(all: readonly UiNode[], selector: Selector): NearMatch[] {
       seen.add(key)
       return true
     })
+    .sort((a, b) => Number(isSame(b)) - Number(isSame(a)))
     .slice(0, SUGGESTIONS)
 }
 
+/** The end of a message that names the close ones. Empty when there are none. */
+export function closeOnes(all: readonly UiNode[], selector: Selector): string {
+  const near = nearMatches(all, selector).map(
+    ({ by, value, frame }) =>
+      `${by} ${JSON.stringify(value)} at ${describeFrame(frame)}`,
+  )
+  return near.length > 0 ? ` Close ones: ${near.join('; ')}.` : ''
+}
+
+/**
+ * The selector that finds an element by the same name of another kind: the
+ * label "All" for the text "All". On iOS, a button has its text only as a
+ * label.
+ */
+export function otherKindOf(
+  all: readonly UiNode[],
+  { by, value }: Selector,
+): Selector | undefined {
+  if (by === 'id') return undefined
+  return SHOWN_KINDS.filter((kind) => kind !== by)
+    .map((kind): Selector => ({ by: kind, value }))
+    .find((other) => all.some((node) => matches(node, other)))
+}
+
 function notFound(all: readonly UiNode[], selector: Selector): LoupeError {
-  const near = nearMatches(all, selector)
-  const nearby =
-    near.length > 0
-      ? ` Close ones: ${near
-          .map(
-            ({ by, value, frame }) =>
-              `${by} ${JSON.stringify(value)} at ${describeFrame(frame)}`,
-          )
-          .join('; ')}.`
-      : ''
   return new LoupeError(
     'element_not_found',
-    `No element on the screen has the ${describeSelector(selector)}.${nearby}`,
+    `No element on the screen has the ${describeSelector(selector)}.${closeOnes(all, selector)}`,
   )
 }
 

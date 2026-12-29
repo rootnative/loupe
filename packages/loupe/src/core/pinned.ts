@@ -2,8 +2,10 @@ import { type Cover, type CoverLookup, MIN_BESIDE } from './element'
 import {
   axisOf,
   everyNode,
+  isNamed,
   isSameFrame,
   MIN_SHOWN,
+  namesOf,
   near,
   nodesAround,
   NUDGE_SHARE,
@@ -36,14 +38,6 @@ export const TOUCH_SLOP = 24
 
 function lengthOf(rect: Rect, axis: Axis): number {
   return axis === 'y' ? rect.height : rect.width
-}
-
-function namesOf({ text, label, hint, id }: UiNode) {
-  return [text, label, hint, id]
-}
-
-function isNamed(node: UiNode): boolean {
-  return namesOf(node).some(Boolean)
 }
 
 /** The types and the names of a node and of all in it, as text. */

@@ -147,6 +147,20 @@ describe('findElement', () => {
     )
   })
 
+  it('names the same name of another kind first', () => {
+    const buttons = ['Call', 'Install', 'Small', 'Tall', 'Wall', 'All'].map(
+      (label, index) =>
+        node({
+          label,
+          frame: { x: 20, y: index * 50, width: 200, height: 40 },
+        }),
+    )
+
+    expect(() =>
+      findElement(buttons, { by: 'text', value: 'All' }, SCREEN),
+    ).toThrow(/ Close ones: label "All" at \(20, 250\) 200 × 40; label "Call"/)
+  })
+
   it('names a text that holds the label of the query, and an id only for an id', () => {
     expect(() =>
       findElement(tree, { by: 'label', value: 'connected' }, SCREEN),

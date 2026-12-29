@@ -1,13 +1,16 @@
 import { type DisplayState } from './display'
 import {
+  closeOnes,
   type Cover,
   describeFrame,
+  describeSelector,
   type Element,
   elementsOnScreen,
   findElement,
   hiddenByScrollView,
   matches,
   onScreen,
+  otherKindOf,
   screenAboveKeyboard,
   type Selector,
 } from './element'
@@ -24,7 +27,9 @@ import {
 import {
   axisOf,
   cutAtIncomingEdge,
+  distancePassed,
   everyNode,
+  holdsRest,
   isSameFrame,
   isSameView,
   nudgeLength,
@@ -87,8 +92,12 @@ function toElement({ type, text, label, id, frame }: UiNode): Element {
   return { type, text, label, id, frame }
 }
 
-function describeSelector({ by, value }: Selector): string {
-  return `${by} ${JSON.stringify(value)}`
+/** Where a scroll in each direction leaves the content that it takes out. */
+const PASSED_SIDE: Record<ScrollDirection, string> = {
+  down: 'above',
+  up: 'below',
+  right: 'to the left of',
+  left: 'to the right of',
 }
 
 /** The most drags back for an element under a bar (`shareToUncover`). */
@@ -113,6 +122,11 @@ function drags(count: number): string {
  * on-screen keyboard hides what is under it (`screenAboveKeyboard`), and
  * on a web page so do the browser's bars (`pageTouchArea`): the element
  * must show in the rest of the screen, and each drag stays there.
+ *
+ * It fails with no more drags when the tree has the rest of the content
+ * (`holdsRest`) and a sign of the caller's mistake: the element is on the
+ * other side, or its name is of another kind. With only the first, a list
+ * that loads more at its end can still show the element.
  */
 export async function scrollTo(
   driver: ScrollToDriver,
@@ -153,10 +167,50 @@ export async function scrollTo(
     )
     return named ? [named] : []
   }
-  const nextView = () =>
-    views((node) => matches(node, selector)).find(
+  const isMatch = (node: UiNode) => matches(node, selector)
+  const viewsLeft = () =>
+    views(isMatch).filter(
       (each) => !atEnd.some((other) => isSameView(each, other)),
     )
+
+  /**
+   * The nearest match when each one is on the side that a scroll in
+   * `direction` goes away from.
+   */
+  const passed = (): UiNode | undefined => {
+    let nearest: { node: UiNode; distance: number } | undefined
+    for (const node of everyNode(ui.nodes).filter(isMatch)) {
+      const { width, height } = node.frame
+      const around = views((each) => each === node).find((each) =>
+        everyNode(each.children ?? []).includes(node),
+      )
+      if (!around || width === 0 || height === 0) return undefined
+      const shown = shownFrame(around.frame, free())
+      const distance = distancePassed(node.frame, shown, direction)
+      if (distance < 0) return undefined
+      if (!nearest || distance < nearest.distance) nearest = { node, distance }
+    }
+    return nearest?.node
+  }
+  const wayTo = ({ frame }: UiNode) =>
+    `at ${describeFrame(frame)}, ${PASSED_SIDE[direction]} the part that its scroll view shows. Give direction ${oppositeOf(direction)} to reach it.`
+
+  const otherKind = () => {
+    const all = everyNode(ui.nodes)
+    return all.some(isMatch) ? undefined : otherKindOf(all, selector)
+  }
+  /** Android's tree loses an element that a drag takes off the screen. */
+  let metOnTheWay = otherKind()
+  /** The end of the message when no match is in the tree. */
+  const nearby = () => {
+    const all = everyNode(ui.nodes)
+    if (all.some(isMatch)) return ''
+    const met =
+      metOnTheWay && !otherKind()
+        ? ` On the way, loupe passed an element with the ${describeSelector(metOnTheWay)}.`
+        : ''
+    return `${met}${closeOnes(all, selector)}`
+  }
 
   /** Undefined when one match shows with no bar over it. */
   const coverBeforeDrag = () => {
@@ -211,6 +265,7 @@ export async function scrollTo(
     }
     scrolls += 1
     ui = await driver.read()
+    metOnTheWay = otherKind() ?? metOnTheWay
     const stopped = viewContent(ui.nodes, next.frame, platform, app) === before
     ended = way === direction && stopped
     if (way !== direction && stopped) backs = MAX_BACKS
@@ -284,10 +339,34 @@ export async function scrollTo(
       }
     }
     if (ended && view) atEnd.push(view)
-    const next = nextView()
+    const left = viewsLeft()
+    const [next] = left
+    const what = `The element with the ${describeSelector(selector)}`
+    const behind = passed()
+    if (
+      next &&
+      left.every((each) =>
+        holdsRest(each, shownFrame(each.frame, shown), direction, platform),
+      )
+    ) {
+      if (behind) {
+        throw new LoupeError('element_not_found', `${what} is ${wayTo(behind)}`)
+      }
+      if (otherKind()) {
+        throw new LoupeError(
+          'element_not_found',
+          `No element has the ${describeSelector(selector)}, and the tree has the rest of the scroll view too, so a scroll ${direction} can't show one.${nearby()}`,
+        )
+      }
+    }
     if (!next && view) {
-      const what = `The element with the ${describeSelector(selector)}`
       const stopped = `the scroll view stopped moving after ${drags(scrolls)} ${direction}`
+      if (behind) {
+        throw new LoupeError(
+          'element_not_found',
+          `${what} didn't show: ${stopped}. It is ${wayTo(behind)}`,
+        )
+      }
       if (elementsOnScreen(ui.nodes, selector, shown).length > 0) {
         throw new LoupeError(
           'element_not_found',
@@ -316,19 +395,21 @@ export async function scrollTo(
         'element_not_found',
         hidden
           ? `${what} is at ${describeFrame(hidden.frame)}, outside the part that its scroll view shows: ${stopped}. Another view, such as a bar, can be at that place.`
-          : `${what} didn't show: ${stopped}.`,
+          : `${what} didn't show: ${stopped}.${nearby()}`,
       )
     }
     if (scrolls >= maxScrolls) {
       throw new LoupeError(
         'element_not_found',
-        `The element with the ${describeSelector(selector)} didn't show after ${drags(scrolls)} ${direction}. Give a higher max-scrolls to go on.`,
+        behind
+          ? `${what} didn't show after ${drags(scrolls)} ${direction}. It is ${wayTo(behind)}`
+          : `${what} didn't show after ${drags(scrolls)} ${direction}. Give a higher max-scrolls to go on.${nearby()}`,
       )
     }
     if (!next) {
       throw new LoupeError(
         'element_not_found',
-        `The element with the ${describeSelector(selector)} isn't on the screen, and no scroll view on the screen scrolls ${direction}.`,
+        `${what} isn't on the screen, and no scroll view on the screen scrolls ${direction}.${nearby()}`,
       )
     }
     throwIfCancelled(driver.signal)

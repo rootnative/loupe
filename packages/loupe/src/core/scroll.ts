@@ -44,6 +44,14 @@ export function everyNode(nodes: readonly UiNode[]): UiNode[] {
   return nodes.flatMap((node) => [node, ...everyNode(node.children ?? [])])
 }
 
+export function namesOf({ text, label, hint, id }: UiNode) {
+  return [text, label, hint, id]
+}
+
+export function isNamed(node: UiNode): boolean {
+  return namesOf(node).some(Boolean)
+}
+
 function area({ width, height }: Rect): number {
   return width * height
 }
@@ -221,6 +229,80 @@ export function span(
   axis: Axis,
 ): [number, number] {
   return axis === 'x' ? [x, x + width] : [y, y + height]
+}
+
+/**
+ * The longest stretch of content with no named element that a page with all
+ * its elements has, in pt: a margin, an image, the room for a tab bar. The
+ * recorded pages end with up to 134 pt.
+ */
+const MOST_EMPTY = 150
+
+/**
+ * True when the tree has each element that a scroll in `direction` can bring
+ * into `shown`, the part of `view` on the screen. XCUITest also gives what is
+ * past the edge. A virtual list leaves out the rows that it didn't render yet,
+ * but the frame of its content, the longest child of the scroll view, goes on
+ * there with nothing in it. uiautomator gives nothing past the edge, and a
+ * native list or a web page has no such frame, so loupe can't tell there.
+ */
+export function holdsRest(
+  view: UiNode,
+  shown: Rect,
+  direction: ScrollDirection,
+  platform: Platform,
+): boolean {
+  if (platform !== 'ios' || view.type !== 'scrollView') return false
+  const axis = axisOf(direction)
+  const lengthOf = ({ frame }: UiNode) => {
+    const [start, end] = span(frame, axis)
+    return end - start
+  }
+  const [content] = (view.children ?? [])
+    .filter((child) => child.children?.length)
+    .sort((a, b) => lengthOf(b) - lengthOf(a))
+  if (!content) return false
+
+  // A wrapper with an id holds the whole list, so only the deepest names count.
+  const deepestNamed = (node: UiNode): UiNode[] => {
+    if (node.scrollable && scrollsAlong(node, platform) === axis) return []
+    const inside = (node.children ?? []).flatMap(deepestNamed)
+    return inside.length === 0 && isNamed(node) ? [node] : inside
+  }
+  const [start, end] = span(content.frame, axis)
+  const [first, last] = span(shown, axis)
+  const isForward = direction === 'down' || direction === 'right'
+  const [from, to] = isForward ? [last, end] : [start, first]
+  let reached = from
+  for (const [head, tail] of deepestNamed(content)
+    .map(({ frame }) => span(frame, axis))
+    .sort(([a], [b]) => a - b)) {
+    if (tail <= reached) continue
+    if (Math.min(head, to) - reached > MOST_EMPTY) return false
+    reached = tail
+  }
+  return to - reached <= MOST_EMPTY
+}
+
+/**
+ * How far an element is past the edge of the view where a scroll in
+ * `direction` takes content out. Negative when it isn't past it.
+ */
+export function distancePassed(
+  element: Rect,
+  view: Rect,
+  direction: ScrollDirection,
+): number {
+  switch (direction) {
+    case 'down':
+      return view.y - rectBottom(element)
+    case 'up':
+      return element.y - rectBottom(view)
+    case 'right':
+      return view.x - rectRight(element)
+    case 'left':
+      return element.x - rectRight(view)
+  }
 }
 
 function isWithin(value: number, [start, end]: [number, number]): boolean {

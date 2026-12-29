@@ -8,6 +8,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 - `tap`, `double-tap`, `hold` and `pinch` by name touched a sticky header when it covered the element, with no error. They now touch the part of the element that shows beside the header. When the header covers all of it, or leaves less than 8 dp, they give `element_not_found` and touch nothing: run `scroll-to`, then try again. loupe knows the header by its shape in one reading: a wide view with named content, at one edge of the scroll view, that takes at most half of it. When a screenshot shows the element, touch it by its point.
 - `scroll-to` took an element as in view when a sticky header covered it before the first drag. It now drags until the element shows beside the header.
+- `scroll-to` dragged to the end for an element on the other side, such as one above the screen with `direction` `down`, and its error didn't say so. The error now gives the place of the element and the direction to it.
+- `scroll-to` dragged to the end for a `text` that only a label has, such as the text of a button on iOS, and its error named no close element. The error now lists the close ones, as the one of `tap` does. On Android, it also names such a label that a drag took off the screen.
+- iOS: in both cases, `scroll-to` now fails with no more drags when the tree has the rest of the scroll view. In a virtual list that didn't render each row yet, in a native list and on a web page, it still drags to the end first.
+- The close ones in an `element_not_found` start with the elements that have exactly the name.
 
 ## [0.1.3] - 2026-12-29
 
