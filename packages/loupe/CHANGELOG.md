@@ -4,6 +4,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-29
+
 ### Fixed
 
 - `mirrored` passed when no element had the same id, label or text on both screens, for example when RTL shows a translation and the elements have no `testID`. It had compared nothing, and gave no sign of it. The rule now doesn't run then (`ran: false`), so the check fails, and a warning says what to do. A check that passed before can now fail.
@@ -97,7 +99,8 @@ The first stable version. loupe drives an emulator, a device, or a simulator, op
 - **The app:** `reload` starts it again on a route, `rtl` turns RTL on or off, and `warm` asks Metro for its bundle. In Expo Go, `expo-open` opens the app at a route, and `expo-reload`, `expo-rtl`, and `expo-warm` do what `reload`, `rtl`, and `warm` do, with no app id.
 - **The probe:** when your app renders `<LoupeProbe />` from `@rootnative/loupe-probe`, loupe uses the app's own safe area, route, theme, and the `hitSlop` of each view.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.2...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.3...HEAD
+[0.1.3]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.3
 [0.1.2]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.2
 [0.1.1]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.1
 [0.1.0]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.0
