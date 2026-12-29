@@ -537,9 +537,9 @@ export function aimOnPage(
 ): FoundElement {
   const browser = browserOf(screen.app)
   if (browser === undefined || own !== undefined) return found
-  const part = intersection(found.element.frame, touchArea(screen, browser))
+  const part = intersection(found.part, touchArea(screen, browser))
   if (part && part.width > 0 && part.height > 0) {
-    return { ...found, point: rectCentre(part) }
+    return { ...found, part, point: rectCentre(part) }
   }
   const name = BROWSER_NAMES[browser]
   throw new LoupeError(

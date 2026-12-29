@@ -1,20 +1,32 @@
-import { type Cover } from './element'
+import { type Cover, type CoverLookup, MIN_BESIDE } from './element'
 import {
   axisOf,
   everyNode,
   isSameFrame,
   MIN_SHOWN,
   near,
+  nodesAround,
   NUDGE_SHARE,
   SCROLL_SHARE,
   type ScrollDirection,
   span,
 } from './scroll'
-import { type Axis, type UiNode } from './ui'
-import { intersection, type Rect } from './units'
+import { type Axis, scrollsAlong, type UiNode } from './ui'
+import {
+  areaRect,
+  containsRect,
+  intersection,
+  type Platform,
+  type Rect,
+  rectCentre,
+  type Size,
+} from './units'
 
 /** The least share of the scroll view that a bar takes across it. */
 const MIN_ACROSS = 0.5
+
+/** The most of the scroll view that a bar takes along it, for `likelyCover`. */
+const MOST_ALONG = 0.5
 
 /** Frames come from whole px, so a move can differ by this much, in dp (pt on iOS). */
 const MOVE_SLACK = 1
@@ -186,22 +198,103 @@ export function coverOf(
   axis: Axis,
 ): Cover | undefined {
   if (shapes.size === 0) return undefined
-  const bars = new Set<UiNode>()
+  const bars = everyNode(view.children ?? []).filter(
+    (node) => edgeOf(node, shown, axis) && shapes.has(shapeOf(node)),
+  )
+  return coverWith(view, bars, shown, axis)
+}
+
+function coverWith(
+  view: UiNode,
+  bars: readonly UiNode[],
+  shown: Rect,
+  axis: Axis,
+): Cover | undefined {
   let [start, end] = span(shown, axis)
-  for (const node of everyNode(view.children ?? [])) {
-    const edge = edgeOf(node, shown, axis)
-    if (!edge || !shapes.has(shapeOf(node))) continue
-    bars.add(node)
-    const [first, last] = span(node.frame, axis)
-    if (edge === 'start') start = Math.max(start, last)
+  for (const bar of bars) {
+    const [first, last] = span(bar.frame, axis)
+    if (edgeOf(bar, shown, axis) === 'start') start = Math.max(start, last)
     else end = Math.min(end, first)
   }
-  if (bars.size === 0 || end - start < MIN_SHOWN) return undefined
+  if (bars.length === 0 || end - start < MIN_SHOWN) return undefined
   const free =
     axis === 'y'
       ? { ...shown, y: start, height: end - start }
       : { ...shown, x: start, width: end - start }
-  return { view, bars, shown, free }
+  return { view, bars: new Set(bars), shown, free }
+}
+
+/**
+ * The bars of `view` that look like they cover the middle of `part`, the
+ * part of `target` that shows, in one reading: for a touch, and before the
+ * first drag of a scroll. One reading can't prove it (`stayingBars`), so a
+ * bar must have the shape of a sticky header:
+ *
+ * - It holds a named view, and takes at most half of the scroll view.
+ *   uiautomator gives the text of a plain card of React Native beside the
+ *   card, not in it. So a card at the edge looks like a bar over its own
+ *   text, but it holds nothing. A sticky header holds its content.
+ * - On iOS, the content goes on past the edge of the bar. Else the bar can
+ *   be the first view of a page that didn't scroll. uiautomator cuts each
+ *   frame at the scroll view, so Android's tree can't tell that.
+ */
+export function likelyCover(
+  view: UiNode,
+  target: UiNode,
+  part: Rect,
+  screen: Rect,
+  platform: Platform,
+): Cover | undefined {
+  const axis = scrollsAlong(view, platform)
+  const shown = intersection(view.frame, screen)
+  if (!axis || !shown || !holds(view, target)) return undefined
+
+  const content = contentOf(view)
+  const [first, last] = span(shown, axis)
+  const goesOn = {
+    start: content.some(
+      ({ frame }) => span(frame, axis)[0] < first - MOVE_SLACK,
+    ),
+    end: content.some(({ frame }) => span(frame, axis)[1] > last + MOVE_SLACK),
+  }
+  const bars = content.filter((node) => {
+    const edge = edgeOf(node, shown, axis)
+    return (
+      edge !== undefined &&
+      (platform === 'android' || goesOn[edge]) &&
+      lengthOf(node.frame, axis) <= MOST_ALONG * lengthOf(shown, axis) &&
+      everyNode(node.children ?? []).some(isNamed) &&
+      intersection(node.frame, part) !== null &&
+      node !== target &&
+      !holds(node, target) &&
+      !holds(target, node)
+    )
+  })
+  const middle = { ...rectCentre(part), width: 0, height: 0 }
+  return bars.some(({ frame }) => containsRect(frame, middle))
+    ? coverWith(view, bars, shown, axis)
+    : undefined
+}
+
+function holds(outer: UiNode, inner: UiNode): boolean {
+  return everyNode(outer.children ?? []).includes(inner)
+}
+
+/** `likelyCover` for a touch, in the scroll views around the element, from the inside out. */
+export function likelyCovers(
+  nodes: readonly UiNode[],
+  screen: Size,
+  platform: Platform,
+): CoverLookup {
+  return (target, part) => {
+    const [around = []] = nodesAround(nodes, (node) => node === target)
+    for (const view of around) {
+      if (!view.scrollable) continue
+      const cover = likelyCover(view, target, part, areaRect(screen), platform)
+      if (cover) return cover
+    }
+    return undefined
+  }
 }
 
 /** The most of `Cover.free` that one drag moves: more could skip a small element. */
@@ -229,7 +322,8 @@ export function isInBar(
  * The share of `cover.free` to scroll back, against `direction`, to bring
  * the element out from under a bar at the edge where content leaves. The
  * first drag can put it there, before loupe knows the bar. Undefined when no
- * such bar covers it, or when the way back would push its other end out.
+ * such bar covers it, or when enough of it shows for a touch and the way back
+ * would push its other end out.
  */
 export function shareToUncover(
   { view, bars, shown, free }: Cover,
@@ -252,7 +346,8 @@ export function shareToUncover(
     if (to <= first || from >= last) continue
     const under = forward ? start - from : to - end
     const room = forward ? end - to : from - start
-    const isUnder = forward ? to <= start : from >= end
+    const beside = forward ? to - start : end - from
+    const isUnder = beside < MIN_BESIDE
     if (under > MOVE_SLACK && (isUnder || under <= room)) {
       const share = (under + TOUCH_SLOP) / (end - start)
       return Math.min(SCROLL_SHARE, Math.max(NUDGE_SHARE, share))

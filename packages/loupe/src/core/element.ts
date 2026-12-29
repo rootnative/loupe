@@ -234,7 +234,9 @@ export interface Aim {
 
 export interface FoundElement {
   element: Element
-  /** The centre of the part of the element that is on the screen, in dp. */
+  /** The part of the element that shows, with no bar over it (`CoverLookup`). */
+  part: Rect
+  /** The centre of `part`, in dp. */
   point: Point
 }
 
@@ -252,7 +254,10 @@ export interface Cover {
   free: Rect
 }
 
-interface OnScreen {
+/** What covers the middle of `part`, the part of `target` that shows. */
+export type CoverLookup = (target: UiNode, part: Rect) => Cover | undefined
+
+export interface OnScreen {
   node: UiNode
   /** The part of the node that shows. */
   part: Rect
@@ -264,7 +269,7 @@ interface OnScreen {
  * view hides, also where a bar beside the scroll view is. uiautomator cuts
  * the frame itself. Neither tells what a bar of `cover` hides.
  */
-function onScreen(
+export function onScreen(
   nodes: readonly UiNode[],
   selector: Selector,
   screen: Size | Rect,
@@ -351,7 +356,7 @@ export function findElement(
 }
 
 function foundOf({ node, part }: OnScreen): FoundElement {
-  return { element: toElement(node), point: rectCentre(part) }
+  return { element: toElement(node), part, point: rectCentre(part) }
 }
 
 /** Frames come from whole px, so a frame can pass its holder by rounding. */
@@ -372,6 +377,24 @@ function holderOf(visible: readonly OnScreen[]): OnScreen | undefined {
       ),
   )
   return holders.length === 1 ? holders[0] : undefined
+}
+
+/**
+ * The least part of an element beside a bar that takes a touch, in dp (pt on
+ * iOS): less is too near the bar.
+ */
+export const MIN_BESIDE = 8
+
+/** The match with only its part beside the bar over it. None when that part is too small. */
+function besideBar(match: OnScreen, coverOf: CoverLookup): OnScreen[] {
+  const cover = coverOf(match.node, match.part)
+  if (!cover) return [match]
+  const part = intersection(match.part, cover.free)
+  return part &&
+    part.width >= Math.min(MIN_BESIDE, match.part.width) &&
+    part.height >= Math.min(MIN_BESIDE, match.part.height)
+    ? [{ ...match, part }]
+    : []
 }
 
 /** The id of iOS's bar of suggestions over the keys. */
@@ -410,6 +433,7 @@ export function screenAboveKeyboard(
  * `findElement` for a touch by name: the element must show above the
  * keyboard (`free`, from `screenAboveKeyboard`), and the point is the
  * centre of its part there. A touch under the keyboard reaches the keys.
+ * The same goes for a bar that `coverOf` finds over the element.
  * When one match takes a touch and holds each other match, it's the one.
  */
 export function findAboveKeyboard(
@@ -417,11 +441,13 @@ export function findAboveKeyboard(
   selector: Selector,
   screen: Size,
   free: Size,
+  coverOf?: CoverLookup,
 ): FoundElement {
   const touch = (area: Size) =>
     foundOf(
       findOnScreen(nodes, selector, area, TOUCH_ANOTHER_WAY, {
         forTouch: true,
+        coverOf,
       }),
     )
   if (free.height >= screen.height) return touch(screen)
@@ -431,6 +457,7 @@ export function findAboveKeyboard(
     if (
       !(error instanceof LoupeError) ||
       error.code !== 'element_not_found' ||
+      onScreen(nodes, selector, free).length > 0 ||
       onScreen(nodes, selector, screen).length === 0
     ) {
       throw error
@@ -457,17 +484,33 @@ function findOnScreen(
   selector: Selector,
   screen: Size | Rect,
   whenAmbiguous: string,
-  { forTouch = false, cover }: { forTouch?: boolean; cover?: Cover } = {},
+  {
+    forTouch = false,
+    cover,
+    coverOf,
+  }: { forTouch?: boolean; cover?: Cover; coverOf?: CoverLookup } = {},
 ): OnScreen {
   const all = everyNode(nodes)
   if (!all.some((node) => matches(node, selector))) {
     throw notFound(all, selector)
   }
 
-  const visible = onScreen(nodes, selector, screen, cover)
+  const shown = onScreen(nodes, selector, screen, cover)
+  const visible = coverOf
+    ? shown.flatMap((match) => besideBar(match, coverOf))
+    : shown
   const [first] = visible
 
   if (!first) {
+    const [under] = shown
+    if (under) {
+      const [bar] = coverOf?.(under.node, under.part)?.bars ?? []
+      const place = bar ? ` at ${describeFrame(bar.frame)}` : ''
+      throw new LoupeError(
+        'element_not_found',
+        `The element with the ${describeSelector(selector)} is on the screen, but a bar${place}, such as a sticky header, seems to cover it, so a touch there reaches the bar. Scroll it out from under the bar with scroll-to, then try again. When a screenshot shows the element, touch it by its point.`,
+      )
+    }
     const hidden = hiddenByScrollView(nodes, selector, screen)
     if (hidden) {
       throw new LoupeError(

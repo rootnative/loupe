@@ -34,7 +34,7 @@ computer makes the devices, the iOS runner and Metro slow.
 | `tool_failed` | adb or Metro failed. Read the message: for a bundle, it gives Metro's error. |
 | `app_not_in_front` | Another app or a dialog is in front. Run `dismiss` for a dialog or a sheet, or `foreground` for the app. When the message says that the app stopped, it can have crashed: read the simulator's or the device's log, then open the app again. |
 | `not_idle` | The screen didn't keep still long enough to read it. Run `wait --still`, then try again. An animation that never stops, or a long one, keeps a screen from loupe. On iOS, a Mac that is too busy can also give no screenshot in time. |
-| `element_not_found` | Run `ui`, find the element, and give its exact text, label, hint (the placeholder of an empty field), or id. When the message says that the element is off the screen, under the browser's bars or under the keyboard, run `scroll-to` first. |
+| `element_not_found` | Run `ui`, find the element, and give its exact text, label, hint (the placeholder of an empty field), or id. When the message says that the element is off the screen, under a bar such as a sticky header, under the browser's bars or under the keyboard, run `scroll-to` first. loupe knows such a header only by its shape: when a `screenshot` shows the element, touch it by its point. |
 | `element_ambiguous` | More than one element matches. Give its id. |
 | `orientation_locked` | The app sets its own orientation. Check the orientations it allows. |
 | `timeout` | The screen didn't get there in time. The message says whether the action ran. When adb itself timed out, the message says how to move to a second adb server. |

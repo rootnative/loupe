@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coverOf, stayingBars } from './pinned'
+import { coverOf, likelyCover, likelyCovers, stayingBars } from './pinned'
 import { type UiNode } from './ui'
 
 const VIEW = { x: 0, y: 100, width: 400, height: 600 }
@@ -163,5 +163,84 @@ describe('coverOf', () => {
 
     expect(found.size).toBe(1)
     expect(coverOf(view([tall]), found, VIEW, 'y')).toBeUndefined()
+  })
+})
+
+describe('likelyCover', () => {
+  const SCREEN = { x: 0, y: 0, width: 400, height: 800 }
+  const search = box('Search', 110, 40)
+  const header = box(undefined, 100, 80, { children: [search] })
+  const above = box('Above', -200, 50)
+  const row = box('Row', 120, 40)
+  const coverOn = (
+    platform: 'ios' | 'android',
+    children: UiNode[],
+    target = row,
+  ) => {
+    const list = view(children)
+    return likelyCover(list, target, target.frame, SCREEN, platform)
+  }
+
+  it.each(['ios', 'android'] as const)(
+    'finds a header over the element, on %s',
+    (platform) => {
+      const cover = coverOn(platform, [above, header, row])
+
+      expect(cover?.bars).toEqual(new Set([header]))
+      expect(cover?.free).toEqual({ x: 0, y: 180, width: 400, height: 520 })
+    },
+  )
+
+  it('finds a footer over the element', () => {
+    const footer = box(undefined, 620, 80, {
+      children: [box('Total', 630, 40)],
+    })
+    const under = box('Row', 640, 40)
+
+    expect(
+      coverOn('ios', [footer, under, box('Below', 900, 50)], under)?.free,
+    ).toEqual({ x: 0, y: 100, width: 400, height: 520 })
+  })
+
+  const card = box('Card', 100, 80)
+  const tall = box(undefined, 100, 320, { children: [search] })
+  const half = box(undefined, 100, 80, { width: 190, children: [search] })
+  const low = box('Low', 150, 100)
+  const holder = box('Section', 100, 300, { children: [header] })
+  it.each([
+    [
+      'a card, with its own text beside it in the tree',
+      [above, card, row],
+      row,
+    ],
+    ['a view of more than half of the scroll view', [above, tall, row], row],
+    ['a view that is narrow across the scroll view', [above, half, row], row],
+    ['a bar that leaves the middle free', [above, header, low], low],
+    ['the bar that holds the element', [above, header], search],
+    ['a bar in the element', [above, holder], holder],
+  ])('leaves out %s', (_, children, target) => {
+    expect(coverOn('ios', children, target)).toBeUndefined()
+    expect(coverOn('android', children, target)).toBeUndefined()
+  })
+
+  it("leaves out the first view of an iOS page that didn't scroll", () => {
+    expect(coverOn('ios', [header, row, box('Below', 900, 50)])).toBeUndefined()
+  })
+
+  it('looks in each scroll view around the element of a touch', () => {
+    const inner: UiNode = {
+      type: 'scrollView',
+      frame: { x: 0, y: 115, width: 400, height: 50 },
+      scrollable: true,
+      children: [row, box('Far', 120, 40, { width: 900 })],
+    }
+    const nodes = [view([above, header, inner])]
+
+    expect(likelyCovers(nodes, SCREEN, 'ios')(row, row.frame)?.bars).toEqual(
+      new Set([header]),
+    )
+    expect(
+      likelyCovers([header, row], SCREEN, 'ios')(row, row.frame),
+    ).toBeUndefined()
   })
 })

@@ -15,17 +15,19 @@ const dp = (px: number) => px / 2.625
  * The smoke run's emulator, with the keyboard from 1517 px. `tree` changes
  * the recorded tree: the app laid out each element above the keyboard.
  */
-async function emulator(tree: (dump: string) => string = (dump) => dump) {
+const emulator = (tree: (dump: string) => string = (dump) => dump) =>
+  emulatorWith(
+    `${SHEETS}.dumpsys-window-displays.txt`,
+    tree(recordedText(`${SHEETS}.ui-tty.txt`)),
+  )
+
+async function emulatorWith(display: string, dump: string) {
   const { context } = fakeContext(
     byCommand({
       'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
       [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
-      [`${ADB} shell dumpsys window displays`]: recorded(
-        `${SHEETS}.dumpsys-window-displays.txt`,
-      ),
-      [`${ADB} exec-out uiautomator dump /dev/tty`]: {
-        stdout: tree(recordedText(`${SHEETS}.ui-tty.txt`)),
-      },
+      [`${ADB} shell dumpsys window displays`]: recorded(display),
+      [`${ADB} exec-out uiautomator dump /dev/tty`]: { stdout: dump },
     }),
   )
   return selectAndroidDevice(context)
@@ -66,4 +68,56 @@ describe('aimAndroid with the keyboard up', () => {
       },
     )
   })
+})
+
+describe('aimAndroid with a bar in the scroll view', () => {
+  const aimAt = async (display: string, dump: string, value: string) =>
+    aimAndroid(
+      await emulatorWith(
+        `${display}/dumpsys-window-displays.txt`,
+        recordedText(dump),
+      ),
+      { selector: { by: 'text', value } },
+    )
+
+  // Android's share sheet: the bar with "Just once" and "Always" lies over
+  // the end of the list (its drawing-order is higher).
+  const aimInShareSheet = (value: string) =>
+    aimAt(
+      'api-36/none/rotation-3/settings',
+      'api-36/extra/share.ui-tty.txt',
+      value,
+    )
+
+  it('refuses a row that a bar covers, and names the bar', async () => {
+    await expect(aimInShareSheet('Copy to clipboard')).rejects.toMatchObject({
+      code: 'element_not_found',
+      message: expect.stringContaining('such as a sticky header'),
+    })
+  })
+
+  it('aims at a row above the bar, and at a button in the bar', async () => {
+    const row = await aimInShareSheet('Chrome')
+    const button = await aimInShareSheet('Always')
+
+    expect(row.point.y).toBeCloseTo(dp((725 + 782) / 2), 2)
+    expect(button.point.y).toBeCloseTo(dp((891 + 1017) / 2), 2)
+  })
+
+  // The tree gives the text of each card beside the card, not in it.
+  it.each([
+    ['rotation-0', 'Card 1'],
+    ['rotation-0', 'Card 3'],
+    ['rotation-1', 'Card 1'],
+    ['rotation-1', 'Card 6'],
+  ])(
+    'aims at the text of a card at the edge, in %s: %s',
+    async (step, card) => {
+      const folder = `api-36/check/ltr/${step}`
+
+      await expect(
+        aimAt(folder, `${folder}/overflow-defect.ui-tty.txt`, card),
+      ).resolves.toMatchObject({ element: { text: card } })
+    },
+  )
 })

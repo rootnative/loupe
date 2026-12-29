@@ -583,6 +583,17 @@ describe('aimOnPage', () => {
     expect(aim(safari([card(720)])).aimed().point).toEqual({ x: 96, y: 734 })
   })
 
+  it('keeps to the part of an element that a bar in the page leaves free', () => {
+    const screen = safari([card(300)])
+    const { found } = aim(screen)
+    const part = { ...found.part, y: 325, height: 20 }
+
+    expect(aimOnPage(screen, { ...found, part }, undefined).point).toEqual({
+      x: 96,
+      y: 335,
+    })
+  })
+
   it("refuses an element under Safari's bar", () => {
     const { aimed } = aim(safari([card(748)]))
 

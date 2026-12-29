@@ -7,6 +7,7 @@ import {
   findElement,
   hiddenByScrollView,
   matches,
+  onScreen,
   screenAboveKeyboard,
   type Selector,
 } from './element'
@@ -15,6 +16,7 @@ import {
   coverOf,
   fullShareOf,
   isInBar,
+  likelyCover,
   shareToUncover,
   stayingBars,
   TOUCH_SLOP,
@@ -106,8 +108,8 @@ function drags(count: number): string {
  * drag doesn't change what the view shows, the view is at its end, and
  * `scrollTo` goes on with the scroll view around it, if there is one. A bar
  * that stays at the edge while the content moves, such as a sticky header,
- * hides what is under it. Only a drag shows such a bar (`stayingBars`), so
- * the first reading doesn't count it. The
+ * hides what is under it. A drag shows such a bar (`stayingBars`); before
+ * the first one, its shape does (`likelyCover`). The
  * on-screen keyboard hides what is under it (`screenAboveKeyboard`), and
  * on a web page so do the browser's bars (`pageTouchArea`): the element
  * must show in the rest of the screen, and each drag stays there.
@@ -126,9 +128,8 @@ export async function scrollTo(
   let ended = false
   /** The scroll views that a drag didn't move any more. */
   const atEnd: UiNode[] = []
-  /** The bars that stayed in a drag, and what they cover in `view` now. */
+  /** The bars that stayed in a drag. */
   const barShapes = new Set<string>()
-  let cover: Cover | undefined
   let backs = 0
 
   const aboveKeyboard = () =>
@@ -156,6 +157,18 @@ export async function scrollTo(
     views((node) => matches(node, selector)).find(
       (each) => !atEnd.some((other) => isSameView(each, other)),
     )
+
+  /** Undefined when one match shows with no bar over it. */
+  const coverBeforeDrag = () => {
+    const covers = onScreen(ui.nodes, selector, free()).map(({ node, part }) =>
+      views((each) => each === node)
+        .map((around) => likelyCover(around, node, part, free(), platform))
+        .find((found) => found !== undefined),
+    )
+    return covers.every((found) => found !== undefined) ? covers[0] : undefined
+  }
+  /** What the bars cover: in `view`, after a drag. */
+  let cover: Cover | undefined = coverBeforeDrag()
 
   const coverOver = ({ frame }: UiNode) =>
     cover && isSameFrame(frame, cover.view.frame) ? cover : undefined

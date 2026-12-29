@@ -4,6 +4,11 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Fixed
+
+- `tap`, `double-tap`, `hold` and `pinch` by name touched a sticky header when it covered the element, with no error. They now touch the part of the element that shows beside the header. When the header covers all of it, or leaves less than 8 dp, they give `element_not_found` and touch nothing: run `scroll-to`, then try again. loupe knows the header by its shape in one reading: a wide view with named content, at one edge of the scroll view, that takes at most half of it. When a screenshot shows the element, touch it by its point.
+- `scroll-to` took an element as in view when a sticky header covered it before the first drag. It now drags until the element shows beside the header.
+
 ## [0.1.3] - 2026-12-29
 
 ### Fixed

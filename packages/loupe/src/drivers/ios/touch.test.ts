@@ -233,6 +233,62 @@ describe('aimIos with the keyboard on the screen', () => {
   })
 })
 
+describe('aimIos with a sticky header', () => {
+  const view = (
+    type: string,
+    y: number,
+    height: number,
+    more: { label?: string; children?: unknown[] } = {},
+  ) => ({ type, frame: { x: 0, y, width: 402, height }, ...more })
+  const aimAt = (label: string) => {
+    const { runner } = fakeRunner({
+      display: PORTRAIT,
+      tree: {
+        tree: view('application', 0, 874, {
+          children: [
+            view('window', 0, 874, {
+              children: [
+                view('scrollView', 100, 700, {
+                  children: [
+                    view('button', -40, 40, { label: 'Above' }),
+                    view('other', 100, 120, {
+                      children: [view('button', 110, 40, { label: 'Search' })],
+                    }),
+                    view('button', 130, 48, { label: 'Covered' }),
+                    view('button', 190, 130, { label: 'Card' }),
+                    view('button', 120, 160, { label: 'Tall card' }),
+                    view('button', 900, 48, { label: 'Below' }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+      },
+    })
+    return aimIos(runner, TARGET, EXPO_GO, {
+      selector: { by: 'label', value: label },
+    })
+  }
+
+  it('refuses an element under the header, and points to scroll-to', async () => {
+    await expect(aimAt('Covered')).rejects.toMatchObject({
+      code: 'element_not_found',
+      message: expect.stringContaining(
+        'a bar at (0, 100) 402 × 120, such as a sticky header, seems to cover it',
+      ),
+    })
+  })
+
+  it.each([
+    ['the part of an element beside the header', 'Tall card', 250],
+    ['the middle of an element when the header leaves it free', 'Card', 255],
+    ['an element of the header', 'Search', 130],
+  ])('aims at %s', async (_, label, y) => {
+    expect((await aimAt(label)).point).toEqual({ x: 201, y })
+  })
+})
+
 describe('aimIos', () => {
   it('gives the point of the input with no read', async () => {
     const { runner, requests } = fakeRunner({})
@@ -260,6 +316,7 @@ describe('aimIos', () => {
         id: 'bar-title',
         frame: { x: 48, y: 82, width: 210, height: 24 },
       },
+      part: { x: 48, y: 82, width: 210, height: 24 },
       point: { x: 153, y: 94 },
     })
   })

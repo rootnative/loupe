@@ -632,6 +632,73 @@ describe('scrollTo with a sticky header in the scroll view', () => {
     },
   )
 
+  it.each([
+    ['ios', 'down'],
+    ['ios', 'up'],
+    ['android', 'down'],
+    ['android', 'up'],
+  ] as const)(
+    'brings out an element that the header covers before the first drag, on %s, %s',
+    async (platform, direction) => {
+      const { driver, drags } = page({
+        items: [{ label: 'Target', y: 1000, height: 24 }],
+        offset: 896,
+        platform,
+      })
+
+      const { element, scrolls } = await scrollTo(driver, to('Target'), {
+        direction,
+        maxScrolls: 10,
+      })
+
+      expect(element.frame.y).toBeGreaterThanOrEqual(FREE_TOP)
+      expect(element.frame.y + 24).toBeLessThanOrEqual(VIEW.y + VIEW.height)
+      expect(scrolls).toBe(drags.length)
+      expect(scrolls).toBeGreaterThan(0)
+      expect(scrolls).toBeLessThanOrEqual(2)
+    },
+  )
+
+  it.each(platforms)(
+    'leaves enough of a tall card beside the header for a touch, on %s',
+    async (platform) => {
+      // It starts with 1 to 23 pt beside the header.
+      for (let beside = 1; beside < 24; beside += 2) {
+        const { driver } = page({
+          items: [{ label: 'Target', y: 1000, height: 237 }],
+          offset: 1000 + 237 - FREE_TOP - beside,
+          platform,
+        })
+
+        const { element } = await scrollTo(driver, to('Target'), {
+          direction: 'down',
+          maxScrolls: 10,
+        })
+
+        expect(
+          element.frame.y + element.frame.height - FREE_TOP,
+          `from ${beside}`,
+        ).toBeGreaterThanOrEqual(8)
+      }
+    },
+  )
+
+  it.each(platforms)(
+    'makes no drag for the same element on a page with no header, on %s',
+    async (platform) => {
+      const { driver, drags } = page({
+        items: [{ label: 'Target', y: 1000, height: 24 }],
+        offset: 896,
+        header: null,
+        platform,
+      })
+
+      await scrollTo(driver, to('Target'), { direction: 'down', maxScrolls: 9 })
+
+      expect(drags).toEqual([])
+    },
+  )
+
   it('starts each drag below the header that it knows', async () => {
     const { driver, drags } = page({
       items: [{ label: 'Target', y: 900, height: 24 }],

@@ -144,7 +144,7 @@ export function isSameView(a: UiNode, b: UiNode): boolean {
 }
 
 /** For each node that `isTarget` takes, the nodes around it, from the inside out. */
-function nodesAround(
+export function nodesAround(
   nodes: readonly UiNode[],
   isTarget: (node: UiNode) => boolean,
 ): UiNode[][] {

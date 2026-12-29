@@ -102,6 +102,7 @@ describe('findElement', () => {
         id: 'android:id/title',
         frame: { x: 20, y: 100, width: 200, height: 40 },
       },
+      part: { x: 20, y: 100, width: 200, height: 40 },
       point: { x: 120, y: 120 },
     })
   })
@@ -124,6 +125,7 @@ describe('findElement', () => {
         hint: 'Field',
         frame: { x: 16, y: 300, width: 368, height: 48 },
       },
+      part: { x: 16, y: 300, width: 368, height: 48 },
       point: { x: 200, y: 324 },
     })
     expect(
@@ -425,6 +427,47 @@ describe('findAboveKeyboard', () => {
     expect(
       errorOf(() => findAboveKeyboard(tree, byText, SCREEN, SCREEN)),
     ).toMatchObject({ code: 'element_ambiguous' })
+  })
+
+  describe('with a bar over the element', () => {
+    const bar = node({ frame: { x: 0, y: 100, width: 400, height: 80 } })
+    const shown = { x: 0, y: 100, width: 400, height: 600 }
+    const free = { x: 0, y: 180, width: 400, height: 520 }
+    const underBar = (target: UiNode) =>
+      target.frame.y < 180
+        ? { view: bar, bars: new Set([bar]), shown, free }
+        : undefined
+    const at = (y: number, height = 40) =>
+      node({
+        text: 'Scroll the page',
+        frame: { x: 0, y, width: 200, height },
+      })
+    const touch = (tree: UiNode[], above = SCREEN) =>
+      findAboveKeyboard(tree, byText, SCREEN, above, underBar)
+
+    it('aims at the part beside the bar', () => {
+      expect(touch([at(120, 100)])).toMatchObject({
+        part: { x: 0, y: 180, width: 200, height: 40 },
+        point: { x: 100, y: 200 },
+      })
+    })
+
+    it('takes the one match that no bar covers', () => {
+      expect(touch([at(120), at(300)]).point).toEqual({ x: 100, y: 320 })
+    })
+
+    it.each([
+      ['all of the element is under it', at(120)],
+      ['a few dp of the element are beside it', at(145)],
+    ])('refuses the touch when %s, and names the bar', (_, target) => {
+      for (const above of [SCREEN, { width: 400, height: 500 }]) {
+        expect(errorOf(() => touch([target], above))).toMatchObject({
+          code: 'element_not_found',
+          message:
+            'The element with the text "Scroll the page" is on the screen, but a bar at (0, 100) 400 × 80, such as a sticky header, seems to cover it, so a touch there reaches the bar. Scroll it out from under the bar with scroll-to, then try again. When a screenshot shows the element, touch it by its point.',
+        })
+      }
+    })
   })
 
   it('keeps element_ambiguous for a lookup that is no touch', () => {

@@ -6,6 +6,7 @@ import {
   screenAboveKeyboard,
   type TouchTarget,
 } from '../../core/element'
+import { likelyCovers } from '../../core/pinned'
 import { pixelsOnScreen, type Touch } from '../../core/touch'
 import { type Point } from '../../core/units'
 import { type WaitInput, type Waited } from '../../core/wait'
@@ -26,7 +27,7 @@ import { screenBeforeActionIos, waitAfterActionIos } from './wait'
  * The point to touch: the one in the input, or the centre of the element
  * that the tree shows for the selector. On a web page, the page's own
  * element first (`selectorNodes`), and only its part where a touch reaches
- * the page (`aimOnPage`). Reading the tree checks that the app is in front.
+ * the page (`aimOnPage`), with no bar over it (`likelyCovers`). Reading the tree checks that the app is in front.
  */
 export async function aimIos(
   runner: RunnerClient,
@@ -44,6 +45,7 @@ export async function aimIos(
     touchTarget.selector,
     ui.display.size,
     free,
+    likelyCovers(nodes, ui.display.size, 'ios'),
   )
   return aimOnPage(ui, found, browser)
 }
