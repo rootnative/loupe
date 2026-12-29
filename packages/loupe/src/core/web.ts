@@ -567,9 +567,9 @@ export function withBrowserWarning<
 }
 
 /**
- * The safe area of a web page, as insets from the screen's edges (D8 and
- * D8a of the plan): the page frame, then the probe's inset of each side
- * where the page reaches the screen's edge. Where it doesn't, the browser
+ * The safe area of a web page, as insets from the screen's edges: the page
+ * frame, then the probe's inset of each side where the page reaches the
+ * screen's edge. Where it doesn't, the browser
  * keeps the page out of that side, so the probe's inset there isn't the
  * page's (Safari in landscape gives 62 pt on the left and the right of a
  * page that starts at 62 pt).

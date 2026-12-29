@@ -105,7 +105,7 @@ export function changeShot(
 
 /**
  * A screenshot of a web target cut to its page, so the file shows no
- * browser bar, no address and no other tab (D7). The screenshot of an app,
+ * browser bar, no address and no other tab. The screenshot of an app,
  * or of a page that loupe can't find, stays whole.
  */
 export function cropToPage(png: Buffer, screen: WebScreen): Buffer {

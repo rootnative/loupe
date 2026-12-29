@@ -1644,8 +1644,8 @@ try {
   await stopMetro(metro)
 }
 
-// The web part (MW.3i.2): the probe app's web build in Chrome. Only on API
-// 36: API 30's Chrome 83 is below loupe's Chrome floor (D9).
+// The web part: the probe app's web build in Chrome. Only on API 36: API
+// 30's Chrome 83 is below the oldest Chrome that loupe supports.
 if (apiLevel >= 36) {
   await webSmoke({
     out: path.join(out, 'web'),

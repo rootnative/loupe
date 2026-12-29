@@ -6,7 +6,7 @@ export const CHROME = 'com.android.chrome'
 /**
  * The oldest Chrome that runs the web build of an Expo SDK 58 app. Expo's
  * web runtime uses logical assignment (`??=`), which Chrome parses from 85
- * on; an older Chrome shows a blank page (MW.3h: the probe app's dev
+ * on; an older Chrome shows a blank page (seen with the probe app's dev
  * bundles on react-native-web and on @rootnative/web, and recorder round 13
  * on API 30, whose image has Chrome 83).
  */

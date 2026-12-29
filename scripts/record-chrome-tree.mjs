@@ -1,11 +1,11 @@
-// Recorder round 14 (MW.3i.4): when does Chrome's accessibility tree hold
+// Recorder round 14: when does Chrome's accessibility tree hold
 // the web page? In a sweep of the probe app's web build, about 40 % of the
 // screens had no node of the page on any read for 11 s, though Chrome drew
 // the page (CI 47315379180). This round opens each pattern page and dumps
 // the tree again and again for 15 s, in these modes:
 //
 // - same-tab: each link with loupe's application id, so Chrome reuses one
-//   tab, as `open-url` does since MW.3g.
+//   tab, as `open-url` does.
 // - new-tab: each link with no id: a new tab for each, as in round 13.
 // - forced: as same-tab, with Chrome started with
 //   --force-renderer-accessibility (its command-line file, and Chrome as

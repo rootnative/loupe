@@ -1301,7 +1301,7 @@ const { udid, runtime } = iosSimulator({
 
 let record
 /**
- * `dismiss` of an iOS permission alert (LT8): a page on this Mac asks for
+ * `dismiss` of an iOS permission alert: a page on this Mac asks for
  * the location as it loads, so iOS asks whether Safari may use it. That
  * alert can come on Springboard or in Safari; `dismiss` must close it with
  * a button that refuses, then find nothing open. A gate: no run has shown
@@ -2189,7 +2189,7 @@ try {
     key.error?.code,
   )
   // With no probe on the page, loupe can't find Safari's page, but the
-  // rules take only the nodes in its web views (LT59). The tree before the
+  // rules take only the nodes in its web views. The tree before the
   // check gives the nodes outside them: Safari's own bars.
   const tree = loupe('ui', '--device', udid, '--app', SAFARI)
   const outsidePage = (nodes) =>
@@ -2321,7 +2321,7 @@ try {
   )
   await checkProbeApp()
 
-  // The web part (MW.3i.2): the probe app's web build in Safari, on both
+  // The web part: the probe app's web build in Safari, on both
   // web runtimes, before the runner stops. A failed check there goes on, as
   // in the gate; the run fails at its end.
   await webSmoke({

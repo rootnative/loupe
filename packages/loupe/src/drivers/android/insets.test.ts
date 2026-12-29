@@ -228,7 +228,7 @@ describe('readAndroidInsets', () => {
 
   // Recorder round 13: the probe of a page in Chrome gives the page's insets.
   // The WebView is [0,275][1080,2339] px, and the page doesn't reach a
-  // screen edge, so the probe's insets don't count (D8a).
+  // screen edge, so the probe's insets don't count.
   it('gives the safe area of a web page in Chrome: the page frame', async () => {
     const { target } = emulator(
       36,

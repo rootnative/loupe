@@ -1,17 +1,16 @@
-// The web part of the smoke runs (MW.3i.2): the probe app's web build on
+// The web part of the smoke runs: the probe app's web build on
 // the Expo dev server, on react-native-web and on @rootnative/web, swept in
-// the device's browser (Chrome on the Android emulator, API 36 only, D9;
+// the device's browser (Chrome on the Android emulator, API 36 only;
 // Safari on the iOS simulator) through the built CLI.
 //
 // It fails only on what is known: each page opens, each screen shows the
 // route of its link, the rules take the page as the screen (safe area
 // "page"), no finding is on the browser's bars, each screenshot holds the
 // page only, Chrome keeps its tabs, in Safari's landscape the inset
-// defect fails `inset` (round 13c, D8a), on a page that scrolls its
-// document the page frame stays whole after a scroll (LT56), and a button
-// that is a link gets no `touch-target` finding (LT58). What each pattern gives on each
-// browser is a note: the notes of the first runs become the expected
-// defects of the MW.n gate.
+// defect fails `inset`, on a page that scrolls its document the page frame
+// stays whole after a scroll, and a button that is a link gets no
+// `touch-target` finding. What each pattern gives on each browser is a note,
+// not a failure.
 
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -253,8 +252,8 @@ function checkSweep({ report, browser, runtime, check, note }) {
     `${label}: each screenshot holds the page only${whole.length ? ` (${whole.join('; ')})` : ''}`,
   )
   if (browser === 'safari') {
-    // Round 13c: in landscape the page reaches the bottom edge, and the
-    // texts at its bottom sit in the 21 pt of the home indicator (D8a).
+    // In landscape the page reaches the bottom edge, and the texts at its
+    // bottom sit in the 21 pt of the home indicator.
     const defect = screens.find(
       (screen) =>
         new URL(screen.url).pathname === '/inset/defect' &&
@@ -274,7 +273,7 @@ function nodeNamed(ui, name) {
 }
 
 /**
- * A page that scrolls its document (LT56). A probe that scrolls with the
+ * A page that scrolls its document. A probe that scrolls with the
  * document gave a page a few points tall after a scroll, and `check` saw
  * almost nothing and passed. After a scroll, the page must still come from
  * the probe at the full height of its window, and `check` must see the
@@ -360,7 +359,7 @@ function checkDocumentScroll({ loupe, app, deviceArgs, label, check, note }) {
     `${label}: check after the scroll sees the page's rows (touch-target checked ${target?.checked}, safe area ${checked.data?.safeAreaSource})`,
   )
   // The page's bottom edge cuts a row, and the document scrolls it into
-  // view: not a cut (LT63).
+  // view: not a cut.
   const overflow = checked.data?.results?.find(
     (result) => result.rule === 'overflow',
   )
@@ -379,7 +378,7 @@ function checkDocumentScroll({ loupe, app, deviceArgs, label, check, note }) {
 }
 
 /**
- * A button that is a link (LT58). Safari's tree gives a link the frame of
+ * A button that is a link. Safari's tree gives a link the frame of
  * its text, so `touch-target` reported a 48 pt button as one line of text.
  * The probe sends the box of each link that is larger than its text, and
  * loupe takes it. A link whose box is its text stays a finding.

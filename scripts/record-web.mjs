@@ -183,7 +183,7 @@ const frameText = (frame) =>
 /** The nodes of loupe's `ui` that look like the browser's bars. */
 /**
  * The browser's tab count, from the label of its tab button (Chrome: "See
- * 3 tabs"): since MW.3g, Chrome should keep one tab for loupe's links.
+ * 3 tabs"): Chrome should keep one tab for loupe's links.
  */
 function tabsOf(ui) {
   if (!ui?.ok) return []
@@ -228,11 +228,11 @@ const describeProbe = (probe) =>
     ? `${probe.route} ${probe.direction}, insets ${sides(probe.insets)}, window ${probe.window?.width ?? '?'}×${probe.window?.height ?? '?'}`
     : 'none'
 
-/** The frame of the probe's node in loupe's `ui` (MW.3a), or why there's none. */
+/** The frame of the probe's node in loupe's `ui`, or why there's none. */
 const describeProbeFrame = (frame) =>
   frame ? `${frame.x},${frame.y} ${frame.width}×${frame.height}` : 'none'
 
-/** The web page in loupe's `ui` (MW.3c): the browser and the page frame. */
+/** The web page in loupe's `ui`: the browser and the page frame. */
 const describeWeb = (web) =>
   web
     ? `${web.browser}, page ${describeProbeFrame(web.page)} from ${web.pageSource ?? 'none'}`
