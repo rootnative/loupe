@@ -45,7 +45,11 @@ export const doubleTapCommand = defineCommand({
     const selected = await selectDevice(context, device)
     if (selected.platform === 'android') {
       const { target } = selected
-      const { point, element } = await aimAndroid(target, touchTarget, app)
+      const { point, element, tree } = await aimAndroid(
+        target,
+        touchTarget,
+        app,
+      )
       const before = await screenBeforeActionAndroid(target, app, waitInput)
       const touch = await doubleTapAndroid(target, point, app)
       const waited = await waitAfterAction(
@@ -54,6 +58,7 @@ export const doubleTapCommand = defineCommand({
         waitInput,
         'double-tap',
         before,
+        tree,
       )
       return { ...touch, element, waited }
     }

@@ -32,5 +32,5 @@ export async function aimAndroid(
     free,
     likelyCovers(nodes, ui.display.size, 'android'),
   )
-  return aimOnPage(ui, found, browser)
+  return { ...aimOnPage(ui, found, browser), tree: ui.nodes }
 }

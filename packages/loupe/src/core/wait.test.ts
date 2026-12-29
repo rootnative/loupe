@@ -3,6 +3,7 @@ import { LoupeError } from './errors'
 import { type Image } from './png'
 import {
   describeWaited,
+  type ElementResult,
   noElement,
   notStill,
   sameRegion,
@@ -10,6 +11,7 @@ import {
   settleScreen,
   takeScreenBefore,
   untilElapsed,
+  waitAfter,
   waitForChange,
   waitForElement,
   waitForStill,
@@ -413,6 +415,41 @@ describe('waitForElement', () => {
     expect(noElement('text "Title"', result)).toMatch(
       /^no element with the text "Title" came on the screen in \d+ ms \(\d+ reads\)\.$/,
     )
+  })
+})
+
+describe('waitAfter with the tree from before the touch', () => {
+  const tree = [
+    {
+      type: 'cell',
+      label: 'notes.txt',
+      frame: { x: 0, y: 0, width: 100, height: 200 },
+    },
+  ]
+  const failWith = (last: Partial<ElementResult>) =>
+    waitAfter(
+      {
+        element: async () => ({ reads: 2, ms: 500, ...last }),
+        still: async () => ({ still: true, frames: 2, ms: 0 }),
+        treeBefore: tree,
+      },
+      { waitText: 'Picked' },
+      'tap',
+    )
+
+  it('says what to do when the last read gave the same tree', async () => {
+    await expect(failWith({ tree: structuredClone(tree) })).rejects.toThrow(
+      'The tap ran, but no element with the text "Picked" came on the screen in 500 ms (2 reads). The tree is the same as before the tap, so the tap may have done nothing. Take a screenshot: when the element has more than one part, such as an icon and a name, touch another part by its point.',
+    )
+  })
+
+  it('says nothing about the tree when the last read failed', async () => {
+    await expect(
+      failWith({
+        tree: structuredClone(tree),
+        lastError: new LoupeError('not_idle', 'The screen moves.'),
+      }),
+    ).rejects.toThrow(/\(2 reads\)\. The last read said: The screen moves\.$/)
   })
 })
 

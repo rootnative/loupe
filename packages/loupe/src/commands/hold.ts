@@ -39,7 +39,11 @@ export const holdCommand = defineCommand({
     const selected = await selectDevice(context, device)
     if (selected.platform === 'android') {
       const { target } = selected
-      const { point, element } = await aimAndroid(target, touchTarget, app)
+      const { point, element, tree } = await aimAndroid(
+        target,
+        touchTarget,
+        app,
+      )
       const before = await screenBeforeActionAndroid(target, app, waitInput)
       const touch = await holdAndroid(target, point, duration, app)
       const waited = await waitAfterAction(
@@ -48,6 +52,7 @@ export const holdCommand = defineCommand({
         waitInput,
         'hold',
         before,
+        tree,
       )
       return { ...touch, element, waited }
     }

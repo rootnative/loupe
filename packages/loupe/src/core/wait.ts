@@ -9,6 +9,7 @@ import {
 } from './element'
 import { LoupeError, throwIfCancelled } from './errors'
 import { type Image, type PixelRect } from './png'
+import { type UiNode } from './ui'
 import { round2 } from './units'
 
 export const DEFAULT_WAIT_TIMEOUT = 10_000
@@ -328,6 +329,8 @@ export interface ElementResult {
   lastError?: LoupeError
   /** What can make the element wrong, such as a button of the browser. */
   warnings?: string[]
+  /** The tree of the last read that worked. */
+  tree?: readonly UiNode[]
 }
 
 /** The errors that mean "not there yet": the wait goes on past them. */
@@ -398,6 +401,8 @@ export interface Waiters {
   still(options: WaitOptions): Promise<StillResult>
   /** The screen before the action, from `screenBeforeAction`. */
   before?: ScreenBefore
+  /** The tree before a touch by name, from its aim. */
+  treeBefore?: readonly UiNode[]
 }
 
 /**
@@ -458,7 +463,7 @@ export async function waitAfter(
       const what = `${selector.by} ${JSON.stringify(selector.value)}`
       throw new LoupeError(
         'timeout',
-        `The ${action} ran, but ${noElement(what, found)}`,
+        `The ${action} ran, but ${noElement(what, found)}${sameTree(action, waiters.treeBefore, found)}`,
       )
     }
     waited.element = found.element
@@ -485,6 +490,25 @@ export async function waitAfter(
   }
   waited.ms = Date.now() - start
   return waited
+}
+
+/**
+ * What to do when the last read gave the tree from before the touch. An
+ * element can have a part that takes no touch: in the file picker of iOS,
+ * the icon of a file picks it.
+ */
+function sameTree(
+  action: string,
+  before: readonly UiNode[] | undefined,
+  { tree, lastError }: ElementResult,
+): string {
+  const isSame =
+    before !== undefined &&
+    lastError === undefined &&
+    JSON.stringify(tree) === JSON.stringify(before)
+  return isSame
+    ? ` The tree is the same as before the ${action}, so the ${action} may have done nothing. Take a screenshot: when the element has more than one part, such as an icon and a name, touch another part by its point.`
+    : ''
 }
 
 export function notStill({ frames, ms }: StillResult): string {

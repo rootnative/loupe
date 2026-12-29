@@ -9,6 +9,7 @@ import {
   holdIos,
   swipeIos,
   tapIos,
+  touchAndWaitIos,
 } from './touch'
 
 const TARGET: IosTarget = {
@@ -199,6 +200,48 @@ const keyboardTree = () =>
     }
   ).tree
 
+describe('touchAndWaitIos', () => {
+  const tapTitle = (trees: unknown[], waitText: string) => {
+    const { runner } = fakeRunner({
+      display: PORTRAIT,
+      tree: trees.map((tree) => ({ tree })),
+    })
+    return touchAndWaitIos(
+      runner,
+      TARGET,
+      EXPO_GO,
+      { selector: { by: 'text', value: 'Centred title' } },
+      { waitText, waitTimeout: 0 },
+      'tap',
+      (client, app, point) => tapIos(client, TARGET, app, point),
+    )
+  }
+  const SAME =
+    /The tree is the same as before the tap, so the tap may have done nothing\./
+
+  it('says that the tap may have done nothing when the tree stays the same', async () => {
+    await expect(
+      tapTitle([recordedTree(), recordedTree()], 'Nothing'),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringMatching(SAME),
+    })
+  })
+
+  it("doesn't say it when the tap changed the tree", async () => {
+    const other = JSON.parse(
+      JSON.stringify(recordedTree()).replace('Centred title', 'Other title'),
+    ) as unknown
+
+    await expect(
+      tapTitle([recordedTree(), other], 'Nothing'),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.not.stringMatching(SAME),
+    })
+  })
+})
+
 describe('aimIos with the keyboard on the screen', () => {
   const aimAt = async (id: string) => {
     const { runner } = fakeRunner({
@@ -309,7 +352,7 @@ describe('aimIos', () => {
       await aimIos(runner, TARGET, EXPO_GO, {
         selector: { by: 'text', value: 'Centred title' },
       }),
-    ).toEqual({
+    ).toMatchObject({
       element: {
         type: 'staticText',
         text: 'Centred title',

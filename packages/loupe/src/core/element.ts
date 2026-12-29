@@ -246,6 +246,8 @@ export interface Aim {
   /** In dp (pt on iOS). */
   point: Point
   element?: Element
+  /** The tree that gave the point, for the wait after the touch (`waitAfter`). */
+  tree?: readonly UiNode[]
 }
 
 export interface FoundElement {

@@ -316,6 +316,37 @@ describe('the wait options of the actions', () => {
     expect(errors).toContain("The tap ran, but the screen didn't keep still in")
   })
 
+  it.each([
+    ['the tree stays the same', [TREE, TREE], true],
+    ['the tap changed the tree', [TREE, LABELLED], false],
+  ])(
+    'tap --text with --wait-text that runs out: %s',
+    async (_, trees, isSame) => {
+      const { context } = emulator36(undefined, trees, {
+        [`${ADB} shell input tap 556 641`]: {},
+      })
+
+      const { code, errors } = await runCli(
+        [
+          'tap',
+          '--text',
+          'Network & internet',
+          '--wait-text',
+          'Nothing',
+          '--wait-timeout',
+          '0',
+        ],
+        context,
+      )
+
+      expect(code).toBe(1)
+      expect(errors).toContain('The tap ran, but no element with the text')
+      expect(errors.includes('The tree is the same as before the tap')).toBe(
+        isSame,
+      )
+    },
+  )
+
   it('open-url --wait-text waits for the text, then --wait-still', async () => {
     const { context } = emulator36(undefined, [NOT_IDLE, TREE], {
       [`${ADB} shell am start -W -a android.intent.action.VIEW -d 'https://example.com' --es com.android.browser.application_id loupe`]:

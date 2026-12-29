@@ -1,6 +1,7 @@
 import { elementsOnScreen, type Selector } from '../../core/element'
 import { type Image, type PixelRect } from '../../core/png'
 import { decodeCapture } from '../../core/screenshot'
+import { type UiNode } from '../../core/ui'
 import {
   type ElementResult,
   type ScreenBefore,
@@ -84,16 +85,18 @@ export async function waitForElementAndroid(
   options: WaitOptions,
 ): Promise<ElementResult> {
   let browser: Browser | undefined
+  let tree: readonly UiNode[] | undefined
   const result = await waitForElement(
     async () => {
       const ui = await readAndroidUi(target, app)
+      tree = ui.nodes
       const found = selectorNodes(ui, selector)
       browser = found.browser
       return elementsOnScreen(found.nodes, selector, ui.display.size)[0]
     },
     { ...options, signal: target.signal },
   )
-  return withBrowserWarning(result, browser)
+  return withBrowserWarning({ ...result, tree }, browser)
 }
 
 /** The wait after an action on Android (see `waitAfter`). */
@@ -103,6 +106,7 @@ export function waitAfterAction(
   input: WaitInput,
   action: string,
   before?: ScreenBefore,
+  treeBefore?: readonly UiNode[],
 ): Promise<Waited | undefined> {
   return waitAfter(
     {
@@ -110,6 +114,7 @@ export function waitAfterAction(
         waitForElementAndroid(target, app, selector, options),
       still: (options) => waitStillAndroid(target, app, options),
       before,
+      treeBefore,
     },
     input,
     action,

@@ -40,7 +40,11 @@ export const tapCommand = defineCommand({
     const selected = await selectDevice(context, device)
     if (selected.platform === 'android') {
       const { target } = selected
-      const { point, element } = await aimAndroid(target, touchTarget, app)
+      const { point, element, tree } = await aimAndroid(
+        target,
+        touchTarget,
+        app,
+      )
       const before = await screenBeforeActionAndroid(target, app, waitInput)
       const touch = await tapAndroid(target, point, app)
       const waited = await waitAfterAction(
@@ -49,6 +53,7 @@ export const tapCommand = defineCommand({
         waitInput,
         'tap',
         before,
+        tree,
       )
       return {
         ...touch,

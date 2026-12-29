@@ -47,7 +47,7 @@ export async function aimIos(
     free,
     likelyCovers(nodes, ui.display.size, 'ios'),
   )
-  return aimOnPage(ui, found, browser)
+  return { ...aimOnPage(ui, found, browser), tree: ui.nodes }
 }
 
 /**
@@ -213,10 +213,46 @@ export async function dragIos(
   return { ...touch, holdStart: pressMs, holdEnd }
 }
 
-/**
- * A touch command on a simulator: `app` first, then in one connection to
- * the runner the aim, the touch, and the wait after it.
- */
+/** The aim, the touch, and the wait after it, in one connection to the runner. */
+export async function touchAndWaitIos<T extends Touch>(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  touchTarget: TouchTarget,
+  waitInput: WaitInput,
+  action: string,
+  touch: (runner: RunnerClient, app: string, point: Point) => Promise<T>,
+): Promise<T & { element?: Element; waited?: Waited }> {
+  const { point, element, tree } = await aimIos(
+    runner,
+    target,
+    app,
+    touchTarget,
+  )
+  const before = await screenBeforeActionIos(runner, target, app, waitInput)
+  const touched = await touch(runner, app, point)
+  const waited = await waitAfterActionIos(
+    runner,
+    target,
+    app,
+    waitInput,
+    action,
+    before,
+    tree,
+  )
+  // A tap can give a field the focus: then a keyboard check needs the
+  // keyboard on the screen.
+  return {
+    ...touched,
+    element,
+    waited:
+      action === 'tap'
+        ? await withKeyboardWarningIos(runner, target, app, waited)
+        : waited,
+  }
+}
+
+/** A touch command on a simulator: `app` first, then `touchAndWaitIos`. */
 export function touchCommandIos<T extends Touch>(
   context: CommandContext,
   target: IosTarget,
@@ -227,37 +263,15 @@ export function touchCommandIos<T extends Touch>(
   touch: (runner: RunnerClient, app: string, point: Point) => Promise<T>,
 ): Promise<T & { element?: Element; waited?: Waited }> {
   const inFront = requireIosApp(target, app)
-  return withRunner(context, target, async (runner) => {
-    const { point, element } = await aimIos(
+  return withRunner(context, target, (runner) =>
+    touchAndWaitIos(
       runner,
       target,
       inFront,
       touchTarget,
-    )
-    const before = await screenBeforeActionIos(
-      runner,
-      target,
-      inFront,
-      waitInput,
-    )
-    const touched = await touch(runner, inFront, point)
-    const waited = await waitAfterActionIos(
-      runner,
-      target,
-      inFront,
       waitInput,
       action,
-      before,
-    )
-    // A tap can give a field the focus: then a keyboard check needs the
-    // keyboard on the screen.
-    return {
-      ...touched,
-      element,
-      waited:
-        action === 'tap'
-          ? await withKeyboardWarningIos(runner, target, inFront, waited)
-          : waited,
-    }
-  })
+      touch,
+    ),
+  )
 }
