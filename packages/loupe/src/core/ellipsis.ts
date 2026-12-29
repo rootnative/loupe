@@ -13,6 +13,13 @@ const MIN_CONTRAST = 32
 const MIN_DOT = 0.7
 const MAX_DOT = 8
 
+/**
+ * The step from one dot to the next, in dot widths: the dots of a bold text
+ * are close, and the ones of a thin text are far apart.
+ */
+const MIN_STEP = 1.2
+const MAX_STEP = 5
+
 /** The bounds of one connected shape of ink, in px, and its ink pixels. */
 interface Shape extends PixelRect {
   ink: number
@@ -157,8 +164,8 @@ export function ellipsesIn(
     dots.flatMap((second): PixelRect[] => {
       const step = middleOf(second) - middleOf(first)
       if (
-        step < 1.4 * first.width ||
-        step > 5 * first.width ||
+        step < MIN_STEP * first.width ||
+        step > MAX_STEP * first.width ||
         !isSameDot(first, second)
       ) {
         return []
@@ -173,11 +180,12 @@ export function ellipsesIn(
       if (!third || dotAt(3) || (dotAt(-1) && dotAt(-2))) return []
 
       const own = [first, second, third]
+      // Not the border of a card, whose bounds go around the dots.
       const isBetween = shapes.some(
         (shape) =>
           !own.includes(shape) &&
-          shape.x < third.x &&
-          endOf(shape) > endOf(first) &&
+          shape.x >= first.x &&
+          endOf(shape) <= endOf(third) &&
           shape.y < bottomOf(first) &&
           bottomOf(shape) > first.y - 2 * first.height,
       )

@@ -35,8 +35,9 @@
 // waits for the probe; `background --for` keeps the app's run on
 // `/appstate`; `expo-reload` starts a new run on the same route; `check`
 // finds the small tab, radio button and `Pressable` with no role on
-// `/presses`, which only the probe reports as a press; and on `/fields` it
-// finds the small input in no box, not the ones in a box that focuses them.
+// `/presses`, which only the probe reports as a press; on `/fields` it
+// finds the small input in no box, not the ones in a box that focuses them;
+// and on `/cut-text` it finds each text that the screen cuts with a "…".
 //
 // The gate: one `sweep` of the patterns, both variants, in portrait and
 // landscape-left (each defect fails its rule, each fixed twin passes every
@@ -80,6 +81,7 @@ import {
   stopMetro,
   warmMetro,
 } from './lib/expo-go.mjs'
+import { judgeCutText } from './lib/cut-text.mjs'
 import { judgeFields } from './lib/fields.mjs'
 import { RUNNER_DIR } from './lib/ios-runner.mjs'
 import { connectMcp, firstJson } from './lib/mcp.mjs'
@@ -375,6 +377,7 @@ async function checkProbeApp() {
     checkSteps()
     checkPresses()
     checkFields()
+    checkCutText()
     checkGateSweep()
     checkGateRtl(saveLtrScreens())
     checkSweepDirection()
@@ -649,6 +652,26 @@ function checkFields() {
   if (!passed) keepScreen('fields.png')
   checkGate(
     'check on /fields: the 24 pt input in no box is found, the two in a box that focuses them pass',
+    passed,
+    `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}${detail}`,
+  )
+}
+
+/** `check` on the probe app's `/cut-text`, with and without the rule (`judgeCutText`). */
+function checkCutText() {
+  const opened = inExpoGo(
+    'open-url',
+    `exp://127.0.0.1:${PORT}/--/cut-text`,
+    '--wait-id',
+    'menu-icon',
+  )
+  const tree = inExpoGo('ui')
+  const named = inExpoGo('check', '--rules', 'truncated')
+  const usual = inExpoGo('check')
+  const { passed, detail } = judgeCutText(tree, named, usual)
+  if (!passed) keepScreen('cut-text.png')
+  checkGate(
+    'check on /cut-text: the texts with a "…" are findings with --rules truncated, and a warning by default',
     passed,
     `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}${detail}`,
   )

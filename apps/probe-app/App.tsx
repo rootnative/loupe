@@ -12,6 +12,7 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context'
+import { CutTextScreen } from './cut-text'
 import { DocumentScrollScreen } from './document-scroll'
 import { FieldsScreen } from './fields'
 import { LinkButtonScreen } from './link-button'
@@ -102,6 +103,7 @@ export default function App() {
   if (route === '/steps') screen = <StepsScreen />
   if (route === '/presses') screen = <PressesScreen />
   if (route === '/fields') screen = <FieldsScreen />
+  if (route === '/cut-text') screen = <CutTextScreen />
   if (route === '/probe-channels') screen = <ProbeChannelsScreen />
   if (route === '/rtl') screen = <RtlScreen />
   if (route === '/document-scroll') screen = <DocumentScrollScreen />

@@ -52,6 +52,24 @@ describe('ellipsesIn', () => {
     expect(found(draw(boxes))).toEqual([{ x: 30, y: 16, width: 12, height: 2 }])
   })
 
+  it('finds them inside the border of a card', () => {
+    const border = [
+      { x: 0, y: 0, width: 80, height: 1 },
+      { x: 0, y: 23, width: 80, height: 1 },
+      { x: 0, y: 0, width: 1, height: 24 },
+      { x: 79, y: 0, width: 1, height: 24 },
+    ]
+
+    expect(found(draw([...border, glyph(20), ...DOTS]))).toHaveLength(1)
+  })
+
+  it('finds dots that are close together, as in a bold text', () => {
+    const large = (x: number) => ({ x, y: BASELINE - 6, width: 6, height: 6 })
+    const tall = { x: 18, y: BASELINE - 16, width: 10, height: 16 }
+
+    expect(found(draw([tall, large(30), large(38), large(46)]))).toHaveLength(1)
+  })
+
   it('finds them in light text on a dark background, and in grey text', () => {
     const boxes = [glyph(20), ...DOTS]
 

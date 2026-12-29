@@ -41,6 +41,7 @@ import {
   stopMetro,
   warmMetro,
 } from './lib/expo-go.mjs'
+import { judgeCutText } from './lib/cut-text.mjs'
 import { judgeFields } from './lib/fields.mjs'
 import { connectMcp, firstJson } from './lib/mcp.mjs'
 import { webSmoke } from './lib/web-smoke.mjs'
@@ -385,6 +386,7 @@ async function checkProbeApp(metro) {
   checkOverlayDismiss()
   checkSlop()
   checkFields()
+  checkCutText()
   checkSteps()
   await checkMcp()
   checkGateSweep()
@@ -657,6 +659,27 @@ function checkFields() {
     `check on /fields: the 24 dp input in no box is found, the two in a box that focuses them pass (${detail})`,
   )
   if (!passed) keepScreen('fields.png')
+}
+
+/** `check` on the probe app's `/cut-text`, with and without the rule (`judgeCutText`). */
+function checkCutText() {
+  loupe(
+    'open-url',
+    `exp://127.0.0.1:${PORT}/--/cut-text`,
+    '--app',
+    EXPO_GO,
+    '--wait-id',
+    'menu-icon',
+  )
+  const tree = loupe('ui', '--app', EXPO_GO)
+  const named = loupe('check', '--rules', 'truncated', '--app', EXPO_GO)
+  const usual = loupe('check', '--app', EXPO_GO)
+  const { passed, detail } = judgeCutText(tree, named, usual)
+  check(
+    passed,
+    `check on /cut-text: the texts with a "…" are findings with --rules truncated, and a warning by default (${detail})`,
+  )
+  if (!passed) keepScreen('cut-text.png')
 }
 
 /**
