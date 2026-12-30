@@ -1584,6 +1584,15 @@ async function checkPermissionAlert() {
     spawnSync('xcrun', askAgain)
     await checkPermissionYes(`http://localhost:${port}/yes`)
     spawnSync('xcrun', askAgain)
+    // The rest in landscape, where iOS gives the alert in portrait.
+    const turned = loupe(
+      'rotate',
+      'landscape-left',
+      '--device',
+      udid,
+      '--app',
+      SAFARI,
+    )
     const opened = loupe(
       'open-url',
       `http://localhost:${port}/`,
@@ -1612,18 +1621,20 @@ async function checkPermissionAlert() {
     if (!closed) keepScreen('permission-alert-missing.png')
     const clear = loupe('dismiss', '--device', udid, '--app', SAFARI)
     checkGate(
-      'dismiss closes the permission alert of a page that asks for the location, then finds nothing open',
-      opened.ok &&
+      'dismiss closes the permission alert of a page that asks for the location in landscape, then finds nothing open',
+      turned.ok &&
+        opened.ok &&
         (closed?.layer === 'system-alert' || closed?.layer === 'app-dialog') &&
         /Allow|Cancel|Not Now/.test(closed?.label ?? '') &&
         clear.ok &&
         clear.data.closed.length === 0 &&
         clear.data.next === undefined,
       opened.ok
-        ? `dismiss gave: ${tries.join('; ')}; then ${clear.ok ? JSON.stringify(clear.data) : JSON.stringify(clear.error)}`
+        ? `rotate ${turned.ok ? 'ran' : turned.error.code}; dismiss gave: ${tries.join('; ')}; then ${clear.ok ? JSON.stringify(clear.data) : JSON.stringify(clear.error)}`
         : JSON.stringify(opened.error),
     )
   } finally {
+    loupe('rotate', 'portrait', '--device', udid, '--app', SAFARI)
     server.close()
   }
 }

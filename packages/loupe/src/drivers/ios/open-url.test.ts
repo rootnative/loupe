@@ -131,6 +131,63 @@ describe('openUrlIos', () => {
     })
   })
 
+  it('taps Open where it is over an app in landscape', async () => {
+    const { context } = fakeContext(
+      byCommand({ [OPENURL]: {}, [APPINFO]: { stdout: appinfo('Expo Go') } }),
+    )
+    // The recorded alert, in the frames that Springboard gives in
+    // landscape-left: its root in landscape, the nodes in portrait.
+    const portrait = { x: 0, y: 0, width: 402, height: 874 }
+    const { runner, requests } = fakeRunner({
+      state: { state: 'runningForeground' },
+      display: { orientation: 'landscapeLeft', home: false },
+      [`tree ${SPRINGBOARD}`]: {
+        tree: {
+          type: 'application',
+          frame: { x: 0, y: 0, width: 874, height: 402 },
+          children: [
+            {
+              type: 'window',
+              frame: portrait,
+              children: [
+                {
+                  type: 'other',
+                  frame: portrait,
+                  children: [
+                    {
+                      type: 'alert',
+                      label: 'Open in “Expo Go”?',
+                      frame: { x: 150, y: 302, width: 102, height: 270 },
+                      children: [
+                        {
+                          type: 'button',
+                          label: 'Open',
+                          frame: { x: 150, y: 437, width: 44, height: 135 },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    })
+
+    expect(
+      await openUrlIos(context, runner, TARGET, EXPO_GO, URL, {
+        alertWait: 2000,
+      }),
+    ).toMatchObject({ alert: 'Open in “Expo Go”?' })
+    expect(requests.find(({ cmd }) => cmd === 'tap')).toEqual({
+      cmd: 'tap',
+      app: SPRINGBOARD,
+      x: 504.5,
+      y: 230,
+    })
+  })
+
   it('answers the link alert that shows over the app in front', async () => {
     const { context } = fakeContext(
       byCommand({ [OPENURL]: {}, [APPINFO]: { stdout: appinfo('Expo Go') } }),

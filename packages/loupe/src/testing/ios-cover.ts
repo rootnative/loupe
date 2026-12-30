@@ -41,6 +41,40 @@ export const locationAlert = () => {
   )
 }
 
+/**
+ * The same question over Safari in landscape, as the runner gave it on each
+ * side. The root is in landscape, and each node under the window is still in
+ * portrait. On the screen, the alert is at (302, 60.67), 270 × 260.
+ */
+export const landscapeAlert = (side: 'landscape-left' | 'landscape-right') => {
+  const [left, once, always, never] =
+    side === 'landscape-left'
+      ? [81.33, 170, 125.67, 81.33]
+      : [60.67, 188, 232.33, 276.67]
+  const turned = (label: string, x: number) =>
+    node('button', [x, 302, 44, 270], { label })
+  return node('application', [0, 0, 874, 402], {
+    children: [
+      node('window', SCREEN, {
+        children: [
+          node('other', SCREEN, {
+            children: [
+              node('alert', [left, 302, 260, 270], {
+                label: 'Allow “Safari” to use your location?',
+                children: [
+                  turned('Allow Once', once),
+                  turned('Allow While Using App', always),
+                  turned('Don’t Allow', never),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  })
+}
+
 /** The passcode sheet over Expo Go. Its keyboard isn't in the tree. */
 export const passcodeSheet = () =>
   springboard(

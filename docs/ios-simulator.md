@@ -96,8 +96,9 @@ ID or the passcode. They aren't in the tree of the app. loupe finds them:
   with no passcode takes any text.
 - `dismiss` closes both. A permission then gets a no, and the app that asked
   for the passcode gets a cancel.
-- In landscape, loupe can't place a touch on them. Run
-  `loupe rotate portrait` first.
+- iOS shows the passcode sheet in portrait, also over an app in landscape.
+  There, loupe can't place a touch on it: `type`, `key` and `dismiss` work,
+  and for a `tap`, run `loupe rotate portrait` first.
 
 A website can ask a second time: after the alert of iOS, Safari shows its own
 for the site. That one is in the tree of Safari, so `tap` finds it as any

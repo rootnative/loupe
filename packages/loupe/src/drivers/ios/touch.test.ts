@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { type TouchTarget } from '../../core/element'
 import { recordedIosText } from '../../testing/fixtures'
-import { locationAlert, passcodeSheet } from '../../testing/ios-cover'
+import {
+  landscapeAlert,
+  locationAlert,
+  passcodeSheet,
+} from '../../testing/ios-cover'
 import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
 import {
@@ -323,16 +327,41 @@ describe('touchAndWaitIos under a cover of iOS', () => {
     expect(taps).toEqual([])
   })
 
-  it('refuses each touch in landscape, and points to rotate', async () => {
+  it.each([
+    ['landscape-left', 'landscapeLeft'],
+    ['landscape-right', 'landscapeRight'],
+  ] as const)(
+    'taps a button of the alert where it is on the screen in %s',
+    async (side, device) => {
+      const { result, taps } = await tapUnder(
+        landscapeAlert(side),
+        label('Allow While Using App'),
+        { screen: display(device, 874, 402) },
+      )
+
+      expect(result).toMatchObject({ orientation: side })
+      expect(taps).toEqual([
+        {
+          cmd: 'tap',
+          app: SPRINGBOARD,
+          x: 437,
+          y: expect.closeTo(254.33, 1),
+        },
+      ])
+    },
+  )
+
+  it('refuses a touch on the passcode sheet, in portrait over an app in landscape', async () => {
     const { result, taps } = await tapUnder(
-      locationAlert(),
-      label('Allow Once'),
+      passcodeSheet(),
+      label('Passcode field'),
       { screen: display('landscapeLeft', 874, 402) },
     )
 
     expect(result).toMatchObject({
       code: 'app_not_in_front',
-      message: expect.stringContaining('run loupe rotate portrait first'),
+      message:
+        'The passcode sheet of iOS covers com.apple.mobilesafari, so loupe can place no touch now: iOS shows it in portrait, and the app is in landscape. Run loupe rotate portrait first. Type a passcode with loupe type and press enter with loupe key, or close it with loupe dismiss. A simulator with no passcode takes any text.',
     })
     expect(taps).toEqual([])
   })

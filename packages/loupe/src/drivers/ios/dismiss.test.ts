@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { recordedIosText } from '../../testing/fixtures'
-import { passcodeSheet } from '../../testing/ios-cover'
+import { landscapeAlert, passcodeSheet } from '../../testing/ios-cover'
 import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
 import { dismissIos } from './dismiss'
@@ -140,6 +140,31 @@ describe('dismissIos', () => {
       ).toEqual([{ cmd: 'type', app: SPRINGBOARD, text }])
     },
   )
+
+  it('taps the button of an alert of iOS where it is in landscape', async () => {
+    const { runner, requests } = fakeRunner({
+      display: {
+        ...DISPLAY,
+        orientation: 'landscapeRight',
+        frame: { x: 0, y: 0, width: 874, height: 402 },
+      },
+      tree: { tree: NO_ALERT },
+      [`tree ${SPRINGBOARD}`]: [
+        { tree: landscapeAlert('landscape-right') },
+        { tree: {} },
+      ],
+    })
+
+    expect(await dismissIos(runner, TARGET, SAFARI, FAST)).toMatchObject({
+      closed: [{ layer: 'system-alert', label: 'Don’t Allow' }],
+    })
+    expect(requests.find(({ cmd }) => cmd === 'tap')).toEqual({
+      cmd: 'tap',
+      app: SPRINGBOARD,
+      x: 437,
+      y: expect.closeTo(298.67, 1),
+    })
+  })
 
   it("closes the app's recorded alert with Cancel", async () => {
     const { runner, taps } = layeredRunner(

@@ -5,6 +5,7 @@ import { type IosTarget } from '../select'
 import { isInFrontIos, SPRINGBOARD } from './display'
 import { type RunnerClient } from './runner-client'
 import { createSimctl } from './simctl'
+import { readSpringboard } from './springboard'
 
 /**
  * `simctl openurl` of an `exp://` link can hang while the link opens all
@@ -54,7 +55,7 @@ interface LinkAlert {
   label: string
   /** The app that iOS names in the alert. */
   name: string
-  /** The centre of its Open button, in Springboard's pt. */
+  /** The centre of its Open button, in the pt of the tree. */
   open: { x: number; y: number }
 }
 
@@ -137,8 +138,8 @@ export async function answerLinkAlert(
   target: IosTarget,
   app: string,
 ): Promise<string | undefined> {
-  const { tree } = await runner.request({ cmd: 'tree', app: SPRINGBOARD })
-  const alert = linkAlertOf(tree)
+  const { nodes } = await readSpringboard(runner, target)
+  const alert = linkAlertOf({ children: nodes })
   if (!alert) return undefined
   const name = displayNameOf(
     await createSimctl(context).text(['appinfo', target.udid, app]),

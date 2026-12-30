@@ -25,6 +25,10 @@ const LANDSCAPE: Readonly<Record<string, Orientation>> = {
   landscapeRight: 'landscape-right',
 }
 
+/** The side that is up, from XCUITest's name; undefined when it isn't landscape. */
+export const landscapeOf = (device: unknown): Orientation | undefined =>
+  LANDSCAPE[String(device)]
+
 interface Size {
   width: number
   height: number
@@ -196,7 +200,7 @@ function displayOf(
   if (!isLandscape(size)) {
     return { orientation: 'portrait', size, pixels, scale, unit: 'pt' }
   }
-  const side = LANDSCAPE[String(device)]
+  const side = landscapeOf(device)
   if (!side) {
     throw new LoupeError(
       'unsupported',

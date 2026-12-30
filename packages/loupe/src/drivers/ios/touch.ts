@@ -68,13 +68,11 @@ async function aimOnCover(
   { point, selector }: TouchTarget,
 ): Promise<Aim> {
   const { size } = await readIosDisplay(runner, target, app)
-  if (size.width > size.height) {
-    // Springboard keeps its own frame in portrait there (iOS 18.6), so a point
-    // of its tree can lie elsewhere on the screen.
+  if (size.width > size.height && cover.size?.width !== size.width) {
     throw coveredError(
       cover,
       app,
-      'a touch must go to it, and loupe can place that touch only in portrait: run loupe rotate portrait first',
+      'loupe can place no touch now: iOS shows it in portrait, and the app is in landscape. Run loupe rotate portrait first',
     )
   }
   if (point) {

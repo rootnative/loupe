@@ -1,9 +1,10 @@
 import { LoupeError } from '../../core/errors'
 import { type UiNode } from '../../core/ui'
+import { type Size } from '../../core/units'
 import { type IosTarget } from '../select'
 import { SPRINGBOARD } from './display'
 import { type RunnerClient } from './runner-client'
-import { iosTreeOf } from './ui'
+import { readSpringboard } from './springboard'
 
 /**
  * What iOS itself shows over an app: an alert, such as the question for a
@@ -15,6 +16,8 @@ export interface SystemCover {
   kind: 'alert' | 'passcode-sheet'
   /** The alert or the sheet, with what it holds. */
   node: UiNode
+  /** The screen that the frames of `node` are on (see `Springboard`). */
+  size?: Size
 }
 
 /** The view of the passcode sheet in Springboard's tree (iOS 18.6). */
@@ -32,12 +35,12 @@ export async function readSystemCover(
   runner: RunnerClient,
   target: IosTarget,
 ): Promise<SystemCover | undefined> {
-  const { tree } = await runner.request({ cmd: 'tree', app: SPRINGBOARD })
-  const nodes = flat(iosTreeOf(tree, target).nodes).filter(hasSize)
+  const { nodes: windows, size } = await readSpringboard(runner, target)
+  const nodes = flat(windows).filter(hasSize)
   const alert = nodes.find(({ type }) => type === 'alert')
-  if (alert) return { kind: 'alert', node: alert }
+  if (alert) return { kind: 'alert', node: alert, size }
   const sheet = nodes.find(({ id }) => id === PASSCODE_SHEET)
-  return sheet && { kind: 'passcode-sheet', node: sheet }
+  return sheet && { kind: 'passcode-sheet', node: sheet, size }
 }
 
 /** The buttons of an alert that have a name and a place. */
