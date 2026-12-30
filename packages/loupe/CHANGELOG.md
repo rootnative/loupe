@@ -4,6 +4,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-30
+
 ### Added
 
 - The rule `truncated`, in `check` and `sweep`: a text that the screen cuts with a "…", because of its `numberOfLines` or of `text-overflow` on the web. The tree gives the whole text, so loupe finds the "…" in the screenshot, with no probe. By default the rule passes and gives a warning with each cut text, because an app can cut a text on purpose. Name it in `--rules` to make each one a finding.
@@ -114,7 +116,8 @@ The first stable version. loupe drives an emulator, a device, or a simulator, op
 - **The app:** `reload` starts it again on a route, `rtl` turns RTL on or off, and `warm` asks Metro for its bundle. In Expo Go, `expo-open` opens the app at a route, and `expo-reload`, `expo-rtl`, and `expo-warm` do what `reload`, `rtl`, and `warm` do, with no app id.
 - **The probe:** when your app renders `<LoupeProbe />` from `@rootnative/loupe-probe`, loupe uses the app's own safe area, route, theme, and the `hitSlop` of each view.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.3...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.4...HEAD
+[0.1.4]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.4
 [0.1.3]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.3
 [0.1.2]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.2
 [0.1.1]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.1
