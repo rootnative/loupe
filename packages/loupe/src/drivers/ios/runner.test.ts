@@ -23,6 +23,7 @@ import { type IosTarget } from '../select'
 import { LoupeError } from '../../core/errors'
 import {
   ensureRunner,
+  runnerState,
   IDLE_SECONDS,
   stopRunner,
   waitLeft,
@@ -895,6 +896,32 @@ describe('waitLeft', () => {
     expect(waitLeft(120_000, 30_000)).toBe(90_000)
     expect(waitLeft(120_000, 119_900)).toBe(1000)
     expect(waitLeft(120_000, 200_000)).toBe(1000)
+  })
+})
+
+describe('runnerState', () => {
+  it('follows a runner from none, over starting, to ready, and back to none', async () => {
+    let state = ''
+    const { context, ...rest } = setup('silent', (call) =>
+      call.file === 'ps' ? psOf(state) : call.file === 'kill' ? {} : undefined,
+    )
+    state = rest.state
+    expect(await runnerState(context, TARGET.udid)).toBe('none')
+
+    await expect(
+      ensureRunner(context, TARGET, { ...FAST, root, deadline: Date.now() }),
+    ).rejects.toMatchObject({ code: 'timeout' })
+    expect(await runnerState(context, TARGET.udid)).toBe('starting')
+
+    await stopRunner(context, TARGET)
+    expect(await runnerState(context, TARGET.udid)).toBe('none')
+  })
+
+  it('says ready for a runner that takes a connection', async () => {
+    const { context } = setup()
+    ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()
+
+    expect(await runnerState(context, TARGET.udid)).toBe('ready')
   })
 })
 

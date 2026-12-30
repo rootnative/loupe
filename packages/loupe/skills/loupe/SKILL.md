@@ -65,10 +65,11 @@ it again. Images and `ui` trees cost the most.
    start goes on, and your next call waits for the same runner, so call
    again. These calls end at their `timeout`, also in the middle of a
    request to the runner. Other limits leave the start out. To pay the
-   start before a test, run one cheap call first, such as `screenshot`
-   with `app` `com.apple.springboard` and `scale` 0.1, while you do other
-   work; the runner then stays for the next calls, and stops after 10
-   minutes with no call. Run one loupe for each simulator at a time: two
+   start before a test, run `runner` with `action` `start` while you do
+   other work; the runner then stays for the next calls, and stops after 10
+   minutes with no call. At the end of a test, run `runner` with `action`
+   `stop`, then shut the simulator down: a runner that still runs can boot
+   the simulator again. `devices` shows the state of each runner. Run one loupe for each simulator at a time: two
    installs, or one with two `LOUPE_STATE_DIR` folders, stop each other's
    runner. `insets` on iOS reads only the
    app's probe. In the iOS tree, a static text has its words in `text`,

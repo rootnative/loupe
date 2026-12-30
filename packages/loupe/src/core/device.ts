@@ -51,6 +51,12 @@ export const deviceSchema = z.object({
     .string()
     .optional()
     .describe('The runtime of an iOS simulator, for example iOS 18.6.'),
+  runner: z
+    .enum(['starting', 'ready'])
+    .optional()
+    .describe(
+      "The state of loupe's runner on an iOS simulator that runs. starting: a call started it, and it doesn't answer yet. ready: the next call needs no start. Left out when the simulator has no runner. The runner command starts and stops it.",
+    ),
 })
 
 export type Device = z.infer<typeof deviceSchema>

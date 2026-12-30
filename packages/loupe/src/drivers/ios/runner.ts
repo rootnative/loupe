@@ -721,6 +721,28 @@ function explainStop(
   )
 }
 
+/** What loupe's runner of a simulator does now. */
+export type RunnerState = 'none' | 'starting' | 'ready'
+
+/**
+ * The state of the runner of the simulator, from its record: `starting`
+ * while a call started it and it didn't answer yet, `ready` when its port
+ * takes a connection. It sends the runner no request, and changes nothing.
+ */
+export async function runnerState(
+  context: CommandContext,
+  udid: string,
+): Promise<RunnerState> {
+  const record = readRecord(
+    path.join(stateFolder(context), `runner-${udid}.json`),
+  )
+  if (!record) return 'none'
+  if (record.startedAt !== undefined) return 'starting'
+  const client = await connectRunner(record.port, { token: record.token })
+  client?.close()
+  return client ? 'ready' : 'none'
+}
+
 /**
  * Stops the runner of the simulator, when one runs or starts, and removes
  * its record.

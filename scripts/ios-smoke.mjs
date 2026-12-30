@@ -385,6 +385,7 @@ async function checkProbeApp() {
     checkSweepDirection()
     checkSweepReload()
     checkSheets()
+    checkRunner()
     await checkMcp()
   } finally {
     await stopMetro(metro)
@@ -676,6 +677,30 @@ function checkCutText() {
     'check on /cut-text: the texts with a "…" are findings with --rules truncated, and a warning by default',
     passed,
     `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}${detail}`,
+  )
+}
+
+/** `runner stop` and `runner start`, with the state that `devices` shows around them. */
+function checkRunner() {
+  const shown = () =>
+    loupe('devices').data?.devices?.find((device) => device.udid === udid)
+      ?.runner
+  const before = shown()
+  const stopped = loupe('runner', 'stop', '--device', udid)
+  const after = shown()
+  const again = loupe('runner', 'stop', '--device', udid)
+  const started = loupe('runner', 'start', '--device', udid)
+  const ready = shown()
+  checkGate(
+    'runner: stop ends the runner, start starts a new one, and devices shows its state',
+    before === 'ready' &&
+      stopped.data?.stopped === true &&
+      after === undefined &&
+      again.data?.stopped === false &&
+      started.data?.started === true &&
+      started.data?.runner === 'ready' &&
+      ready === 'ready',
+    `devices before: ${before}; stop: ${JSON.stringify(stopped.data ?? stopped.error)}; devices after: ${after}; stop again: ${JSON.stringify(again.data ?? again.error)}; start: ${JSON.stringify(started.data ?? started.error)}; devices at the end: ${ready}`,
   )
 }
 

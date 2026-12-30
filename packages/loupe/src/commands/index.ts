@@ -19,6 +19,7 @@ import { pinchCommand } from './pinch'
 import { reloadCommand } from './reload'
 import { rotateCommand } from './rotate'
 import { rtlCommand } from './rtl'
+import { runnerCommand } from './runner'
 import { screenshotCommand } from './screenshot'
 import { scrollToCommand } from './scroll-to'
 import { sweepCommand } from './sweep'
@@ -53,6 +54,7 @@ export const registry = createRegistry([
   reloadCommand,
   rotateCommand,
   rtlCommand,
+  runnerCommand,
   screenshotCommand,
   scrollToCommand,
   sweepCommand,

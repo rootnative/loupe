@@ -25,15 +25,21 @@ runner that still runs at the end of `--timeout` ends then. The other
 limits, such as the `--timeout` of `rotate` or `wait`, leave the start
 out.
 
-To pay that time before a test, run one cheap call first, in the
-background, such as a screenshot of the home screen:
+To pay that time before a test, start the runner in the background:
 
 ```sh
-npx @rootnative/loupe screenshot home.png --device <udid> --app com.apple.springboard
+npx @rootnative/loupe runner start --device <udid>
 ```
 
 The runner then stays for the next calls, and stops after 10 minutes with
-no call.
+no call. At the end of a test, stop it before you shut the simulator down:
+a runner that still runs can boot the simulator again.
+
+```sh
+npx @rootnative/loupe runner stop --device <udid>
+```
+
+`devices` shows the state of the runner of each simulator.
 
 Run one loupe for each simulator at a time. Two loupe installs, or one with
 two `LOUPE_STATE_DIR` folders, run the same runner app, so each start of a

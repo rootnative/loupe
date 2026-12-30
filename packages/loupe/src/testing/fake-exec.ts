@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { type CommandContext } from '../core/context'
 import { LoupeError } from '../core/errors'
@@ -23,6 +24,9 @@ export interface FakeRun {
  */
 export type FakeHandler = (call: FakeCall) => FakeRun | undefined
 
+/** A state folder that isn't there. */
+const NO_STATE = path.join(tmpdir(), 'loupe-no-state-folder')
+
 /**
  * A context whose `exec` answers from a handler and records each call. It
  * says that it runs on Linux, so no command looks for Xcode, unless
@@ -35,6 +39,12 @@ export function fakeContext(
   spawnDetached: SpawnDetached = noDetached,
 ): { context: CommandContext; calls: FakeCall[] } {
   const calls: FakeCall[] = []
+  // A test with no home folder must not read the state folder of the person
+  // who runs it, where a real runner can have its record.
+  const hermetic =
+    env.HOME === undefined && env.LOUPE_STATE_DIR === undefined
+      ? { ...env, LOUPE_STATE_DIR: NO_STATE }
+      : env
 
   const exec: Exec = async (file, args, options) => {
     const call: FakeCall = { file, args: [...args], options }
@@ -49,7 +59,13 @@ export function fakeContext(
   }
 
   return {
-    context: { exec, spawnDetached, env, fetch: noFetch, hostPlatform },
+    context: {
+      exec,
+      spawnDetached,
+      env: hermetic,
+      fetch: noFetch,
+      hostPlatform,
+    },
     calls,
   }
 }

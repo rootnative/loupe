@@ -5,6 +5,7 @@ import {
   type DeviceState,
 } from '../../core/device'
 import { parseSimctlList, type SimulatorEntry } from './parse'
+import { runnerState } from './runner'
 import { createSimctl } from './simctl'
 
 function stateOf(state: string): { state: DeviceState; detail?: string } {
@@ -61,7 +62,13 @@ export async function listIosSimulators(
   context: CommandContext,
 ): Promise<DeviceList> {
   if (!hasSimulators(context)) return { devices: [], warnings: [] }
-  const devices = (await readSimulators(context)).map(deviceOf)
+  const devices = await Promise.all(
+    (await readSimulators(context)).map(deviceOf).map(async (device) => {
+      if (device.state !== 'ready' || !device.udid) return device
+      const runner = await runnerState(context, device.udid)
+      return runner === 'none' ? device : { ...device, runner }
+    }),
+  )
   return {
     devices: [
       ...devices.filter((device) => device.state !== 'stopped'),

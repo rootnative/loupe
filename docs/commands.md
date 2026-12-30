@@ -34,6 +34,7 @@ The result of a command is the `data` of its JSON output, and the structured con
 | [`reload`](#reload) | Stop the app and start it again, so its JavaScript starts again, and wait until it shows. |
 | [`rotate`](#rotate) | Turn the screen, and wait until it has turned. |
 | [`rtl`](#rtl) | Turn RTL on or off for the app, then start it again in that direction. |
+| [`runner`](#runner) | Start or stop loupe's runner on an iOS simulator: start it ahead of a test, and stop it at the end. |
 | [`screenshot`](#screenshot) | Save the screen as a PNG file, upright in each orientation. |
 | [`scroll-to`](#scroll-to) | Scroll until the element with a text, label, hint or id is in view, and give its frame. |
 | [`sweep`](#sweep) | Open each link in each orientation, theme and direction, check each screen, and write a report, the screenshots and a contact sheet for each variant. |
@@ -695,6 +696,41 @@ Its result:
 | `starts: number` | How many times loupe started the app: 2 when the first start set the flag back. |
 
 Its result also has these [shared fields](#shared-result-fields): `route`, `direction`.
+
+## `runner`
+
+Start or stop loupe's runner on an iOS simulator: start it ahead of a test, and stop it at the end.
+
+loupe drives an iOS simulator through a runner, a small test app that it starts on the first call. That start can take minutes on a busy computer, and the runner then stays for 10 minutes after its last call.
+
+`runner start` pays the start ahead of a test, for example while Metro builds the app. With a runner that is ready, it returns at once.
+
+`runner stop` ends the runner. Run it at the end of a test, before you shut the simulator down: a runner that still runs can boot the simulator again. It doesn't shut the simulator down.
+
+`devices` shows the state of the runner of each simulator. On an Android device, both actions change nothing.
+
+```sh
+loupe runner <action> [options]
+```
+
+| Option | Description |
+| --- | --- |
+| `--action start\|stop` | start: start the runner and wait until it is ready. stop: end the runner. (required) |
+| `--timeout <number>` | With start: the time in ms to wait for a new runner. Default: 600000. A start that runs past it goes on, and the next call waits for it. |
+
+It also takes these [shared options](#shared-options): `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `device: string` | The UDID of the simulator, or the serial of the device. |
+| `action: "start" \| "stop"` | What loupe did. |
+| `runner: "ready" \| "none"` | The state of the runner after the command. |
+| `started?: boolean` | With start: true when loupe started a new runner, false when one was ready or already starting. |
+| `stopped?: boolean` | With stop: true when loupe stopped a runner, false when none ran. |
+| `ms: number` | Milliseconds that the command took. |
+| `warnings: string[]` | What made the command do nothing, for example an Android device. |
 
 ## `screenshot`
 
