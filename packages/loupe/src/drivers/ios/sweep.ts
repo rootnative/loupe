@@ -43,7 +43,7 @@ import { createSimctl } from './simctl'
 import { readTextSizeIos, setTextSizeIos } from './text-size'
 import { readThemeIos, restoreThemeIos, setThemeIos } from './theme'
 import { readIosUi } from './ui'
-import { stillSourceIos, waitStillIos } from './wait'
+import { stillSourceIos, waitForElementIos, waitStillIos } from './wait'
 
 export interface IosSweepTiming {
   /** Milliseconds to wait for each screen to keep still. */
@@ -254,6 +254,11 @@ export function iosSweepDriver(
       scale: (await setTextSizeIos(context, target, scale)).scale,
       restarted: false,
     }),
+    waitForElement: (selector) =>
+      waitForElementIos(runner, target, app, selector, {
+        timeout: waitTimeout,
+        interval: DEFAULT_WAIT_INTERVAL,
+      }),
     waitStill: async () => {
       const still = await waitStillIos(runner, target, app, {
         timeout: waitTimeout,

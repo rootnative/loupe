@@ -4,6 +4,7 @@ import { findingSchema, RULES, rulesOf } from '../core/check'
 import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { ORIENTATIONS, type Orientation } from '../core/display'
+import { type Selector } from '../core/element'
 import { LoupeError } from '../core/errors'
 import {
   sweep,
@@ -33,6 +34,18 @@ import { expoProject } from '../expo/rtl'
 
 const SWEEP_RULES = RULES.filter((rule) => rule !== 'mirrored')
 const LIST = /^[a-z-]+(,[a-z-]+)*$/
+/** The number of a link, an equals sign, and what the screen must show. */
+const LINK_ENTRY = /^[1-9]\d*=[\s\S]+$/
+const linkEntries = z
+  .array(
+    z
+      .string()
+      .regex(
+        LINK_ENTRY,
+        'Give the number of the link, an equals sign, and the element, for example 2=Stations.',
+      ),
+  )
+  .optional()
 
 /** The names of a comma list, each one of `all`, with no name twice. */
 function listOf<T extends string>(
@@ -68,6 +81,44 @@ function scalesOf(text: string | undefined): number[] | undefined {
     )
   }
   return scales
+}
+
+/** The element that each link must show, by the number of the link. */
+function linkWaitsOf({
+  url,
+  waitText = [],
+  waitLabel = [],
+  waitId = [],
+}: {
+  url: readonly string[]
+  waitText?: readonly string[]
+  waitLabel?: readonly string[]
+  waitId?: readonly string[]
+}): Map<number, Selector> {
+  const waits = new Map<number, Selector>()
+  const entries = [
+    ...waitText.map((entry) => ({ by: 'text', entry }) as const),
+    ...waitLabel.map((entry) => ({ by: 'label', entry }) as const),
+    ...waitId.map((entry) => ({ by: 'id', entry }) as const),
+  ]
+  for (const { by, entry } of entries) {
+    const equals = entry.indexOf('=')
+    const link = Number(entry.slice(0, equals))
+    if (link > url.length) {
+      throw new LoupeError(
+        'invalid_input',
+        `${JSON.stringify(entry)} names link ${link}, but the sweep has ${url.length === 1 ? '1 link' : `${url.length} links`}. The number is the place of the link in the list, from 1.`,
+      )
+    }
+    if (waits.has(link)) {
+      throw new LoupeError(
+        'invalid_input',
+        `Name one element for link ${link}: one of waitText, waitLabel and waitId.`,
+      )
+    }
+    waits.set(link, { by, value: entry.slice(equals + 1) })
+  }
+  return waits
 }
 
 const warnedSchema = sweepScreenSchema.pick({
@@ -246,8 +297,17 @@ export const sweepCommand = defineCommand({
       .describe(
         "Stop the app before each N-th link that the sweep opens, over all the variants, so the link starts it again: stacked screens slow an app down. After a restart, loupe waits up to 120 s until the app's probe shows the route of the link, when the probe gives its route. Needs app. Left out: no restart.",
       ),
+    waitText: linkEntries.describe(
+      'The text that a link must show before its check, for a screen that shows a still skeleton while it loads: the number of the link in the list, from 1, an equals sign, and the whole text, for example "2=Stations". Give it once for each such link, and name one element for a link: a text, a label or an id. A screen that doesn\'t show it in waitTimeout fails with timeout, and gets no check. Left out: loupe waits for no element.',
+    ),
+    waitLabel: linkEntries.describe(
+      'The same as waitText, with the accessibility label of the element (content-desc on Android), for example "2=Map".',
+    ),
+    waitId: linkEntries.describe(
+      'The same as waitText, with the id of the element (the resource-id on Android, or the part after ":id/"), for example 2=station-list.',
+    ),
     waitTimeout: timeoutField.describe(
-      `How long each screen can take after its link opens, in ms: to show the route of the link when the app's probe gives its route, else to change, then to keep still. Each wait gets this time. ${DEFAULT_WAIT_TIMEOUT} by default.`,
+      `How long each screen can take after its link opens, in ms: to show the route of the link when the app's probe gives its route, else to change, then to show the element of waitText, waitLabel or waitId, then to keep still. Each wait gets this time. ${DEFAULT_WAIT_TIMEOUT} by default.`,
     ),
     app: appField.describe(
       "The package of the app under test. Then only that app opens the links, and when a link's route doesn't come while the probe still shows the route from before the link, loupe stops the app and opens the link again. A real device needs it.",
@@ -313,6 +373,7 @@ export const sweepCommand = defineCommand({
       SWEEP_DIRECTIONS,
       'a direction',
     )
+    const waitFor = linkWaitsOf(input)
     const waitTimeout = input.waitTimeout ?? DEFAULT_WAIT_TIMEOUT
     const sweepInput = {
       urls: input.url,
@@ -330,6 +391,7 @@ export const sweepCommand = defineCommand({
         (input.app === undefined || browserOf(input.app) !== undefined)
           ? routeOfWebLink(url)
           : routeOfLink(url),
+      waitFor,
       routeTimeout: waitTimeout,
       restartLostLinks: input.app !== undefined,
     }

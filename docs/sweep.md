@@ -41,9 +41,27 @@ each check is of the right screen. The route of a link is its path:
 only until the screen changes after each link.
 
 A screen that waits for data and shows a still skeleton can pass: loupe
-takes a screen that keeps still as ready. Look at the contact sheet. To
-check such a screen again, run `wait --text` with a text of the loaded
-screen, then `check`.
+takes a screen that keeps still as ready. Look at the contact sheet. For
+such a screen, name an element that only the loaded screen shows. Give the
+number of the link, an equals sign, and the element:
+
+```sh
+npx @rootnative/loupe sweep \
+  --url "exp://127.0.0.1:8081/--/settings" \
+  --url "exp://127.0.0.1:8081/--/stations" \
+  --wait-id 2=station-list \
+  --app host.exp.exponent
+```
+
+loupe then checks the second screen only when that element is on the screen.
+The number is the place of the link in the list, from 1, as on the contact
+sheet. `--wait-text` and `--wait-label` name the element by its text or its
+accessibility label. Give an option once for each link that needs it, and one
+element for a link.
+
+The element must be on the screen, not lower down in a scroll view. When it
+doesn't come in `--wait-timeout` (10 s by default), the screen fails with
+`timeout`, and gets no check.
 
 ## A long list of links
 

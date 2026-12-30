@@ -310,8 +310,12 @@ variant name then ends with its direction:
 - Before it checks a screen, the sweep waits until the screen stays the
   same for 1 s (half of `waitTimeout` when that is shorter), so an entry
   animation that stops between its steps ends first. A screen that waits
-  for data and shows a still skeleton passes that wait: look at the
-  contact sheet, and check such a screen again with `wait` for its text.
+  for data and shows a still skeleton passes that wait, so look at the
+  contact sheet. For such a screen, name an element that only the loaded
+  screen shows, with the number of its link: `waitId` `["2=station-list"]`,
+  or `waitText` or `waitLabel` in the same form. loupe then checks link 2
+  only when that element is on the screen. When it doesn't come in
+  `waitTimeout`, the screen fails with `timeout` and gets no check.
 - A screen that never keeps still, such as one with a loading indicator,
   gets its check with a warning when the probe showed the route of its
   link. With no probe route, it gets `timeout` and no check.

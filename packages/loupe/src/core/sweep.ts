@@ -5,6 +5,7 @@ import { type ScreenCheck, screenCheckSchema } from './check'
 import { type CommandContext } from './context'
 import { contactSheet, type SheetCell } from './contact-sheet'
 import { ORIENTATIONS, type Orientation } from './display'
+import { closeOnes, describeSelector, type Selector } from './element'
 import { ERROR_CODES, LoupeError, throwIfCancelled } from './errors'
 import { isWebLink } from './link'
 import { writeOutputFile } from './output-file'
@@ -13,7 +14,9 @@ import { normalRoute } from './probe'
 import {
   DEFAULT_WAIT_INTERVAL,
   DEFAULT_WAIT_TIMEOUT,
+  type ElementResult,
   isNotYet,
+  noElement,
   type ScreenBefore,
 } from './wait'
 
@@ -84,6 +87,11 @@ export interface SweepDriver {
    * of the font scale.
    */
   setTextSize(scale: number): Promise<{ scale: number; restarted: boolean }>
+  /**
+   * Waits until the element is on the screen, for up to the wait timeout.
+   * The result has no element when none came.
+   */
+  waitForElement(selector: Selector): Promise<ElementResult>
   /** Waits until the screen keeps still; `timeout` when it doesn't. */
   waitStill(): Promise<void>
   /**
@@ -155,6 +163,11 @@ export interface SweepInput {
    * link, and gives an error for a screen that shows another one.
    */
   routeOf?: (url: string) => string | undefined
+  /**
+   * The element that the screen of a link must show before its check, by the
+   * number of the link: its place in `urls`, from 1.
+   */
+  waitFor?: ReadonlyMap<number, Selector>
   /** Milliseconds for each screen to show the route of its link. */
   routeTimeout?: number
   /**
@@ -512,6 +525,26 @@ async function unchangedWarning(before: ScreenBefore): Promise<string[]> {
       ]
 }
 
+/**
+ * Waits until the screen shows the element that its link must show. A
+ * screen that waits for its data can keep still, so the still wait alone
+ * takes it as ready. Gives `timeout` when the element doesn't come.
+ */
+async function waitForLinkElement(
+  driver: SweepDriver,
+  screen: SweepScreen,
+  selector: Selector,
+): Promise<void> {
+  const found = await driver.waitForElement(selector)
+  if (!found.element) {
+    throw new LoupeError(
+      'timeout',
+      `The link opened, but ${noElement(describeSelector(selector), found)}${closeOnes(found.tree ?? [], selector)} So loupe didn't check the screen. A slow screen can need a longer waitTimeout.`,
+    )
+  }
+  screen.warnings.push(...(found.warnings ?? []))
+}
+
 /** The warning of a screen that loupe checked while it moved. */
 const MOVING_WARNING =
   "The screen didn't keep still, but the app's probe showed the route of the link, so loupe checked it: an animation that never stops, such as a loading indicator, can move an element between the reads of the check."
@@ -635,8 +668,9 @@ function routeWarnings(
 /**
  * Opens each link in each variant (direction × orientation × theme), waits
  * until the app's probe shows the route of the link (`routeOf`), or with no
- * probe route until the screen changes, then until the screen keeps still,
- * runs the rules and keeps the screenshot. With
+ * probe route until the screen changes, then until the screen shows the
+ * element of the link (`waitFor`) and keeps still, runs the rules and keeps
+ * the screenshot. With
  * `scroll`, it also checks each screen after one scroll down, then
  * scrolls back. With `reloadEvery`, it stops the app before each N-th
  * link that it opens, over all the variants. With `directions`, it sets
@@ -662,6 +696,7 @@ export async function sweep(
     reloadEvery,
     directions,
     routeOf,
+    waitFor,
     routeTimeout = DEFAULT_WAIT_TIMEOUT,
     restartTimeout = RESTART_TIMEOUT,
     restartLostLinks = false,
@@ -919,6 +954,8 @@ export async function sweep(
                     throw error
                   }
                 }
+                const awaited = waitFor?.get(index + 1)
+                if (awaited) await waitForLinkElement(driver, top, awaited)
               })
               await keep(top, png, opened)
               routeBefore = top.route

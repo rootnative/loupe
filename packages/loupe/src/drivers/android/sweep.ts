@@ -42,7 +42,11 @@ import { flingToTopAndroid, scrollOnceAndroid } from './scroll'
 import { readTextSizeAndroid, setTextSizeAndroid } from './text-size'
 import { readThemeAndroid, restoreThemeAndroid, setThemeAndroid } from './theme'
 import { readAndroidPageUi, readAndroidUi } from './ui'
-import { stillSourceAndroid, waitStillAndroid } from './wait'
+import {
+  stillSourceAndroid,
+  waitForElementAndroid,
+  waitStillAndroid,
+} from './wait'
 
 export interface SweepTiming {
   /** Milliseconds to wait for each screen to keep still. */
@@ -227,6 +231,11 @@ export function androidSweepDriver(
       if (app) await forceStopAndroid(target, app)
       return { scale: now.scale, restarted: app !== undefined }
     },
+    waitForElement: (selector) =>
+      waitForElementAndroid(target, app, selector, {
+        timeout: waitTimeout,
+        interval: DEFAULT_WAIT_INTERVAL,
+      }),
     waitStill: async () => {
       const still = await waitStillAndroid(target, app, {
         timeout: waitTimeout,

@@ -108,6 +108,23 @@ describe('iosSweepDriver', () => {
     expect(await driver.probeRoute()).toBe('/centred/defect')
   })
 
+  it('waits for an element, and gives none when it does not come', async () => {
+    const { context } = fakeContext(byCommand({}))
+    const { runner } = fakeRunner({
+      display: display('portrait', 402, 874),
+      tree: { tree: probeApp('ltr') },
+    })
+    const driver = iosSweepDriver(context, runner, TARGET, EXPO_GO, [], {
+      waitTimeout: 300,
+    })
+
+    const found = await driver.waitForElement({ by: 'label', value: 'Back' })
+    expect(found.element).toMatchObject({ label: 'Back' })
+    const missing = await driver.waitForElement({ by: 'label', value: 'Map' })
+    expect(missing).not.toHaveProperty('element')
+    expect(missing.ms).toBeGreaterThanOrEqual(300)
+  })
+
   it('answers a link alert that shows late, while the probe shows another route', async () => {
     const { context } = fakeContext(
       byCommand({ [APPINFO]: { stdout: appinfo('Expo Go') } }),

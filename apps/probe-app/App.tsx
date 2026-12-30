@@ -24,6 +24,7 @@ import { ProbeChannelsScreen } from './probe-channels'
 import { RtlScreen } from './rtl'
 import { ScrollScreen, scrollVariantOf } from './scroll'
 import { SheetsScreen } from './sheets'
+import { SkeletonScreen } from './skeleton'
 import { SlopScreen } from './slop'
 import { StepsScreen } from './steps'
 
@@ -102,6 +103,7 @@ export default function App() {
   if (route === '/overlay') screen = <OverlayScreen />
   if (route === '/slop') screen = <SlopScreen />
   if (route === '/steps') screen = <StepsScreen />
+  if (route === '/skeleton') screen = <SkeletonScreen />
   if (route === '/presses') screen = <PressesScreen />
   if (route === '/fields') screen = <FieldsScreen />
   if (route === '/cut-text') screen = <CutTextScreen />

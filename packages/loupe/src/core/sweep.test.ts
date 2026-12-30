@@ -12,6 +12,7 @@ import {
   type SweepDriver,
   sweepReportSchema,
 } from './sweep'
+import { type ElementResult } from './wait'
 
 const out = mkdtempSync(path.join(tmpdir(), 'loupe-sweep-'))
 afterAll(() => rmSync(out, { recursive: true, force: true }))
@@ -103,6 +104,8 @@ interface Script {
   lockedLinks?: string[]
   /** Each screenshot has the orientation of the screen: 960 × 480 in landscape. */
   turnShots?: boolean
+  /** What the wait for the element of each link gives. By default it comes. */
+  elements?: Record<string, ElementResult | LoupeError>
 }
 
 function fakeDriver(
@@ -129,6 +132,7 @@ function fakeDriver(
     lockedLinks = [],
     turnShots,
     restartForTextSize = false,
+    elements = {},
   }: Script = {},
   start: DeviceLook = { orientation: 'portrait', theme: 'light' },
 ) {
@@ -198,6 +202,16 @@ function fakeDriver(
       const changed = textScale !== (scale === 2 ? 1.94 : scale)
       textScale = scale === 2 ? 1.94 : scale
       return { scale: textScale, restarted: restartForTextSize && changed }
+    },
+    waitForElement: async ({ by, value }) => {
+      calls.push(`wait for ${by} ${value}`)
+      const answer = elements[url] ?? {
+        element: { type: 'Text', frame: { x: 0, y: 0, width: 9, height: 9 } },
+        reads: 1,
+        ms: 0,
+      }
+      if (answer instanceof LoupeError) throw answer
+      return answer
     },
     waitStill: async () => {
       const error = errors[url]
@@ -1505,6 +1519,115 @@ describe('sweep, a link that does not move the app', () => {
         error: { code: 'timeout' },
       })
     }
+  })
+})
+
+describe('sweep, the element that a link must show', () => {
+  const waitFor = new Map([[2, { by: 'id', value: 'list' } as const]])
+
+  it('waits for it on that link only, after the turn and the theme', async () => {
+    const { driver, calls } = fakeDriver()
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      orientations: ['portrait', 'landscape-left'],
+      themes: ['dark'],
+      out: path.join(out, 'element'),
+      waitFor,
+    })
+
+    expect(calls).toEqual([
+      `open ${A}`,
+      'theme dark',
+      `open ${B}`,
+      'wait for id list',
+      `open ${A}`,
+      'rotate landscape-left',
+      `open ${B}`,
+      'wait for id list',
+      'restore portrait light true true',
+    ])
+    expect(report.passed).toBe(true)
+  })
+
+  it('gives timeout and no check when it does not come, and goes on', async () => {
+    const { driver, calls } = fakeDriver({
+      scrolls: [A, B],
+      elements: {
+        [A]: {
+          reads: 4,
+          ms: 1000,
+          tree: [
+            {
+              type: 'View',
+              id: 'list-skeleton',
+              frame: { x: 0, y: 0, width: 9, height: 9 },
+            },
+          ],
+        },
+      },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'no-element'),
+      scroll: true,
+      waitFor: new Map([[1, { by: 'id', value: 'list' }]]),
+    })
+
+    expect(calls).not.toContain(`scroll ${A}`)
+    expect(report.screens.map(({ number }) => number)).toEqual([1, 2, 2])
+    const [first, second] = report.screens
+    expect(first).toMatchObject({
+      passed: false,
+      screenshot: expect.stringContaining('1.png'),
+      error: {
+        code: 'timeout',
+        message:
+          'The link opened, but no element with the id "list" came on the screen in 1000 ms (4 reads). Close ones: id "list-skeleton" at (0, 0) 9 × 9. So loupe didn\'t check the screen. A slow screen can need a longer waitTimeout.',
+      },
+    })
+    expect(first).not.toHaveProperty('check')
+    expect(second?.passed).toBe(true)
+  })
+
+  it('keeps the warnings of the wait in the screen', async () => {
+    const { driver } = fakeDriver({
+      elements: {
+        [B]: {
+          element: { type: 'Text', frame: { x: 0, y: 0, width: 9, height: 9 } },
+          reads: 1,
+          ms: 0,
+          warnings: ['A button of the browser.'],
+        },
+      },
+    })
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      out: path.join(out, 'element-warning'),
+      waitFor,
+    })
+
+    expect(report.screens.map(({ warnings }) => warnings)).toEqual([
+      [],
+      ['A button of the browser.'],
+    ])
+  })
+
+  it('stops the sweep when the call is cancelled in the wait', async () => {
+    const { driver, calls } = fakeDriver({
+      elements: { [B]: new LoupeError('cancelled', 'Cancelled.') },
+    })
+
+    await expect(
+      sweep(driver, {
+        urls: [A, B],
+        out: path.join(out, 'element-cancel'),
+        waitFor,
+      }),
+    ).rejects.toMatchObject({ code: 'cancelled' })
+    expect(calls.at(-1)).toBe('restore portrait light false false')
   })
 })
 

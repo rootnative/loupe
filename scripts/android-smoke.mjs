@@ -726,7 +726,8 @@ function checkCutText() {
  * The probe app's `/steps` shows five rows, then a 24 dp button, each after
  * a still pause of 500 ms. `expo-open` and `sweep` wait until the screen
  * stays the same for 1 s, so the check after each one sees the button. A
- * check in one of the pauses would pass the screen.
+ * check in one of the pauses would pass the screen. `/skeleton` keeps still
+ * for 6 s before its button shows, so the sweep waits for that button.
  */
 function checkSteps() {
   const labels = (findings = []) =>
@@ -753,6 +754,12 @@ function checkSteps() {
     link('slop'),
     '--url',
     link('steps'),
+    '--url',
+    link('skeleton'),
+    '--wait-label',
+    '3=Loaded button',
+    '--wait-timeout',
+    '20000',
     '--rules',
     'touch-target',
     '--out',
@@ -760,11 +767,19 @@ function checkSteps() {
     '--app',
     EXPO_GO,
   )
-  const steps = (swept.data?.failures ?? []).find(({ number }) => number === 2)
+  const failureOf = (link) =>
+    (swept.data?.failures ?? []).find(({ number }) => number === link)
+  const steps = failureOf(2)
   const late = labels(steps?.findings)
   check(
     swept.exit === 1 && !steps?.error && late.includes('Late button'),
     `sweep of /slop, then /steps: the 24 dp button that shows last fails touch-target (exit ${swept.exit}; link 2: ${steps?.error ? JSON.stringify(steps.error) : late.join(', ') || 'no finding'})`,
+  )
+  const skeleton = failureOf(3)
+  const loaded = labels(skeleton?.findings)
+  check(
+    !skeleton?.error && loaded.includes('Loaded button'),
+    `sweep of /skeleton with --wait-label: the check waits for the button that shows after 6 s (link 3: ${skeleton?.error ? JSON.stringify(skeleton.error) : loaded.join(', ') || 'no finding'})`,
   )
 }
 

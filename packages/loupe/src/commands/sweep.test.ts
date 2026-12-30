@@ -337,6 +337,16 @@ describe('sweep', { timeout: 30_000 }, () => {
     [{ rules: 'mirrored' }, 'A sweep checks each screen on its own'],
     [{ orientation: 'portrait,sideways' }, '"sideways" isn\'t an orientation'],
     [{ theme: 'auto' }, '"auto" isn\'t a theme. Use: light, dark.'],
+    [{ waitText: ['Stations'] }, 'Give the number of the link'],
+    [{ waitId: ['0=list'] }, 'Give the number of the link'],
+    [
+      { waitId: ['2=list'] },
+      '"2=list" names link 2, but the sweep has 1 link.',
+    ],
+    [
+      { waitText: ['1=Stations'], waitLabel: ['1=Map'] },
+      'Name one element for link 1',
+    ],
   ])('refuses %o before it opens a link', async (input, message) => {
     const { context, calls } = emulator()
 
@@ -359,6 +369,27 @@ describe('sweep', { timeout: 30_000 }, () => {
       },
     })
     expect(calls).toEqual([])
+  })
+
+  it('checks a screen only when it shows the element of its link', async () => {
+    const { data } = await swept({
+      url: [link('centred/fixed'), link('centred/defect')],
+      waitText: ['1=a=b', '2=centred · defect'],
+      waitTimeout: 600,
+      out: path.join(out, 'wait-text'),
+    })
+
+    expect(data?.failures).toMatchObject([
+      {
+        number: 1,
+        rules: [],
+        error: {
+          code: 'timeout',
+          message: expect.stringContaining('no element with the text "a=b"'),
+        },
+      },
+      { number: 2, rules: ['centred'] },
+    ])
   })
 
   it('exits with 1 when a screen fails, and with 0 when each one passes', async () => {
