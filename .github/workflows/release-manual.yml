@@ -25,6 +25,14 @@ name: Release (manual)
 # loupe. Then it commits `release: loupe@<version>`, tags it, pushes both,
 # stages the two publishes, and creates the GitHub Release.
 #
+# When GitHub had no macOS machine for an iOS job of that CI run, rerun the
+# job. When a rerun gets none either, give `ios_runner_run`: the id of an
+# earlier CI run on main whose "iOS runner" job passed. The release then ships
+# the runner of that run, and stops when the source of the runner changed
+# since. The iOS smoke didn't run on the released commit then, so test the
+# changes for iOS on a simulator first. An iOS job that ran and failed still
+# stops the release.
+#
 # When a run fails after the push, keep the release commit. Delete the tag
 # (`git push --delete origin loupe@<version>`) and dispatch again with the
 # same version. A package whose version is on npm is skipped. If a version is
@@ -45,6 +53,11 @@ on:
         options:
           - latest
           - alpha
+      ios_runner_run:
+        description: 'Only when GitHub had no macOS machine for this commit: the id of an earlier CI run on main whose iOS runner to ship.'
+        required: false
+        default: ''
+        type: string
       dry_run:
         description: 'Set the version and run every gate, but push, tag, and publish nothing. A missing CHANGELOG section is a warning.'
         required: false
@@ -96,6 +109,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ inputs.custom_version }}
+          IOS_RUNNER_RUN: ${{ inputs.ios_runner_run }}
         run: |
           sha=$(git rev-parse HEAD)
           if [ "$(git log -1 --format=%s)" = "release: loupe@$VERSION" ]; then
@@ -109,12 +123,45 @@ jobs:
             exit 1
           fi
           read -r id state conclusion <<< "$run"
-          if [ "$state" != "completed" ] || [ "$conclusion" != "success" ]; then
+          if [ "$state" = "completed" ] && [ "$conclusion" = "success" ]; then
+            echo "CI run $id of $sha passed."
+            echo "run=$id" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$state" != "completed" ] || [ -z "$IOS_RUNNER_RUN" ]; then
             echo "::error::CI run $id of $sha is $state ($conclusion). Wait for it, or rerun its failed jobs, then dispatch again."
             exit 1
           fi
-          echo "CI run $id of $sha passed."
-          echo "run=$id" >> "$GITHUB_OUTPUT"
+
+          # With ios_runner_run, an iOS job may be missing, but only when it
+          # never started: cancelled, with no step.
+          bad=$(gh run view "$id" --json jobs --jq '.jobs[]
+            | select(.conclusion != "success" and .conclusion != "skipped")
+            | select((.conclusion == "cancelled" and (.steps | length) == 0
+                and (.name == "iOS runner" or .name == "Probe app CLI (iOS)")) | not)
+            | "\(.name): \(.conclusion)"')
+          if [ -n "$bad" ]; then
+            echo "::error::CI run $id of $sha failed, and not only for a missing macOS machine: $bad"
+            exit 1
+          fi
+          if ! echo "$IOS_RUNNER_RUN" | grep -Eq '^[0-9]+$'; then
+            echo "::error::ios_runner_run must be the id of a CI run, a number."
+            exit 1
+          fi
+          source=$(gh run view "$IOS_RUNNER_RUN" --json workflowName,event,headBranch,headSha,jobs \
+            --jq 'select(.workflowName == "CI" and .event == "push" and .headBranch == "main")
+              | select(any(.jobs[]; .name == "iOS runner" and .conclusion == "success"))
+              | .headSha')
+          if [ -z "$source" ]; then
+            echo "::error::Run $IOS_RUNNER_RUN isn't a CI run on main whose iOS runner job passed."
+            exit 1
+          fi
+          if ! git diff --quiet "$source" "$sha" -- packages/loupe/native scripts/build-ios-runner.sh; then
+            echo "::error::The source of the iOS runner changed after $source, the commit of run $IOS_RUNNER_RUN. Rerun the iOS runner job of CI run $id."
+            exit 1
+          fi
+          echo "::warning::GitHub had no macOS machine for CI run $id of $sha, so the iOS smoke didn't run on it. The release ships the iOS runner of CI run $IOS_RUNNER_RUN ($source), from the same source."
+          echo "run=$IOS_RUNNER_RUN" >> "$GITHUB_OUTPUT"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
@@ -186,8 +233,8 @@ jobs:
       # The runner for the iOS simulator needs Xcode to build, and this job
       # runs on Linux. The "iOS runner" job of CI builds it on macOS, starts
       # it on a simulator, and uploads it. This step takes the build of the
-      # CI run that passed above, so the package ships the bytes that CI
-      # started. It goes in after the build, which empties `dist`. An
+      # CI run that the first check chose, so the package ships the bytes that
+      # CI started. It goes in after the build, which empties `dist`. An
       # artifact lives 7 days: when it's gone, rerun that CI job, then
       # dispatch again.
       - name: Get the iOS runner from the CI run
