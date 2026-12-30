@@ -80,7 +80,13 @@ export const screenshotCommand = defineCommand({
       .max(1)
       .optional()
       .describe(
-        'Scale the image down by this factor, for example 0.5 for half the width and half the height. A smaller file costs fewer tokens.',
+        'Scale the image down by this factor, for example 0.5 for half the width and half the height: the file, and over MCP the image in the result, which then costs fewer tokens.',
+      ),
+    fileOnly: z
+      .boolean()
+      .optional()
+      .describe(
+        'Over MCP, give no image in the result, only the file: for a full-size file that a script reads. The CLI never gives the image.',
       ),
     app: appField,
     device: deviceField,
@@ -170,7 +176,7 @@ export const screenshotCommand = defineCommand({
       warnings: warnings.length > 0 ? warnings : undefined,
     }
   },
-  images: (shot) => [shot.file],
+  images: (shot, { fileOnly }) => (fileOnly ? [] : [shot.file]),
   format: (shot) => {
     const lines = [`Saved ${shot.file}`, describeDisplay(shot)]
     if (shot.web) lines.push(describeWebPage(shot.web, shot.unit ?? 'dp'))

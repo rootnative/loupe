@@ -141,7 +141,8 @@ export function createMcpServer(
     const output = await oneAtATime(async () => {
       const result = await runCommand(registry, name, input, call)
       const shown = toolResult(result)
-      const images = result.ok && registry.get(name)?.images?.(result.data)
+      const images =
+        result.ok && registry.get(name)?.images?.(result.data, input)
       if (images) shown.content.push(...(await imageBlocks(images)))
       const warning = stale?.()
       // An error that already names the old code needs no second note.

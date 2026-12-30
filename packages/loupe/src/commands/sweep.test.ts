@@ -210,7 +210,7 @@ describe('sweep', { timeout: 30_000 }, () => {
     })
     expect(data.failures.map(({ findings }) => findings.length)).toEqual([1, 1])
     // Over MCP, the contact sheet goes with the result as an image.
-    expect(sweepCommand.images?.(data)).toEqual([
+    expect(sweepCommand.images?.(data, { url: [] })).toEqual([
       path.join(folder, 'portrait-light.png'),
     ])
     // Nothing written to the device: no rotation, no theme.
@@ -653,7 +653,7 @@ describe('sweep', { timeout: 30_000 }, () => {
         "    warning: The screen didn't change after the link.",
       ].join('\n'),
     )
-    expect(sweepCommand.images?.(result)).toEqual([
+    expect(sweepCommand.images?.(result, { url: [] })).toEqual([
       '/tmp/s/portrait-light.png',
       '/tmp/s/portrait-light-scrolled.png',
     ])

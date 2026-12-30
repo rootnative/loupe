@@ -42,8 +42,9 @@ export interface Command<
   /**
    * The PNG files of the result that an agent should see. The MCP result
    * also holds each one as an image block; the CLI gives only the paths.
+   * `input` is as the caller sent it, with no default filled in.
    */
-  images?(data: z.output<O>): string[]
+  images?(data: z.output<O>, input: z.input<I>): string[]
   /**
    * For a command that checks something: false when the check failed. The
    * result is still a success with all its data, and the CLI exits 1.

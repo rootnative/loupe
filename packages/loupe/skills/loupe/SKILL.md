@@ -46,6 +46,8 @@ it again. Images and `ui` trees cost the most.
   a result leaves a question open.
 - Run `ui` only when a call can't find an element. For the frame of one
   element, run `measure`.
+- When a script reads the file and you don't, give `fileOnly` with `out`:
+  `ui` then leaves the tree out of its result, and `screenshot` its image.
 - Give the wait to the action itself (`waitText`, `waitLabel` or
   `waitId`), not in a separate `wait` call.
 
@@ -371,7 +373,8 @@ with an older one, such a finding can be false.
 
 To check `mirrored`:
 
-1. Show the screen in LTR. Run `ui` with `out` set to a file.
+1. Show the screen in LTR. Run `ui` with `out` set to a file, and
+   `fileOnly`.
 2. Show the same screen in RTL, in the same orientation. In Expo Go, run
    `expo-rtl on` with the route of the screen. Outside Expo Go, run
    `rtl on` with `app` and the route.

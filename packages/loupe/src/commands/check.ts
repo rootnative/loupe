@@ -33,7 +33,10 @@ const centredField = (by: string) =>
       `For the centred rule: the element with this ${by} must be at the centre of its container, whatever sits beside it. Give it once for each element.`,
     )
 
-type SavedUi = z.infer<typeof uiCommand.output>
+/** The file of `ui` holds the tree, also when its result leaves it out. */
+const savedUiSchema = uiCommand.output.required({ nodes: true })
+
+type SavedUi = z.infer<typeof savedUiSchema>
 
 function notSaved(file: string, why: string): LoupeError {
   return new LoupeError(
@@ -66,7 +69,7 @@ async function readSavedUi(file: string): Promise<SavedUi> {
     typeof json === 'object' && json !== null && 'ok' in json && 'data' in json
       ? json.data
       : json
-  const saved = uiCommand.output.safeParse(data)
+  const saved = savedUiSchema.safeParse(data)
   if (!saved.success) {
     throw notSaved(file, `${file} isn't the output of loupe ui.`)
   }

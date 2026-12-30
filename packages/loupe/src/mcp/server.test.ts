@@ -362,6 +362,13 @@ describe.each(ERAS)('the MCP server, protocol $protocol', (era) => {
         data: (shot.stdout as Buffer).toString('base64'),
       },
     ])
+
+    const file = await client.callTool({
+      name: 'screenshot',
+      arguments: { out, fileOnly: true },
+    })
+    expect(file.content).toMatchObject([{ type: 'text' }])
+    expect(file.structuredContent).toEqual(result.structuredContent)
   })
 
   it('refuses a tool that loupe has not', async () => {

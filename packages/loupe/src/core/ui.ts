@@ -257,6 +257,14 @@ function describeNode(node: UiNode): string {
   return parts.join(' ')
 }
 
+/** How many nodes a tree has, with the ones inside others. */
+export function countNodes(nodes: readonly UiNode[]): number {
+  return nodes.reduce(
+    (count, { children = [] }) => count + 1 + countNodes(children),
+    0,
+  )
+}
+
 /** An outline for a person: one line for each node, indented by depth. */
 export function describeUiTree(nodes: readonly UiNode[]): string[] {
   const lines: string[] = []

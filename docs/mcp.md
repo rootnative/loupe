@@ -35,6 +35,10 @@ The server runs one call at a time, because two touches at the same time
 lose events. A sweep sends its progress, and a cancelled call stops at a
 safe point. `screenshot` and `sweep` also give their images in the result.
 
+An image and a `ui` tree cost many tokens. When a script reads the file and
+the agent doesn't, give `fileOnly` with `out`: `screenshot` then gives no
+image, and `ui` gives the number of nodes in place of the tree.
+
 ## Two servers on one device
 
 Each agent with its own loupe server can use the same device, and each one

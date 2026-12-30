@@ -92,6 +92,51 @@ describe('ui', () => {
     }
   })
 
+  it('gives the tree only in the file with fileOnly', async () => {
+    const { context } = emulator36()
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'loupe-ui-'))
+    const out = path.join(dir, 'tree.json')
+
+    try {
+      const whole = await runCommand(registry, 'ui', {}, context)
+      const short = await runCommand(
+        registry,
+        'ui',
+        { out, fileOnly: true },
+        context,
+      )
+      if (!whole.ok || !short.ok) throw new Error('ui failed')
+      const text = await readFile(out, 'utf8')
+
+      expect(JSON.parse(text)).toEqual(whole.data)
+      expect(short.data).toMatchObject({
+        app: 'com.android.settings',
+        orientation: 'landscape-left',
+        file: out,
+        nodeCount: text.split('"frame":').length - 1,
+      })
+      expect(short.data).not.toHaveProperty('nodes')
+      expect(short.data).not.toHaveProperty('probe')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('needs out for fileOnly, before it reads the screen', async () => {
+    const { context, calls } = emulator36()
+
+    expect(
+      await runCommand(registry, 'ui', { fileOnly: true }, context),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: 'invalid_input',
+        message: 'fileOnly needs out: the file for the tree.',
+      },
+    })
+    expect(calls).toEqual([])
+  })
+
   it('prints an outline of the tree', async () => {
     const { context } = emulator36()
     const out: string[] = []

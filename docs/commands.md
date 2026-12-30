@@ -752,7 +752,8 @@ loupe screenshot <out> [options]
 | `--out <string>` | The PNG file to write. loupe makes its folder, and replaces a file that is there. (required) |
 | `--crop <string>` | Save only this part of the screen: x,y,width,height in dp, from the top-left corner of the current orientation. The part outside the screen is left out. It takes the place of the crop to a web page. |
 | `--full` | Save the whole screen of a web page, with the browser's bars and the system bars. By default, a screenshot of a web page holds the page only, so it shows no other tab and no address. |
-| `--scale <number>` | Scale the image down by this factor, for example 0.5 for half the width and half the height. A smaller file costs fewer tokens. |
+| `--scale <number>` | Scale the image down by this factor, for example 0.5 for half the width and half the height: the file, and over MCP the image in the result, which then costs fewer tokens. |
+| `--file-only` | Over MCP, give no image in the result, only the file: for a full-size file that a script reads. The CLI never gives the image. |
 
 It also takes these [shared options](#shared-options): `--app`, `--device`, `--adb-port`.
 
@@ -993,6 +994,7 @@ loupe ui [options]
 | Option | Description |
 | --- | --- |
 | `--out <string>` | Also write the result as JSON to this file, to give to check as mirrorOf later. loupe makes its folder, and replaces a file that is there. |
+| `--file-only` | Give the tree and the report of the probe only in the file of out, and in the result only how many nodes the tree has. A tree costs many tokens, so give it when a script or check reads the file. It needs out. |
 
 It also takes these [shared options](#shared-options): `--app`, `--device`, `--adb-port`.
 
@@ -1001,8 +1003,9 @@ Its result:
 | Field | Description |
 | --- | --- |
 | `app?: string` | The package of the window in the tree, or the bundle id of the app on iOS. |
-| `nodes: object[]` | The tree of the window in front. A system sheet, for example the share sheet, takes the place of the app below it. On iOS, the windows of the app: an alert and the share sheet are in them. |
-| `probe?: object` | The report of the app's \<LoupeProbe />, when the screen shows one. The probe's own node isn't in nodes. |
+| `nodes?: object[]` | The tree of the window in front. A system sheet, for example the share sheet, takes the place of the app below it. On iOS, the windows of the app: an alert and the share sheet are in them. Left out with fileOnly. |
+| `nodeCount?: number` | How many nodes the tree in the file has. Given only with fileOnly. |
+| `probe?: object` | The report of the app's \<LoupeProbe />, when the screen shows one. The probe's own node isn't in nodes. Left out with fileOnly. |
 | `probeFrame?: object` | The frame of the probe's own node, in dp (pt on iOS). The probe sits at the top-left of the view that holds it: on a web page, at the page's top-left. Left out when the screen shows no probe. |
 | `web?: object` | Left out for an app. With a browser in front, the screen is a web page: the browser, and the page on the screen. |
 | `warnings?: string[]` | What can make the result wrong, such as a probe that loupe can't read, or a page that loupe can't find. Left out when there is none. |
