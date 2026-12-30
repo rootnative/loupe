@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { type UsedDevice } from '../core/context'
 import { type LoupeError } from '../core/errors'
 import {
   byCommand,
@@ -360,5 +361,48 @@ describe('selectDevice on a system that is not macOS', () => {
       message:
         'No device has the serial or the AVD name "nothing". Run "loupe devices" to see the list.',
     })
+  })
+})
+
+describe('selectDevice, the device that a command uses', () => {
+  it('gives the simulator to the context, with its UDID and its name', async () => {
+    const used: UsedDevice[] = []
+    const { context } = mac({
+      ...simulators({ [PRO]: 'Booted' }),
+      ...adbDevices(),
+    })
+
+    await selectDevice({
+      ...context,
+      deviceUsed: (device) => used.push(device),
+    })
+
+    expect(used).toEqual([{ id: PRO, name: 'iPhone 16 Pro' }])
+  })
+
+  it('gives the Android device to the context, with its serial', async () => {
+    const used: UsedDevice[] = []
+    const { context } = mac({
+      ...simulators({}),
+      ...adbDevices('emulator-5554'),
+      ...emulator(),
+    })
+
+    await selectDevice({
+      ...context,
+      deviceUsed: (device) => used.push(device),
+    })
+
+    expect(used).toEqual([{ id: 'emulator-5554', name: 'emulator-5554' }])
+  })
+
+  it('gives no device when the selection fails', async () => {
+    const used: UsedDevice[] = []
+    const { context } = mac({ ...simulators({}), ...adbDevices() })
+
+    await expect(
+      selectDevice({ ...context, deviceUsed: (device) => used.push(device) }),
+    ).rejects.toMatchObject({ code: 'no_device' })
+    expect(used).toEqual([])
   })
 })

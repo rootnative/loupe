@@ -18,6 +18,14 @@ export interface HostLoad {
 /** The time of a tap, as `Date.now()` gives it, by device and process. */
 export type WaitTaps = Map<string, number>
 
+/** The device that a command works on. */
+export interface UsedDevice {
+  /** The serial of an Android device, or the UDID of a simulator. */
+  id: string
+  /** What a message calls it. */
+  name: string
+}
+
 /** How far a long command is. `progress` grows with each update. */
 export interface ProgressUpdate {
   progress: number
@@ -72,6 +80,11 @@ export interface CommandContext {
    * only in one call.
    */
   waitTaps?: WaitTaps
+  /**
+   * Takes the device that a command picked. The MCP server records it, to
+   * say when another server uses the same device. None: no record.
+   */
+  deviceUsed?: (device: UsedDevice) => void
 }
 
 /** A load average of this many for each CPU makes a computer busy. */

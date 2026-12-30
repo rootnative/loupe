@@ -34,6 +34,29 @@ The server runs one call at a time, because two touches at the same time
 lose events. A sweep sends its progress, and a cancelled call stops at a
 safe point. `screenshot` and `sweep` also give their images in the result.
 
+## Two servers on one device
+
+Each agent with its own loupe server can use the same device, and each one
+then changes the screen of the other: the app in front, the orientation,
+the theme and RTL. A check can then pass or fail on the screen of the other
+agent.
+
+A server records its last call on each device in loupe's state folder.
+When another server that still runs used the device of a call in the last
+10 minutes, the tool result says so in an extra text block. The block names
+the process of that server, its last command, and how long ago it ran. The
+call itself still runs. Give each agent its own device, or let one agent
+finish first.
+
+A later release will refuse such a call with an error, in place of the
+note. That will be a breaking change, and its notes will say how to share
+a device on purpose.
+
+Only servers have such a record. A call of the CLI is a new process each
+time, so loupe can't tell two agents on the CLI apart, and gives no such
+note there. Two servers with different `LOUPE_STATE_DIR` folders don't see
+each other.
+
 ## The skill
 
 `skills/loupe/SKILL.md` tells your agent how to use loupe: the workflow, the

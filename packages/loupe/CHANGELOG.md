@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 ## [Unreleased]
 
+### Added
+
+- MCP server: a note when two agents use one device. Each agent then changes the screen of the other, such as the app in front or the orientation, and a check could pass or fail on the wrong screen with no sign of it. A server now records its last call on each device. When another server that still runs used the device of a call in the last 10 minutes, the result has an extra text block with the process of that server, its last command and the time since then. The call still runs. The CLI gives no such note. A later release will refuse such a call with an error, in place of the note: that will be a breaking change.
+
 ## [0.1.4] - 2026-12-30
 
 ### Added

@@ -129,7 +129,14 @@ describe('warm', () => {
       ),
     })
 
-    const result = await runCommand(registry, 'warm', {}, context)
+    const used: string[] = []
+
+    const result = await runCommand(
+      registry,
+      'warm',
+      {},
+      { ...context, deviceUsed: ({ id }) => used.push(id) },
+    )
 
     expect(result).toMatchObject({
       ok: true,
@@ -138,6 +145,8 @@ describe('warm', () => {
         bundle: { path: expect.stringContaining('platform=android') },
       },
     })
+    // It reads the platform of the device and asks Metro: no use of the device.
+    expect(used).toEqual([])
   })
 
   it('names both start commands when nothing answers', async () => {

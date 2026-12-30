@@ -18,9 +18,12 @@ import {
   type CommandContext,
   createContext,
   type ProgressUpdate,
+  type UsedDevice,
 } from '../core/context'
 import { runCommand } from '../core/run-command'
+import { stateFolder } from '../core/state-folder'
 import { version } from '../version'
+import { type DeviceUses, trackDeviceUses } from './device-use'
 import { codeFolder, readCodeState, watchCode } from './stale'
 import { imageBlocks, toolResult, toolsOf } from './tools'
 
@@ -64,6 +67,11 @@ export interface McpServerOptions {
   skills?: SkillsExtension
   /** A warning to add to each tool result, when loupe's code on disk changed. */
   stale?: () => string | undefined
+  /**
+   * The record of the devices that each server uses. A result gets a
+   * warning when another server uses the device of the call.
+   */
+  uses?: DeviceUses
 }
 
 /**
@@ -73,7 +81,7 @@ export interface McpServerOptions {
 export function createMcpServer(
   registry: Registry,
   context: CommandContext,
-  { oneAtATime = serial(), skills, stale }: McpServerOptions = {},
+  { oneAtATime = serial(), skills, stale, uses }: McpServerOptions = {},
 ): McpServer {
   const tools = toolsOf(registry)
   const byName = new Map(tools.map((tool) => [tool.name, tool]))
@@ -98,10 +106,18 @@ export function createMcpServer(
     }
     const token = ctx.mcpReq._meta?.progressToken
     let last = -Infinity
+    const devices = new Map<string, UsedDevice>()
+    let shared: string | undefined
     const call: CommandContext = {
       ...context,
       signal: ctx.mcpReq.signal,
       ...(stale && { codeChanged: stale }),
+      ...(uses && {
+        deviceUsed: (device: UsedDevice) => {
+          devices.set(device.id, device)
+          shared = uses.use(device, name) ?? shared
+        },
+      }),
       ...(token !== undefined && {
         progress: (update: ProgressUpdate) => {
           // Each note of a call must go up. The runner of an iOS simulator
@@ -132,6 +148,12 @@ export function createMcpServer(
       if (warning && (result.ok || !result.error.message.includes(warning))) {
         shown.content.push({ type: 'text', text: warning })
       }
+      // A second record at the end: a long call, such as a sweep, must not
+      // look old to the other server, and that one can start in the middle.
+      for (const device of devices.values()) {
+        shared = uses?.use(device, name) ?? shared
+      }
+      if (shared) shown.content.push({ type: 'text', text: shared })
       return shown
     })
     return server.projectCallToolResult(output, tool.outputSchema)
@@ -180,6 +202,7 @@ export async function serveMcp(options: ServeOptions = {}): Promise<void> {
   } = options
   const oneAtATime = serial()
   const stale = startWatch(onerror)
+  const uses = trackDeviceUses(stateFolder(context))
   // A client can close stdin before the SDK makes a server, and then no
   // server closes.
   const ended = new Promise<void>((resolve) => stdin.once('end', resolve))
@@ -203,6 +226,7 @@ export async function serveMcp(options: ServeOptions = {}): Promise<void> {
           oneAtATime,
           skills,
           stale,
+          uses,
         })
         mcp.server.onclose = resolve
         return mcp
@@ -211,4 +235,5 @@ export async function serveMcp(options: ServeOptions = {}): Promise<void> {
     )
   })
   await Promise.race([ended, closed])
+  uses.release()
 }

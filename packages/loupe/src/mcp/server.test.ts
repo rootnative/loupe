@@ -17,6 +17,7 @@ import { type CommandContext } from '../core/context'
 import { LoupeError, throwIfCancelled } from '../core/errors'
 import { byCommand, fakeContext, missingTool } from '../testing/fake-exec'
 import { recorded } from '../testing/fixtures'
+import { type DeviceUses, trackDeviceUses } from './device-use'
 import {
   createMcpServer,
   INSTRUCTIONS,
@@ -45,10 +46,11 @@ async function connect(
   context: CommandContext = fakeContext(() => undefined).context,
   skills?: SkillsExtension,
   stale?: () => string | undefined,
+  uses?: DeviceUses,
 ): Promise<Client> {
   const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair()
   const handle = serveStdio(
-    () => createMcpServer(tools, context, { skills, stale }),
+    () => createMcpServer(tools, context, { skills, stale, uses }),
     { transport: serverEnd },
   )
   const client = new Client({ name: 'test', version: '0.0.0' }, era.options)
@@ -170,6 +172,90 @@ describe.each(ERAS)('the MCP server, protocol $protocol', (era) => {
       devices: [{ avd: 'Small_API_30' }],
     })
     expect(result.content).toContainEqual({ type: 'text', text: warning })
+  })
+
+  describe('with another server on the device of a call', () => {
+    const PHONE = { id: 'emulator-5554', name: 'emulator-5554' }
+    const usesPhone = createRegistry([
+      defineCommand({
+        name: 'touch',
+        summary: 'Uses a device.',
+        input: z.object({ fail: z.boolean().default(false) }),
+        output: z.object({ touched: z.boolean() }),
+        run: ({ fail }, context) => {
+          context.deviceUsed?.(PHONE)
+          if (fail) throw new LoupeError('timeout', 'The screen never came.')
+          return { touched: true }
+        },
+      }),
+      defineCommand({
+        name: 'idle',
+        summary: 'Uses no device.',
+        input: z.object({}),
+        output: z.object({}),
+        run: () => ({}),
+      }),
+    ])
+
+    async function twoServers() {
+      const folder = await mkdtemp(path.join(os.tmpdir(), 'loupe-uses-'))
+      closers.push(() => rm(folder, { recursive: true, force: true }))
+      const server = (pid: number) =>
+        connect(
+          era,
+          usesPhone,
+          undefined,
+          undefined,
+          undefined,
+          trackDeviceUses(folder, { pid, isAlive: () => true }),
+        )
+      return { first: await server(101), second: await server(202) }
+    }
+
+    const noteOf = (result: { content?: unknown }): string[] =>
+      (result.content as { type: string; text?: string }[])
+        .map((block) => block.text ?? '')
+        .filter((text) => text.startsWith('Another loupe MCP server'))
+
+    it('adds a text block that names the other server, and keeps the data', async () => {
+      const { first, second } = await twoServers()
+
+      const alone = await first.callTool({ name: 'touch', arguments: {} })
+      const shared = await second.callTool({ name: 'touch', arguments: {} })
+      const again = await first.callTool({ name: 'touch', arguments: {} })
+
+      expect(noteOf(alone)).toEqual([])
+      expect(shared.isError).toBeFalsy()
+      expect(shared.structuredContent).toEqual({ touched: true })
+      expect(noteOf(shared)).toEqual([
+        expect.stringContaining('(process 101) used emulator-5554'),
+      ])
+      expect(noteOf(again)).toEqual([
+        expect.stringContaining('(process 202) used emulator-5554'),
+      ])
+    })
+
+    it('adds it to an error too', async () => {
+      const { first, second } = await twoServers()
+      await first.callTool({ name: 'touch', arguments: {} })
+
+      const failed = await second.callTool({
+        name: 'touch',
+        arguments: { fail: true },
+      })
+
+      expect(failed.isError).toBe(true)
+      expect(noteOf(failed)).toHaveLength(1)
+    })
+
+    it('adds nothing to a call that uses no device', async () => {
+      const { first, second } = await twoServers()
+      await first.callTool({ name: 'touch', arguments: {} })
+
+      const idle = await second.callTool({ name: 'idle', arguments: {} })
+
+      expect(noteOf(idle)).toEqual([])
+    })
   })
 
   it('gives the command the warning of changed code, and names it once in an error that has it', async () => {

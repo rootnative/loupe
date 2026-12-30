@@ -98,6 +98,11 @@ it again. Images and `ui` trees cost the most.
    of the screen from that app.
 4. Run one loupe call at a time on a device. Two touches at the same time
    lose events. The MCP server already runs its calls one after the other.
+   Use a device alone: another agent on the same device changes its app in
+   front, its orientation, its theme and RTL, so your results can show its
+   screen. When a result says "Another loupe MCP server ... used" your
+   device, don't trust that result. Tell the user, and use another device
+   or wait until the other agent is done. The CLI gives no such note.
 
 ## An app in Expo Go
 

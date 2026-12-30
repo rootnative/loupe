@@ -106,7 +106,12 @@ export const warmCommand = defineCommand({
       port,
       timeout,
       entry,
-      platform: platform ?? (await selectDevice(context, device)).platform,
+      // The device gives only its platform here: `warm` asks Metro alone,
+      // so the call is no use of the device.
+      platform:
+        platform ??
+        (await selectDevice({ ...context, deviceUsed: undefined }, device))
+          .platform,
     }),
   format: ({ server, platform, app, bundle }) =>
     [

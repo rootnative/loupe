@@ -24,7 +24,6 @@ import { LoupeError } from '../../core/errors'
 import {
   ensureRunner,
   IDLE_SECONDS,
-  stateFolder,
   stopRunner,
   waitLeft,
   withRunner,
@@ -926,21 +925,5 @@ describe('stopRunner', () => {
       '4001',
     ])
     expect(existsSync(recordFile)).toBe(false)
-  })
-})
-
-describe('stateFolder', () => {
-  it("is the user's cache folder, or LOUPE_STATE_DIR", () => {
-    const { context: home } = fakeContext(() => undefined, {
-      HOME: '/Users/me',
-    })
-    expect(stateFolder(home)).toBe(
-      path.join('/Users/me', 'Library', 'Caches', 'loupe'),
-    )
-    const { context: set } = fakeContext(() => undefined, {
-      HOME: '/Users/me',
-      LOUPE_STATE_DIR: '/tmp/state',
-    })
-    expect(stateFolder(set)).toBe('/tmp/state')
   })
 })

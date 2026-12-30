@@ -41,6 +41,7 @@ function ios(
   context: CommandContext,
   { udid, name, os }: SimulatorEntry,
 ): SelectedDevice {
+  context.deviceUsed?.({ id: udid, name })
   return {
     platform: 'ios',
     target: { udid, name, os, signal: context.signal },
@@ -51,10 +52,9 @@ async function android(
   context: CommandContext,
   wanted?: string,
 ): Promise<SelectedDevice> {
-  return {
-    platform: 'android',
-    target: await selectAndroidDevice(context, wanted),
-  }
+  const target = await selectAndroidDevice(context, wanted)
+  context.deviceUsed?.({ id: target.serial, name: target.serial })
+  return { platform: 'android', target }
 }
 
 function notRunning(simulator: SimulatorEntry): LoupeError {

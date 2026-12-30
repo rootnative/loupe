@@ -7,7 +7,6 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { createServer } from 'node:net'
-import { homedir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import {
@@ -16,6 +15,7 @@ import {
   type ProgressUpdate,
 } from '../../core/context'
 import { LoupeError, throwIfCancelled } from '../../core/errors'
+import { stateFolder } from '../../core/state-folder'
 import { version } from '../../version'
 import { type IosTarget } from '../select'
 import {
@@ -80,17 +80,6 @@ export interface RunnerOptions {
   ping?: number
   /** Milliseconds for the ping after a first with no answer. Default: 20 000. */
   slowPing?: number
-}
-
-/**
- * Where loupe keeps the record and the log of each runner. The record has
- * the token, so only the user can read the folder and the file.
- */
-export function stateFolder({ env }: CommandContext): string {
-  return (
-    env.LOUPE_STATE_DIR ??
-    path.join(env.HOME ?? homedir(), 'Library', 'Caches', 'loupe')
-  )
 }
 
 function writeRecord(file: string, record: RunnerRecord): void {
