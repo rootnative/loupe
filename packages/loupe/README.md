@@ -159,8 +159,8 @@ directions.
 - `centred`: a text between two elements, off the centre of its container.
 - `touch-target`: an element too small to touch.
 - `mirrored`: in RTL, an element on the side where LTR puts it.
-- `truncated`: a text that the screen cuts with a "…". It's a warning, or a
-  finding when you name the rule.
+- `truncated`: a text that the screen cuts with a "…", or at the top or
+  the bottom of a line. It's a warning, or a finding when you name the rule.
 
 Each finding gives the element and its numbers in dp.
 [The rules](https://github.com/rootnative/loupe/blob/main/docs/rules.md)

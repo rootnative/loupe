@@ -112,5 +112,19 @@ finds the "…" in a screenshot.
   to your list of rules.
 - A text that has "…" or "..." itself doesn't count, and neither does an
   image.
-- loupe misses a text that is cut with no "…" (`ellipsizeMode="clip"`), one
-  that its container clips, and some over a photo or in very small type.
+- loupe misses a text that is cut at its side with no "…"
+  (`ellipsizeMode="clip"`), and some over a photo or in very small type.
+
+The rule also finds a text that the screen cuts at the top or the bottom
+of a line, which happens most at a large text size:
+
+- The box of the text is lower than its line, or a view around the text
+  clips it. In the screenshot, the ink of the text reaches the edge of that
+  box and stops there. A whole line has rows with no ink above and below
+  its glyphs.
+- It's a warning by default and a finding with `--rules truncated`, as the
+  "…" is. The warning or the finding gives the edge and its `y`.
+- A text that runs out of a view which doesn't clip it doesn't count.
+- loupe leaves out a text that its scroll view shows only in part, a text
+  that another element with a name or a touch covers, and each text of a
+  web page.

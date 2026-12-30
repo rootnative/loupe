@@ -81,6 +81,7 @@ import {
   stopMetro,
   warmMetro,
 } from './lib/expo-go.mjs'
+import { judgeCutLines } from './lib/cut-lines.mjs'
 import { judgeCutText } from './lib/cut-text.mjs'
 import { judgeFields } from './lib/fields.mjs'
 import { RUNNER_DIR } from './lib/ios-runner.mjs'
@@ -378,6 +379,7 @@ async function checkProbeApp() {
     checkPresses()
     checkFields()
     checkCutText()
+    checkCutLines()
     checkGateSweep()
     checkGateRtl(saveLtrScreens())
     checkSweepDirection()
@@ -672,6 +674,25 @@ function checkCutText() {
   if (!passed) keepScreen('cut-text.png')
   checkGate(
     'check on /cut-text: the texts with a "…" are findings with --rules truncated, and a warning by default',
+    passed,
+    `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}${detail}`,
+  )
+}
+
+/** `check --rules truncated` on the probe app's `/cut-lines` (`judgeCutLines`). */
+function checkCutLines() {
+  const opened = inExpoGo(
+    'open-url',
+    `exp://127.0.0.1:${PORT}/--/cut-lines`,
+    '--wait-id',
+    'whole-line',
+  )
+  const tree = inExpoGo('ui')
+  const named = inExpoGo('check', '--rules', 'truncated')
+  const { passed, detail } = judgeCutLines(tree, named)
+  if (!passed) keepScreen('cut-lines.png')
+  checkGate(
+    'check on /cut-lines: the texts that the screen cuts at the top or the bottom of a line are findings with --rules truncated',
     passed,
     `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}${detail}`,
   )

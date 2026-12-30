@@ -8,6 +8,7 @@ import {
   type Selector,
 } from './element'
 import { LoupeError } from './errors'
+import { type CutEdge, cutEdgesIn } from './cut-line'
 import { ellipsesIn } from './ellipsis'
 import { type ColumnSpan, inkColumns } from './ink'
 import { EDGES, type Edge, type InsetsReading } from './insets'
@@ -1756,6 +1757,69 @@ const CUT_NAMES = 5
  * card shows the "…" of each text in it, and on iOS the tree can have the
  * button of the card beside its texts.
  */
+/** A text that the screen cuts at the top or the bottom of a line. */
+interface CutLine {
+  node: UiNode
+  edge: CutEdge
+  /** Where the cut is, in dp. */
+  y: number
+}
+
+/**
+ * The part of each text that the views around it leave: its frame inside
+ * the frame of each element that holds it in the tree.
+ */
+function boxesInParents(nodes: readonly UiNode[]): Map<UiNode, Rect | null> {
+  const boxes = new Map<UiNode, Rect | null>()
+  const walk = (list: readonly UiNode[], clip: Rect | null | undefined) => {
+    for (const node of list) {
+      const box =
+        clip === undefined ? node.frame : clip && intersection(node.frame, clip)
+      boxes.set(node, box)
+      walk(node.children ?? [], box)
+    }
+  }
+  walk(nodes, undefined)
+  return boxes
+}
+
+/**
+ * The texts that the screen cuts at the top or the bottom of a line
+ * (`cutEdgesIn`). Left out, because the screenshot can't tell: a text that
+ * its scroll view shows only in part, a text that another element with a
+ * name or a touch covers, and a text of a web page, whose frame is the box
+ * of its glyphs.
+ */
+function cutLines(
+  screen: CheckedScreen,
+  image: Image,
+  texts: readonly { node: UiNode; shown: Rect }[],
+): CutLine[] {
+  if (screen.area || browserOf(screen.app)) return []
+  const near = tolerance(screen)
+  const { scale } = screen.display
+  const boxes = boxesInParents(screen.nodes)
+  const drawn = everyNode(screen.nodes).filter(
+    (node) => node.clickable || everyNode([node]).some(matters),
+  )
+  return texts.flatMap(({ node, shown }) => {
+    const box = boxes.get(node)
+    if (!node.text || !box || !containsRect(shown, node.frame, near)) return []
+    const own = new Set(everyNode([node]))
+    const covered = drawn.some((other) => {
+      if (own.has(other) || everyNode([other]).includes(node)) return false
+      const part = intersection(other.frame, box)
+      return part !== null && part.width > near && part.height > near
+    })
+    if (covered) return []
+    return cutEdgesIn(image, toPixelRect(box, scale)).map((edge) => ({
+      node,
+      edge,
+      y: round2(edge === 'top' ? box.y : rectBottom(box)),
+    }))
+  })
+}
+
 export function checkTruncated(
   screen: CheckedScreen,
   { failTruncated = false }: CheckOptions = {},
@@ -1804,11 +1868,27 @@ export function checkTruncated(
       )
     return dots ? [{ node, x: round2(dots.x), y: round2(dots.y) }] : []
   })
-  const findings = cut.map(({ node, x, y }) => ({
-    element: toElement(node),
-    message: `${name(node)} is cut: the screen shows it with a "…" at (${x}, ${y}).`,
-    details: { x, y },
-  }))
+  const withDots = new Set(cut.map(({ node }) => node))
+  const lines = cutLines(screen, image, checked).filter(
+    ({ node }) => !withDots.has(node),
+  )
+  const findings = [
+    ...cut.map(({ node, x, y }) => ({
+      element: toElement(node),
+      message: `${name(node)} is cut: the screen shows it with a "…" at (${x}, ${y}).`,
+      details: { x, y },
+    })),
+    ...lines.map(({ node, edge, y }) => ({
+      element: toElement(node),
+      message: `${name(node)} is cut at the ${edge} of a line, at y ${y}: its own box is lower than the line, or a view around it clips it.`,
+      details: { y },
+    })),
+  ]
+  const lineNames = lines
+    .slice(0, CUT_NAMES)
+    .map(({ node, edge, y }) => `${name(node)} at the ${edge} (y ${y})`)
+  const moreLines =
+    lines.length > CUT_NAMES ? `; and ${lines.length - CUT_NAMES} more` : ''
   const names = cut
     .slice(0, CUT_NAMES)
     .map(({ node, x, y }) => `${name(node)} at (${x}, ${y})`)
@@ -1819,10 +1899,19 @@ export function checkTruncated(
     passed: !failTruncated || findings.length === 0,
     checked: checked.length,
     findings: failTruncated ? findings : [],
-    ...(cut.length > 0 && !failTruncated
+    ...((cut.length > 0 || lines.length > 0) && !failTruncated
       ? {
           warnings: [
-            `The screen cuts ${cut.length === 1 ? 'a text' : `${cut.length} texts`} with a "…": ${names.join('; ')}${more}. An app can do that on purpose, so it's no finding. To make it one, name truncated in rules.`,
+            ...(cut.length > 0
+              ? [
+                  `The screen cuts ${cut.length === 1 ? 'a text' : `${cut.length} texts`} with a "…": ${names.join('; ')}${more}. An app can do that on purpose, so it's no finding. To make it one, name truncated in rules.`,
+                ]
+              : []),
+            ...(lines.length > 0
+              ? [
+                  `The screen cuts ${lines.length === 1 ? 'a text' : `${lines.length} texts`} at the top or the bottom of a line: ${lineNames.join('; ')}${moreLines}. The box of the text is lower than its line, or a view around it clips it. It's no finding by default. To make it one, name truncated in rules.`,
+                ]
+              : []),
           ],
         }
       : {}),

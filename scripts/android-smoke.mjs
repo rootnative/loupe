@@ -41,6 +41,7 @@ import {
   stopMetro,
   warmMetro,
 } from './lib/expo-go.mjs'
+import { judgeCutLines } from './lib/cut-lines.mjs'
 import { judgeCutText } from './lib/cut-text.mjs'
 import { judgeFields } from './lib/fields.mjs'
 import { connectMcp, firstJson } from './lib/mcp.mjs'
@@ -387,6 +388,7 @@ async function checkProbeApp(metro) {
   checkSlop()
   checkFields()
   checkCutText()
+  checkCutLines()
   checkSteps()
   await checkMcp()
   checkGateSweep()
@@ -659,6 +661,26 @@ function checkFields() {
     `check on /fields: the 24 dp input in no box is found, the two in a box that focuses them pass (${detail})`,
   )
   if (!passed) keepScreen('fields.png')
+}
+
+/** `check --rules truncated` on the probe app's `/cut-lines` (`judgeCutLines`). */
+function checkCutLines() {
+  loupe(
+    'open-url',
+    `exp://127.0.0.1:${PORT}/--/cut-lines`,
+    '--app',
+    EXPO_GO,
+    '--wait-id',
+    'whole-line',
+  )
+  const tree = loupe('ui', '--app', EXPO_GO)
+  const named = loupe('check', '--rules', 'truncated', '--app', EXPO_GO)
+  const { passed, detail } = judgeCutLines(tree, named)
+  check(
+    passed,
+    `check on /cut-lines: the texts that the screen cuts at the top or the bottom of a line are findings with --rules truncated (${detail})`,
+  )
+  if (!passed) keepScreen('cut-lines.png')
 }
 
 /** `check` on the probe app's `/cut-text`, with and without the rule (`judgeCutText`). */

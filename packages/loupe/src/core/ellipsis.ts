@@ -26,7 +26,7 @@ interface Shape extends PixelRect {
 }
 
 /** The commonest colour of the rect, as 0xRRGGBB: the background of a text. */
-function backgroundOf(image: Image, rect: PixelRect): number {
+export function backgroundOf(image: Image, rect: PixelRect): number {
   const counts = new Map<number, number>()
   let background = 0
   let most = 0
