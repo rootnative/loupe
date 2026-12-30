@@ -277,7 +277,7 @@ describe('readHitSlops', () => {
     })
   })
 
-  it('leaves out a view outside the window, and keeps one with no frame', () => {
+  describe('a view outside the window, which a scroll can bring in', () => {
     const at = (label: string, y: number) => ({
       ...button(label),
       stateNode: {
@@ -289,17 +289,44 @@ describe('readHitSlops', () => {
         }),
       },
     })
-    const root = component([
-      at('Shown', 600),
-      at('Below', 900),
-      button('No frame'),
-    ])
-
-    expect(
-      readHitSlops(hookOf(root), {
+    const read = (views: TestFiber[]) =>
+      readHitSlops(hookOf(component(views)), {
         window: { width: 400, height: 874 },
-      })?.hitSlops.map(({ label }) => label),
-    ).toEqual(['Shown', 'No frame'])
+      })
+
+    it('comes after the views in the window, the nearest first', () => {
+      const reading = read([
+        at('Far below', 1400),
+        at('Shown', 600),
+        at('Above', -200),
+        at('Below', 874),
+        button('No frame'),
+      ])
+
+      expect(reading?.hitSlops.map(({ label }) => label)).toEqual([
+        'Shown',
+        'No frame',
+        'Below',
+        'Above',
+        'Far below',
+      ])
+      expect(reading?.cut).toBe(false)
+    })
+
+    it('never takes the place of a view in the window at the limit', () => {
+      const reading = read([
+        ...Array.from({ length: MAX_HIT_SLOPS }, (_, index) =>
+          at(`Row ${index}`, 900 + index * 40),
+        ),
+        at('Shown', 600),
+      ])
+
+      const labels = reading?.hitSlops.map(({ label }) => label)
+      expect(labels).toHaveLength(MAX_HIT_SLOPS)
+      expect(labels?.[0]).toBe('Shown')
+      expect(labels).not.toContain(`Row ${MAX_HIT_SLOPS - 1}`)
+      expect(reading?.cut).toBe(true)
+    })
   })
 
   it("gives no frame where the measure doesn't call back at once, as in the old architecture", () => {
@@ -632,14 +659,25 @@ describe('readHitSlops', () => {
       ).toEqual(['No role', 'Radio', 'Role wins', 'gesture'])
     })
 
-    it('leaves out a view with no name, with no frame, or outside the window', () => {
+    it('leaves out a view with no name or with no frame', () => {
       const root = component([
         at(view({ onClick })),
         view({ onClick, accessibilityLabel: 'Not measured' }),
-        at(view({ onClick, accessibilityLabel: 'Below' }), { ...box, y: 900 }),
       ])
 
       expect(read(root)?.pressables).toEqual([])
+    })
+
+    it('gives a view outside the window after the ones in it', () => {
+      const root = component([
+        at(view({ onClick, accessibilityLabel: 'Below' }), { ...box, y: 900 }),
+        press('Shown'),
+      ])
+
+      expect(read(root)?.pressables?.map(({ label }) => label)).toEqual([
+        'Shown',
+        'Below',
+      ])
     })
 
     it('says when they stop at the limit', () => {
@@ -657,6 +695,22 @@ describe('readHitSlops', () => {
       const over = tabs(MAX_PRESSABLES + 1)
       expect(over?.pressables).toHaveLength(MAX_PRESSABLES)
       expect(over?.pressablesCut).toBe(true)
+    })
+
+    it("doesn't say so when only views outside the window are left out", () => {
+      const reading = read(
+        component(
+          Array.from({ length: MAX_PRESSABLES + 1 }, (_, index) =>
+            at(view({ onClick, accessibilityLabel: `Row ${index}` }), {
+              ...box,
+              y: index === 0 ? 100 : 900 + index * 80,
+            }),
+          ),
+        ),
+      )
+
+      expect(reading?.pressables).toHaveLength(MAX_PRESSABLES)
+      expect(reading).not.toHaveProperty('pressablesCut')
     })
 
     it('reads them only when the options ask for it', () => {

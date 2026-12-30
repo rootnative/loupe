@@ -26,7 +26,9 @@ export function scrollVariantOf(route: string): ScrollVariant | undefined {
 
 // The rows fill one screen, so the close button after them shows only after
 // a scroll down, in each orientation. Defect: the button is 24 × 24 dp. The
-// fixed one is 48 × 48 dp with the same 24 dp icon.
+// fixed one is 48 × 48 dp with the same 24 dp icon. The button below it is
+// 32 × 32 dp with a hitSlop to 48, and passes in both: a scroll makes no
+// commit of React, so the probe must report it before it shows.
 export function ScrollScreen({ variant }: { variant: ScrollVariant }) {
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
@@ -57,6 +59,14 @@ export function ScrollScreen({ variant }: { variant: ScrollVariant }) {
         >
           <View style={styles.icon} />
         </Pressable>
+        <Pressable
+          testID="more"
+          accessibilityLabel="More"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => {}}
+          style={styles.more}
+        />
       </ScrollView>
     </View>
   )
@@ -77,4 +87,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   icon: { width: 24, height: 24, backgroundColor: '#1d1d1f' },
+  more: {
+    alignSelf: 'center',
+    marginTop: 24,
+    width: 32,
+    height: 32,
+    backgroundColor: '#1d1d1f',
+  },
 })

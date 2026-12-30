@@ -376,6 +376,7 @@ async function checkProbeApp() {
     await checkAppState()
     checkExpoReload()
     checkSteps()
+    checkScrolledSlop()
     checkPresses()
     checkFields()
     checkCutText()
@@ -620,6 +621,41 @@ function checkSteps() {
     'sweep of /skeleton with --wait-label: the check waits for the button that shows after 6 s',
     !skeleton?.error && loaded.includes('Loaded button'),
     `link 3: ${skeleton?.error ? JSON.stringify(skeleton.error) : loaded.join(', ') || 'no finding'}`,
+  )
+}
+
+/**
+ * The probe app's `/scroll/fixed` has a button of 32 pt with a hitSlop to
+ * 48 pt below the first screen. The probe reads the views before the scroll,
+ * and a scroll makes no commit of React, so the check after it passes only
+ * when the probe reports the views outside the window too.
+ */
+function checkScrolledSlop() {
+  const folder = path.join(out, 'sweep-scrolled-slop')
+  const swept = inExpoGo(
+    'sweep',
+    '--url',
+    `exp://127.0.0.1:${PORT}/--/scroll/fixed`,
+    '--scroll',
+    '--rules',
+    'touch-target',
+    '--out',
+    folder,
+  )
+  let below
+  try {
+    const { screens } = JSON.parse(
+      readFileSync(path.join(folder, 'report.json'), 'utf8'),
+    )
+    below = screens.find(({ scrolled }) => scrolled)
+  } catch {
+    below = undefined
+  }
+  const result = below?.check?.results[0]
+  checkGate(
+    'sweep --scroll of /scroll/fixed: the hitSlop of a button below the first screen counts after the scroll',
+    swept.exit === 0 && result?.checked >= 2,
+    `exit ${swept.exit}; touch targets after the scroll: ${result?.checked ?? 'none'}; findings: ${result?.findings.map(({ message }) => message).join(' ') || 'none'}${below?.error ? `; ${JSON.stringify(below.error)}` : ''}`,
   )
 }
 

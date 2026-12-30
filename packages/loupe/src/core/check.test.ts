@@ -640,6 +640,53 @@ describe('checkTouchTarget with the hitSlop that the probe gives', () => {
     expect(result.warnings).toHaveLength(1)
   })
 
+  describe('with a view that was outside the screen when the probe read it', () => {
+    const control = (width: number, height: number, y = 300) =>
+      node([60, y, width, height], { label: 'Sample switch', clickable: true })
+    const read = (width: number, height: number) => [
+      {
+        label: 'Sample switch',
+        slop: all(8),
+        frame: rect(60, SIZE.height + 200, width, height),
+      },
+    ]
+
+    it('counts its hitSlop: a scroll brought it to the screen', () => {
+      expect(
+        checkTouchTarget({
+          ...screen([root([control(52, 32)])]),
+          hitSlops: read(52, 32),
+        }),
+      ).toMatchObject({ passed: true, checked: 1 })
+    })
+
+    it('leaves it out at another size, as an item of a closed drawer', () => {
+      expect(
+        checkTouchTarget({
+          ...screen([root([control(52, 32)])]),
+          hitSlops: read(280, 48),
+        }).findings[0]?.message,
+      ).toBe(
+        'label "Sample switch" is 52 × 32 dp; a touch target needs 48 × 48 dp.',
+      )
+    })
+
+    it('does not compare an axis on which a scroll view cut the element', () => {
+      const list = node([0, 100, SIZE.width, 250], {
+        type: 'android.widget.ScrollView',
+        scrollable: true,
+        children: [control(32, 20, 100)],
+      })
+
+      expect(
+        checkTouchTarget({
+          ...screen([root([list])]),
+          hitSlops: read(32, 32),
+        }),
+      ).toMatchObject({ passed: true, checked: 1 })
+    })
+  })
+
   it('gives a warning, not a finding, when only the largest of the hitSlops that match makes it whole', () => {
     // Two buttons with one text and no testID: loupe can't tell which view
     // of the probe is which.

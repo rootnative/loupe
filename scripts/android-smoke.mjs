@@ -510,7 +510,8 @@ function checkSweep() {
  * `sweep --scroll` on the probe app's long list: the close button shows
  * only after a scroll. The defect is found on the scrolled screen alone,
  * each screen comes back to its top with no warning, and the list shows
- * its first row at the end.
+ * its first row at the end. The button of 32 dp below it has a hitSlop to
+ * 48 dp, which the probe read before the scroll, so it gives no finding.
  */
 function checkSweepScroll() {
   const folder = path.join(out, 'sweep-scroll')
@@ -537,6 +538,10 @@ function checkSweepScroll() {
   }
   const screens = report?.screens ?? []
   const warnings = screens.flatMap((screen) => screen.warnings)
+  // The close button, and the one with the hitSlop.
+  const targets = screens
+    .at(-1)
+    ?.check?.results.find(({ rule }) => rule === 'touch-target')?.checked
   const sheet = data?.variants?.[0]?.scrolledSheet
   const nodes = loupe('ui', '--app', EXPO_GO).data?.nodes ?? []
   const firstRow = findNode(nodes, (node) => node.id === 'row-1')
@@ -550,13 +555,14 @@ function checkSweepScroll() {
     failures[0].scrolled === true &&
     failures[0].rules.join() === 'touch-target' &&
     !failures[0].error &&
+    targets >= 2 &&
     warnings.length === 0 &&
     sheet !== undefined &&
     pngSize(sheet) !== undefined &&
     firstRow !== undefined
   check(
     passed,
-    `sweep --scroll: the defect found after the scroll only, each screen back at its top (exit ${swept.exit}; ${data?.screens} screens; failed: ${failures.map(({ number, scrolled, rules, error }) => `${number}${scrolled ? ' scrolled' : ''} ${error?.code ?? rules.join('+')}`).join(', ') || 'none'}; warnings: ${warnings.join(' ') || 'none'}; first row ${firstRow ? 'shown' : 'not shown'})`,
+    `sweep --scroll: the defect found after the scroll only, each screen back at its top (exit ${swept.exit}; ${data?.screens} screens; failed: ${failures.map(({ number, scrolled, rules, error }) => `${number}${scrolled ? ' scrolled' : ''} ${error?.code ?? rules.join('+')}`).join(', ') || 'none'}; touch targets on the last screen: ${targets}; warnings: ${warnings.join(' ') || 'none'}; first row ${firstRow ? 'shown' : 'not shown'})`,
   )
   if (!passed) keepScreen('sweep-scroll.png')
 }

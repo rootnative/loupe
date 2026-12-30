@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- The report left out each view outside the window. The probe reads the views after a change of React, and a scroll is no such change, so a view that a scroll brought to the screen was missing from the report. loupe then failed `touch-target` for a control whose `hitSlop` makes it large enough, such as a switch of 32 dp. On iOS, it also didn't check a tab or a `Pressable` with no role after a scroll. `hitSlops` and `pressables` now hold the views in the window first, then the ones nearest to it, up to the same limits. Update loupe too: an older one can match a view outside the window to an element with the same name.
+
 ## [0.1.5] - 2026-12-30
 
 No change in the probe. It has the version of loupe, because the two packages release together.

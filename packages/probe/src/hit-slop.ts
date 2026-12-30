@@ -90,6 +90,52 @@ function isOutside(
   )
 }
 
+/**
+ * How far a view is outside a window of `size`. Below 0 for a view that
+ * shows a part, and for one with no frame.
+ */
+function distanceOutside(
+  frame: ProbeFrame | undefined,
+  size: { width: number; height: number } | undefined,
+): number {
+  if (!frame || !size || !isOutside(frame, size)) return -1
+  return Math.max(
+    -(frame.x + frame.width),
+    frame.x - size.width,
+    -(frame.y + frame.height),
+    frame.y - size.height,
+  )
+}
+
+/**
+ * Each view once, `limit` at most: the ones in the window first, then the
+ * nearest to it. A scroll brings those into the window with no commit of
+ * React, so the probe doesn't read the views again, and a report of only
+ * the window would miss them.
+ */
+function nearest<View extends { frame?: ProbeFrame }>(
+  views: readonly View[],
+  limit: number,
+  window: { width: number; height: number } | undefined,
+): {
+  views: View[]
+  /** True when a view is left out. */
+  cut: boolean
+  /** True when a view in the window is left out. */
+  windowCut: boolean
+} {
+  const once = new Map(views.map((view) => [JSON.stringify(view), view]))
+  const sorted = [...once.values()]
+    .map((view) => ({ view, distance: distanceOutside(view.frame, window) }))
+    .sort((a, b) => a.distance - b.distance)
+  const next = sorted[limit]
+  return {
+    views: sorted.slice(0, limit).map(({ view }) => view),
+    cut: next !== undefined,
+    windowCut: next !== undefined && next.distance < 0,
+  }
+}
+
 /** The React DevTools hook that React Native installs in development. */
 interface DevToolsHook {
   renderers?: Map<number, unknown>
@@ -431,7 +477,7 @@ function takesHiddenPress(view: Fiber): boolean {
 
 export interface HitSlopReading {
   hitSlops: ProbeHitSlop[]
-  /** True when `hitSlops` stopped at `MAX_HIT_SLOPS` with more views to give. */
+  /** True when the app has more than `MAX_HIT_SLOPS` views to give. */
   cut: boolean
   /**
    * True when a stack shows a see-through modal in front, such as
@@ -455,12 +501,15 @@ export interface HitSlopReading {
    * doesn't show. Left out when the options don't ask for it.
    */
   pressables?: ProbeView[]
-  /** True when `pressables` stopped at `MAX_PRESSABLES` with more to give. */
+  /** True when the window has more than `MAX_PRESSABLES` views to give. */
   pressablesCut?: true
 }
 
 export interface HitSlopOptions {
-  /** The app's window: a view whose frame has no part in it is left out. */
+  /**
+   * The app's window: its views come first, then the nearest ones outside
+   * it. A view of `turned` with no part in it is left out.
+   */
   window?: { width: number; height: number }
   /** Default: the global `nativeFabricUIManager` of the New Architecture. */
   manager?: FabricUIManager
@@ -477,10 +526,10 @@ export interface HitSlopOptions {
  * helper must never crash the app. A stack keeps the screens of its history
  * mounted, and their views can have the names of the views in front, so the
  * walk skips each screen of react-native-screens that doesn't show. A view
- * outside the window, such as a row of a long list, is left out. A text
- * input in a pressable that takes the press for it (`fieldReach`) gets the
- * reach of that pressable as its hitSlop. The same
- * walk gives each view with a name in a turned view (`isTurned`), with a
+ * outside the window, such as a row that a scroll brings in, comes after
+ * the views in it (`nearest`). A text input in a pressable that takes the
+ * press for it (`fieldReach`) gets the reach of that pressable as its
+ * hitSlop. The same walk gives each view with a name in a turned view (`isTurned`), with a
  * hitSlop or not: the UI tree gives such a view the box around it. With
  * `pressables`, it also gives each view that takes a press which the iOS
  * tree doesn't show (`takesHiddenPress`).
@@ -498,13 +547,11 @@ export function readHitSlops(
 ): HitSlopReading | undefined {
   try {
     if (!hook?.renderers || !hook.getFiberRoots) return undefined
-    const found = new Map<string, ProbeHitSlop>()
+    const found: ProbeHitSlop[] = []
     const turned = new Map<string, ProbeView>()
     const inTurned = new Set<Fiber>()
-    const pressables = new Map<string, ProbeView>()
+    const pressed: ProbeView[] = []
     const reaches = new Map<Fiber, ProbeInsets>()
-    let pressablesCut = false
-    let cut = false
     let turnedCut = false
     let seeThrough: true | undefined
     let origin: { x: number; y: number } | undefined
@@ -527,11 +574,7 @@ export function readHitSlops(
     const readPressable = (view: Fiber) => {
       if (!takesHiddenPress(view)) return
       const each = viewOf(view, manager)
-      if (!each?.frame || !shown(each.frame)) return
-      const key = JSON.stringify(each)
-      if (pressables.has(key)) return
-      if (pressables.size >= MAX_PRESSABLES) pressablesCut = true
-      else pressables.set(key, each)
+      if (each?.frame) pressed.push(each)
     }
     for (const rendererId of hook.renderers.keys()) {
       for (const root of hook.getFiberRoots(rendererId)) {
@@ -550,25 +593,21 @@ export function readHitSlops(
             reaches.set(field.input, field.reach)
           }
           const hitSlop = hitSlopOf(fiber, manager, reaches.get(fiber))
-          if (!hitSlop || !shown(hitSlop.frame)) continue
-          const key = JSON.stringify(hitSlop)
-          if (!found.has(key) && found.size >= MAX_HIT_SLOPS) {
-            cut = true
-            continue
-          }
-          found.set(key, hitSlop)
+          if (hitSlop) found.push(hitSlop)
         }
       }
     }
+    const hitSlops = nearest(found, MAX_HIT_SLOPS, window)
+    const pressables = nearest(pressed, MAX_PRESSABLES, window)
     return {
-      hitSlops: [...found.values()],
-      cut,
+      hitSlops: hitSlops.views,
+      cut: hitSlops.cut,
       ...(seeThrough && { seeThrough }),
       ...(origin && { origin }),
       ...(turned.size > 0 ? { turned: [...turned.values()] } : {}),
       ...(turnedCut ? { turnedCut: true as const } : {}),
-      ...(withPressables ? { pressables: [...pressables.values()] } : {}),
-      ...(pressablesCut ? { pressablesCut: true as const } : {}),
+      ...(withPressables ? { pressables: pressables.views } : {}),
+      ...(pressables.windowCut ? { pressablesCut: true as const } : {}),
     }
   } catch {
     return undefined

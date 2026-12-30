@@ -61,6 +61,9 @@ An element that you can press fails when it's smaller than 48 × 48 dp
 - With the probe, loupe adds the `hitSlop` of each view to its size. When
   the probe stopped at its limit of views with a `hitSlop`, or gave none for
   a screen with a finding, loupe also gives a warning.
+- A view that a scroll brings to the screen gets its `hitSlop` too, with the
+  probe of this version, when its name and its size match. A view with no
+  name gets none after a scroll.
 - With no probe, from 40 dp, loupe gives a warning: a `hitSlop` can make it
   whole.
 - The elements of one size share a warning line.

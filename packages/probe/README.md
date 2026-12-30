@@ -90,16 +90,16 @@ holds `loupe:` and a short JSON report:
 | `direction` | `ltr` or `rtl`. |
 | `colorScheme` | `light` or `dark`: the `colorScheme` prop, else the system's. Left out when neither gives one. |
 | `route` | The `route` prop, when you pass one. |
-| `hitSlops` | Each view with a `hitSlop` and a `testID`, an accessibility label or text inside it: those names, the `hitSlop` of each side, and the view's `frame` in the window. A text input in a pressable that takes the press for it counts too, also with no name: its `hitSlop` reaches to the edges of that pressable. A view outside the window is left out. 200 at most. Left out when React Native gives no React DevTools hook. |
+| `hitSlops` | Each view with a `hitSlop` and a `testID`, an accessibility label or text inside it: those names, the `hitSlop` of each side, and the view's `frame` in the window. A text input in a pressable that takes the press for it counts too, also with no name: its `hitSlop` reaches to the edges of that pressable. The views in the window come first, then the ones nearest to it, because a scroll can bring those in. 200 at most. Left out when React Native gives no React DevTools hook. |
 | `origin` | The probe's own place in the window, in the unit of the frames. Left out when the probe can't measure itself. |
-| `hitSlopsCut` | `true` when `hitSlops` stopped at 200 views, so a view with a `hitSlop` can be missing. Left out otherwise. |
+| `hitSlopsCut` | `true` when the app has more than 200 such views, so a view with a `hitSlop` can be missing. Left out otherwise. |
 | `links` | On a web page only: each link (`<a href>`, `role="link"`) whose box is larger than its text, with an `aria-label` or text inside it: those names, and the width and height of its box in CSS px. 200 at most. Left out of a native app. |
 | `linksCut` | `true` when `links` stopped at 200 links, so a link can be missing. Left out otherwise. |
 | `seeThrough` | `true` when a stack of react-native-screens shows a see-through modal in front (`transparentModal`, `containedTransparentModal`). On Android, the screen below it stays in the tree, and loupe's `check` warns that its rules check it too. Left out otherwise. |
 | `turned` | Each view in a turned view, with a `testID`, an accessibility label or text inside it: those names, and the view's `frame` in the window. A turned view has a `matrix` in its `transform`, or a `rotate` or a `skew` of an angle other than 0 or of an animated angle. The turned view counts too. A view outside the window is left out. 50 at most. Left out when there is none. |
 | `turnedCut` | `true` when `turned` stopped at 50 views, so a view in a turned view can be missing. Left out otherwise. |
-| `pressables` | On iOS only: each view that takes a press which the accessibility tree doesn't show, with a `testID`, an accessibility label or text inside it: those names, and the view's `frame` in the window. React Native gives iOS no trait for a tab, a radio button, a checkbox, a menu item or a `Pressable` with no role. A button isn't in the list, because the tree shows it. A view outside the window, or one that the probe can't measure, is left out. 100 at most. Empty when there is none. |
-| `pressablesCut` | `true` when `pressables` stopped at 100 views, so a view that takes a press can be missing. Left out otherwise. |
+| `pressables` | On iOS only: each view that takes a press which the accessibility tree doesn't show, with a `testID`, an accessibility label or text inside it: those names, and the view's `frame` in the window. React Native gives iOS no trait for a tab, a radio button, a checkbox, a menu item or a `Pressable` with no role. A button isn't in the list, because the tree shows it. A view that the probe can't measure is left out. The views in the window come first, then the ones nearest to it. 100 at most. Empty when there is none. |
+| `pressablesCut` | `true` when the window has more than 100 such views, so a view that takes a press can be missing. Left out otherwise. |
 
 loupe finds the label in the accessibility tree that it reads already, so
 the probe needs no network and no port. The label holds these fields and
@@ -127,7 +127,9 @@ finding: give each one its own `testID`. The probe reads the views when
 the route, the theme, the safe area or the window changes, and 200 ms
 after React changes the app's views. So a view that shows later on the
 same route, such as an item of a menu that opens, is in the report a
-moment after it shows.
+moment after it shows. A scroll changes no view of React, so the probe
+doesn't read again for it: the report already has the views that the scroll
+brings in. loupe matches such a view by its name and its size.
 
 A text field often has a pressable around its input, and a press on that
 box focuses the input. The tree gives only the input, which can be as low as

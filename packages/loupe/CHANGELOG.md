@@ -8,6 +8,10 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 - `sweep --wait-id 2=station-list`: the element that a link must show before its check, by the number of the link in the list. `--wait-text` and `--wait-label` name it by its text or its accessibility label. A screen that waits for its data behind a still skeleton keeps still, so a sweep checked the skeleton and passed it. With the option, loupe checks the screen only when the element is on it. When the element doesn't come in `--wait-timeout`, the screen fails with `timeout`, and gets no check. Links with no such option wait as before.
 
+### Fixed
+
+- `touch-target` failed a control that a scroll brought to the screen, such as a switch of 32 dp whose `hitSlop` makes it large enough. The probe didn't report the views outside the window, and it doesn't read them again after a scroll. The rule now takes the `hitSlop` of such a view when its name and its size match. On iOS, the rule also checks a tab or a `Pressable` with no role that a scroll brought in: before, it passed them with no check. This needs the probe of this version.
+
 ## [0.1.5] - 2026-12-30
 
 ### Added

@@ -719,6 +719,28 @@ function turnedWarning(targets: readonly UiNode[], min: number, unit: Unit) {
 }
 
 /**
+ * True for a view of the probe that can be the element by its name. The
+ * probe can have read a view before a scroll brought it to the screen:
+ * then its frame is outside the screen, and its size is the element's. A
+ * view that stays outside, such as an item of a closed drawer, can have the
+ * name of an element of another size. An axis on which the tree can have
+ * cut the element (`clipped`) doesn't count.
+ */
+function canBeElement(
+  { frame }: HitSlop,
+  node: UiNode,
+  screen: ScreenTree,
+  clipped: ReadonlySet<Axis>,
+): boolean {
+  if (!frame || intersection(frame, screenRect(screen))) return true
+  const { width, height } = node.frame
+  return (
+    (clipped.has('x') || Math.abs(frame.width - width) <= SAME_FRAME) &&
+    (clipped.has('y') || Math.abs(frame.height - height) <= SAME_FRAME)
+  )
+}
+
+/**
  * The hitSlop that the probe gives for the element: by its testID, else its
  * label, else the text in it. A match by a name that is more exact wins, so
  * a button with its own label doesn't take the hitSlop of other buttons
@@ -726,14 +748,19 @@ function turnedWarning(targets: readonly UiNode[], min: number, unit: Unit) {
  * screen is the element's win (three "Send" buttons with three hitSlops).
  * With none there, such as a view that measures larger than the element
  * that the UI tree gives, or a probe that gives no frames, each view with
- * that name counts. When no name matches, the views whose frame is the
- * element's count: the tree can show no name for a view whose name the
- * probe has, such as a `nativeID` on iOS or a text of icon glyphs only.
+ * that name counts, when it can be the element (`canBeElement`). When no
+ * name matches, the views whose frame is the element's count: the tree can
+ * show no name for a view whose name the probe has, such as a `nativeID` on
+ * iOS or a text of icon glyphs only.
  */
 function hitSlopOf(
   node: UiNode,
-  hitSlops: readonly HitSlop[] | undefined,
+  screen: CheckedScreen,
+  clipped: ReadonlySet<Axis>,
 ): SlopMatch | undefined {
+  const hitSlops = screen.hitSlops?.filter((view) =>
+    canBeElement(view, node, screen, clipped),
+  )
   if (!hitSlops?.length) return undefined
   const names = namesOf(node)
   const named = [
@@ -950,7 +977,7 @@ export function checkTouchTarget(screen: CheckedScreen): RuleResult {
     const safariLink = isSafariLink(node, screen)
     const box = safariLink ? linkBoxOf(node, screen.links) : undefined
     const { width, height } = box ?? node.frame
-    const match = hitSlopOf(node, screen.hitSlops)
+    const match = hitSlopOf(node, screen, clipped)
     const measure = (slop: Insets | undefined) => {
       const touch = {
         width: width + (slop ? slop.left + slop.right : 0),
