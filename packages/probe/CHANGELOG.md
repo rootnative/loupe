@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-30
+
+No change in the probe. It has the version of loupe, because the two packages release together.
+
 ## [0.1.4] - 2026-12-30
 
 No change in the probe. It has the version of loupe, because the two packages release together.
@@ -54,7 +58,8 @@ The first stable version. The probe gives loupe the facts about a screen that on
 - **The web build.** On a page, the probe stays at the corner of the browser's view, and it reports the box of each link that is larger than its text.
 - Peer dependencies: `react` 18 or later, `react-native` 0.73 or later, and `react-native-safe-area-context` 4 or later.
 
-[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.4...HEAD
+[unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.5...HEAD
+[0.1.5]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.5
 [0.1.4]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.4
 [0.1.3]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.3
 [0.1.2]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.2
