@@ -1,3 +1,9 @@
+<!--
+  Absolute URL, not a relative path: this README is the npm package page, and
+  npm does not resolve repository-relative image paths.
+-->
+<img src="https://raw.githubusercontent.com/rootnative/loupe/main/assets/brand/loupe-mark.png" alt="" width="88" height="88" />
+
 # @rootnative/loupe
 
 Layout checks for iOS and Android, built for AI agents.
