@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { recordedIos, recordedIosText } from '../../testing/fixtures'
+import { locationAlert } from '../../testing/ios-cover'
 import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
 import { measureElementIos, measureShotIos } from './measure'
@@ -38,7 +39,7 @@ function withoutProbe(tree: unknown): unknown {
 }
 
 /** A runner that gives the recorded landscape screen. */
-function landscapeRunner(tree: unknown = landscapeTree()) {
+function landscapeRunner(tree: unknown = landscapeTree(), cover: object = {}) {
   return fakeRunner({
     display: {
       orientation: 'landscapeLeft',
@@ -47,6 +48,7 @@ function landscapeRunner(tree: unknown = landscapeTree()) {
       scale: 3,
     },
     tree: { tree },
+    'tree com.apple.springboard': { tree: cover },
     screenshot: {
       png: recordedIos(`${SHOTS}/landscapeLeft.png`).toString('base64'),
     },
@@ -117,4 +119,35 @@ describe('measureShotIos', () => {
     expect(runs?.[0]?.from).toBe(0)
     expect(runs?.at(-1)?.to).toBeCloseTo(874, 5)
   }, 30_000)
+})
+
+describe('measure under an alert of iOS', () => {
+  const under = () => landscapeRunner(landscapeTree(), locationAlert()).runner
+  const COVERED = {
+    code: 'app_not_in_front',
+    message: expect.stringContaining(
+      "so the screenshot doesn't show the colours of the app.",
+    ),
+  }
+
+  it('reads no colours and no ink', async () => {
+    await expect(
+      measureShotIos(
+        under(),
+        TARGET,
+        EXPO_GO,
+        { line: { axis: 'row', at: 200 } },
+        { tolerance: 8, minLength: 1 },
+      ),
+    ).rejects.toMatchObject(COVERED)
+    await expect(
+      measureElementIos(under(), TARGET, EXPO_GO, TITLE, 32),
+    ).rejects.toMatchObject(COVERED)
+  })
+
+  it('gives the frame of an element as before: the alert moves nothing', async () => {
+    const { element } = await measureElementIos(under(), TARGET, EXPO_GO, TITLE)
+
+    expect(element.text).toBe('Centred title')
+  })
 })

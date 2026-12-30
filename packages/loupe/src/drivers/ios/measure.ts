@@ -11,12 +11,33 @@ import {
   measureShot,
   type ShotTarget,
 } from '../../core/measure'
+import { type Capture } from '../../core/screenshot'
 import { type Insets } from '../../core/units'
 import { type IosTarget } from '../select'
 import { insetsOfIosUi, withModalHint } from './insets'
 import { type RunnerClient } from './runner-client'
 import { captureIos } from './screenshot'
+import { requireNoCover } from './system-cover'
 import { readIosUi } from './ui'
+
+/**
+ * The screenshot for the colours of `app`. An alert or the passcode sheet of
+ * iOS covers a part of the app and dims the rest, so with one there it fails.
+ */
+async function captureColours(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+): Promise<Capture> {
+  const capture = await captureIos(runner, target, app)
+  await requireNoCover(
+    runner,
+    target,
+    app,
+    "the screenshot doesn't show the colours of the app",
+  )
+  return capture
+}
 
 /** The colour runs of a line, or the ink in a box, of the upright screenshot. */
 export async function measureShotIos(
@@ -26,7 +47,7 @@ export async function measureShotIos(
   shot: ShotTarget,
   options: { tolerance: number; minLength: number },
 ): Promise<DisplayState & { line?: Line; ink?: Ink; warnings: string[] }> {
-  const capture = await captureIos(runner, target, app)
+  const capture = await captureColours(runner, target, app)
   return {
     ...capture.display,
     ...measureShot(capture, shot, options),
@@ -80,7 +101,7 @@ export async function measureElementIos(
     element: { ...element, safeAreaSource: source },
     ...(inkTolerance !== undefined && {
       ink: measureElementInk(
-        await captureIos(runner, target, app),
+        await captureColours(runner, target, app),
         display.pixels,
         element.frame,
         inkTolerance,

@@ -1512,10 +1512,10 @@ let record
 /**
  * A yes to the question of iOS for the location, on the page of
  * `checkPermissionAlert`. The alert isn't in Safari's tree, so `ui` must name
- * it in a warning. A swipe through Safari would refuse the permission, so it
- * must fail. Then Safari asks for the site in an alert of its own. A position
- * that doesn't come (code 2 or 3) also proves the permission; code 1 is a
- * refusal.
+ * it in a warning, and `check` must give no verdict. A swipe through Safari
+ * would refuse the permission, so it must fail. Then Safari asks for the site
+ * in an alert of its own. A position that doesn't come (code 2 or 3) also
+ * proves the permission; code 1 is a refusal.
  */
 async function checkPermissionYes(url) {
   const inSafari = (...args) =>
@@ -1529,6 +1529,7 @@ async function checkPermissionYes(url) {
     warning = data?.warnings?.find((line) => /alert of iOS/.test(line))
     if (!warning) await sleep(2000)
   }
+  const checked = inSafari('check')
   const swiped = inSafari('swipe', '200', '600', '200', '400')
   const allowed = inSafari('tap', '--label', 'Allow While Using App')
   const tries = []
@@ -1548,15 +1549,16 @@ async function checkPermissionYes(url) {
   }
   const passed =
     warning !== undefined &&
+    checked.error?.code === 'app_not_in_front' &&
     swiped.error?.code === 'app_not_in_front' &&
     allowed.ok &&
     answer !== undefined &&
     answer.text !== 'refused 1'
   if (!passed) keepScreen('permission-alert-yes.png')
   checkGate(
-    'tap answers yes to the permission alert of iOS, and a swipe under it moves nothing',
+    'tap answers yes to the permission alert of iOS, and check and swipe refuse under it',
     passed,
-    `ui: ${warning ?? 'no warning'}; swipe ${swiped.ok ? 'ran' : swiped.error.code}; tap ${allowed.ok ? 'ran' : JSON.stringify(allowed.error)}; ${tries.join(', ')}; the page says ${answer?.text ?? 'nothing'}`,
+    `ui: ${warning ?? 'no warning'}; check ${checked.ok ? 'ran' : checked.error.code}; swipe ${swiped.ok ? 'ran' : swiped.error.code}; tap ${allowed.ok ? 'ran' : JSON.stringify(allowed.error)}; ${tries.join(', ')}; the page says ${answer?.text ?? 'nothing'}`,
   )
 }
 

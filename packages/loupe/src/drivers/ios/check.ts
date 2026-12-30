@@ -22,6 +22,7 @@ import { type IosTarget } from '../select'
 import { insetsOfIosUi, withModalHint } from './insets'
 import { type RunnerClient } from './runner-client'
 import { captureIos } from './screenshot'
+import { requireNoCover } from './system-cover'
 import { type IosUi, readIosUi } from './ui'
 
 export interface CheckedIos {
@@ -53,7 +54,10 @@ function noInsetRule(target: IosTarget, ui: IosUi, why: string): RuleResult {
  * from the probe; with none, the inset rule doesn't run (`safeAreaSource:
  * "none"`), and the others take no insets. A screenshot comes when a rule
  * of `IMAGE_RULES` runs or `shot` asks for one; it must have the size of the
- * tree's screen, else `not_idle`.
+ * tree's screen, else `not_idle`. An alert or the passcode sheet of iOS over
+ * the app fails the check: it isn't in the tree, so each rule could pass on a
+ * screen that a person can't use. loupe looks for it after the screenshot, so
+ * it also finds one that came since the tree.
  */
 export async function checkIosUi(
   runner: RunnerClient,
@@ -89,6 +93,12 @@ export async function checkIosUi(
     image = decodeCapture(png)
     requireSameScreen(ui.display.pixels, image)
   }
+  await requireNoCover(
+    runner,
+    target,
+    app,
+    "the screen of the app can't be checked now",
+  )
   // A web page: the rules take the page as the screen, with its own nodes.
   const pageWarnings: string[] = []
   const page = checkedPageOf(ui, pageWarnings)

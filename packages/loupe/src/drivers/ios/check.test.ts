@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { recordedIos, recordedIosText } from '../../testing/fixtures'
+import { locationAlert, passcodeSheet } from '../../testing/ios-cover'
 import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
 import { checkIosUi } from './check'
@@ -165,6 +166,43 @@ describe('checkIosUi', () => {
     expect(check.results[0]).toMatchObject({ passed: false, checked: 1 })
     expect(check.results[0]?.findings[0]?.element.id).toBe('tab-scan')
   })
+
+  it.each([
+    ['an alert of iOS', locationAlert(), 'The alert of iOS "Allow “Safari”'],
+    [
+      'the passcode sheet of iOS',
+      passcodeSheet(),
+      'The passcode sheet of iOS covers host.exp.Exponent',
+    ],
+  ])('gives no verdict on a screen that %s covers', async (_, cover, start) => {
+    const { runner, requests } = fakeRunner({
+      'tree com.apple.springboard': { tree: cover },
+    })
+    const error: unknown = await checkIosUi(
+      runner,
+      TARGET,
+      EXPO_GO,
+      centredDefect(),
+      ['overflow'],
+    ).catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({
+      code: 'app_not_in_front',
+      message: expect.stringMatching(
+        /so the screen of the app can't be checked now\. .*loupe dismiss/,
+      ),
+    })
+    expect((error as Error).message.startsWith(start)).toBe(true)
+    expect(requests).toHaveLength(1)
+  })
+
+  it('finds an alert that came after the tree, during the screenshot', async () => {
+    const { runner, requests } = shotRunner()
+    await checkIosUi(runner, TARGET, EXPO_GO, centredDefect(), ['centred'])
+
+    const order = requests.map(({ cmd }) => cmd)
+    expect(order.indexOf('tree')).toBeGreaterThan(order.indexOf('screenshot'))
+  }, 30_000)
 
   it("doesn't run the inset rule with no probe, fails it, and says why", async () => {
     const { runner } = fakeRunner({})

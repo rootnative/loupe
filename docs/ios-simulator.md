@@ -87,6 +87,11 @@ ID or the passcode. They aren't in the tree of the app. loupe finds them:
   that isn't in it, gives `app_not_in_front` with the buttons.
 - `swipe`, `drag` and `scroll-to` give `app_not_in_front`, and so do `type`
   and `key` with an alert that has no field.
+- `check` gives `app_not_in_front` too: the rules read the tree of the app,
+  so they could pass on a screen that a person can't use. A `sweep` fails
+  that screen with the same code, keeps its screenshot, and goes on. So does
+  `measure` for the colours of a line and for the ink, because an alert dims
+  the app.
 - On the passcode sheet, `type` and `key enter` go to its field. A simulator
   with no passcode takes any text.
 - `dismiss` closes both. A permission then gets a no, and the app that asked
