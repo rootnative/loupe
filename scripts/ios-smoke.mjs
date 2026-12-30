@@ -576,8 +576,9 @@ function checkErrorPage() {
   inExpoGo('open-url', 'exp://127.0.0.1:19999')
   const page = inExpoGo('wait', '--label', 'Go home', '--timeout', '60000')
   const nodes = flat(inExpoGo('ui').data?.nodes ?? [])
-  const title = nodes.find(
-    ({ text }) => text?.startsWith('There was a problem loading ') === true,
+  // "running the requested project" with no Metro on the port (Expo Go 58).
+  const title = nodes.find(({ text }) =>
+    /^There was a problem (loading|running) /.test(text ?? ''),
   )
   if (!page.ok || !title) keepScreen('error-page.png')
   const opened = expoCommand('expo-open', '--route', '/slop')
@@ -1937,7 +1938,19 @@ try {
         spawnSync('xcrun', ['simctl', 'terminate', udid, SAFARI])
         spawnSync('xcrun', ['simctl', 'launch', udid, SAFARI])
         await untilInFront(record, SAFARI)
-        await sleep(2000)
+        // On a busy Mac, Safari was in front for 2 s with no address in its
+        // tree yet, so the tap found nothing (run 52848558883).
+        loupe(
+          'wait',
+          '--label',
+          'Address',
+          '--timeout',
+          '30000',
+          '--device',
+          udid,
+          '--app',
+          SAFARI,
+        )
       },
     },
   ]
