@@ -12,7 +12,7 @@ import { decodeCapture, requireSameScreen } from '../../core/screenshot'
 import { checkedPageOf, pageZoom, requirePageNodes } from '../../core/web'
 import { type AndroidTarget } from './devices'
 import { insetsOfUi } from './insets'
-import { fullScreenKeyboardWarning } from './keyboard'
+import { shownKeyboardWarning } from './keyboard'
 import { captureAndroid } from './screenshot'
 import { type AndroidUi, readAndroidPageUi } from './ui'
 
@@ -73,9 +73,11 @@ export async function checkAndroidUi(
   const results = names.map((name) => RULE_CHECKS[name](screen, options))
   // Only while a keyboard shows: a check of a screen with none reads no
   // more from the device.
-  const keyboardWarning = ui.imeVisible
-    ? await fullScreenKeyboardWarning(target)
-    : undefined
+  const keyboardWarning = await shownKeyboardWarning(
+    target,
+    ui,
+    ui.display.size.height,
+  )
   return {
     check: {
       ...ui.display,

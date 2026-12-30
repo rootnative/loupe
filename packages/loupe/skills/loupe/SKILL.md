@@ -272,8 +272,8 @@ What differs from an app:
    shows, as on an emulator or a simulator that sees a hardware keyboard.
    On a simulator, only the user can turn off "Connect Hardware Keyboard"
    in the Simulator app. On Android in landscape, the keyboard can fill
-   the screen and hide the app: a warning in `waited` and in `check` says
-   so.
+   the screen and hide the app, and Gboard can show only a toolbar and no
+   keyboard: a warning in `waited` and in `check` says so.
 2. Run `check`. Read `passed`, then the findings of each rule that failed.
 3. For the landscapes, run one `sweep` with the screen's link and
    `orientation` `landscape-left,landscape-right`. In Expo Go, the link is

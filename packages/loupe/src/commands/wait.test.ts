@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { run } from '../cli/run'
 import { decodePng, encodePng } from '../core/png'
 import { runCommand } from '../core/run-command'
-import { FULL_SCREEN_KEYBOARD_WARNING } from '../drivers/android/keyboard'
+import {
+  FULL_SCREEN_KEYBOARD_WARNING,
+  TOOLBAR_ONLY_WARNING,
+} from '../drivers/android/keyboard'
 import { TRANSIENT_RETRIES } from '../drivers/android/ui'
 import { chromeDisplays, pageServiceRuns } from '../testing/chrome'
 import { byCommand, type FakeRun, fakeContext } from '../testing/fake-exec'
-import { recorded } from '../testing/fixtures'
+import { recorded, recordedText } from '../testing/fixtures'
 import { registry } from './index'
 
 const ADB = 'adb -s emulator-5554'
@@ -498,13 +501,30 @@ describe('the wait options of the actions', () => {
       'mIsInputViewShown=true',
       'mIsInputViewShown=false',
     )
-    const tapWith = async (dump: string) => {
+    /** The display dump with the keyboard's source `height` px high. */
+    const keyboardOf = (height: number) => {
+      const displays = recordedText(
+        'api-36/none/rotation-1/settings/dumpsys-window-displays.txt',
+      )
+      const frame = `[0,${1080 - height}][2400,1080]`
+      const stdout = displays.replaceAll(
+        'type=ime frame=[0,0][0,0] visible=false',
+        `type=ime frame=${frame} visibleFrame=${frame} visible=true`,
+      )
+      expect(stdout).not.toBe(displays)
+      return { [`${ADB} shell dumpsys window displays`]: { stdout } }
+    }
+    const tapWith = async (
+      dump: string,
+      displays: Readonly<Record<string, FakeRun>> = {},
+    ) => {
       const { context } = emulator36(
         [SETTINGS, changed(1200, 540)],
         undefined,
         {
           ...TAP,
           [`${ADB} shell dumpsys input_method`]: { stdout: dump },
+          ...displays,
         },
       )
       return runCommand(
@@ -536,6 +556,25 @@ describe('the wait options of the actions', () => {
       expect(result.ok).toBe(true)
       expect(JSON.stringify(result)).not.toContain('soft keyboard')
       expect(JSON.stringify(result)).not.toContain('fills the screen')
+    })
+
+    // Android says "shown" and "with keys" for Gboard's toolbar too: only
+    // the height differs, 0 px on API 36 and 63 px on API 35.
+    it.each([0, 63])(
+      "warns when only Gboard's toolbar shows, with %i px",
+      async (height) => {
+        expect(await tapWith(shown, keyboardOf(height))).toMatchObject({
+          ok: true,
+          data: { waited: { warnings: [TOOLBAR_ONLY_WARNING] } },
+        })
+      },
+    )
+
+    it('gives no warning for a docked keyboard', async () => {
+      const result = await tapWith(shown, keyboardOf(500))
+
+      expect(result.ok).toBe(true)
+      expect(JSON.stringify(result)).not.toContain('only a toolbar')
     })
 
     it('warns when the keyboard fills the screen in its full-screen mode', async () => {

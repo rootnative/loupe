@@ -6,7 +6,10 @@ import { run } from '../cli/run'
 import { type CommandContext } from '../core/context'
 import { encodePng } from '../core/png'
 import { SEE_THROUGH_WARNING } from '../drivers/android/check'
-import { FULL_SCREEN_KEYBOARD_WARNING } from '../drivers/android/keyboard'
+import {
+  FULL_SCREEN_KEYBOARD_WARNING,
+  TOOLBAR_ONLY_WARNING,
+} from '../drivers/android/keyboard'
 import { runCommand } from '../core/run-command'
 import { withCutText } from '../testing/cut-text'
 import { byCommand, fakeContext, type FakeRun } from '../testing/fake-exec'
@@ -244,9 +247,14 @@ describe('check', () => {
     const shown = await checked(screen(displays, inputMethod), {
       rules: 'touch-target',
     })
+    const toolbar = await checked(screen(flat, inputMethod), {
+      rules: 'touch-target',
+    })
 
     expect(full.warnings).toContain(FULL_SCREEN_KEYBOARD_WARNING)
     expect(shown.warnings).not.toContain(FULL_SCREEN_KEYBOARD_WARNING)
+    expect(shown.warnings).not.toContain(TOOLBAR_ONLY_WARNING)
+    expect(toolbar.warnings).toContain(TOOLBAR_ONLY_WARNING)
   })
 
   it('reads the screen once, and takes a screenshot only for centred and truncated', async () => {

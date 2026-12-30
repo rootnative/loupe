@@ -18,6 +18,7 @@ import { type Point, rectCentre } from '../../core/units'
 import { type AndroidTarget } from './devices'
 import { dumpWindowDisplays, windowDisplayOf } from './display'
 import { requireAppOnDevice, unreadFocusError } from './foreground'
+import { KEYBOARD_SHARE } from './keyboard'
 import {
   IME_SOURCES,
   type InsetSource,
@@ -35,8 +36,6 @@ const SHARE_SHEET_PACKAGES = new Set(['android', 'com.android.intentresolver'])
 const SYSTEM_UI = 'com.android.systemui'
 const CANCEL_BUTTON = 'android:id/closeButton'
 const INPUT_METHOD_WINDOW = 'TYPE_INPUT_METHOD'
-/** A keyboard's source is this share of the screen height or more. */
-const KEYBOARD_SHARE = 1 / 5
 /** A dialog this long after a tap on Wait for its process shows again. */
 const SHOWS_AGAIN_MS = 10 * 60_000
 

@@ -1473,6 +1473,14 @@ async function checkStylus() {
   loupe('tap', '--id', 'field', '--app', EXPO_GO)
   const opened = loupe('wait', '--text', 'keyboard shown', '--app', EXPO_GO)
   keepState('stylus-open')
+  // Gboard shows a toolbar here, and no docked keyboard.
+  const warnings =
+    loupe('check', '--rules', 'touch-target', '--app', EXPO_GO).data
+      ?.warnings ?? []
+  check(
+    warnings.some((warning) => warning.includes('only a toolbar')),
+    `check in the stylus mode: a warning says that only a toolbar shows (warnings: ${warnings.join(' | ') || 'none'})`,
+  )
   const stylus = dismissThenWait('keyboard hidden', '--all')
   const ways = closedBy(stylus.result)
   checkSheet(
