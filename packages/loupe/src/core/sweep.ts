@@ -77,8 +77,13 @@ export interface SweepDriver {
   setTheme(theme: SweepTheme): Promise<string[]>
   /** The text size of the system now, as a scale: 1 is the default. */
   textSize(): Promise<number>
-  /** Sets the text size, and gives the scale that the device then has. */
-  setTextSize(scale: number): Promise<number>
+  /**
+   * Sets the text size, and gives the scale that the device then has.
+   * `restarted` says that the driver stopped the app for it, so the next
+   * open starts it: an Android app can show an empty screen after a change
+   * of the font scale.
+   */
+  setTextSize(scale: number): Promise<{ scale: number; restarted: boolean }>
   /** Waits until the screen keeps still; `timeout` when it doesn't. */
   waitStill(): Promise<void>
   /**
@@ -712,10 +717,12 @@ export async function sweep(
       }
       for (const textSize of textList) {
         // The device can take another size than the one asked: iOS has 12.
-        const textScale =
+        const sizeSet =
           textSize === undefined
             ? undefined
             : await driver.setTextSize(textSize)
+        if (sizeSet?.restarted) coldNext = true
+        const textScale = sizeSet?.scale
         const sized = textScale === undefined ? {} : { textScale }
         for (const orientation of orientationList) {
           for (const theme of themeList) {

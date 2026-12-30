@@ -743,13 +743,27 @@ export async function runnerState(
   return client ? 'ready' : 'none'
 }
 
+/** How long `stopRunner` waits for xcodebuild to end by itself. */
+const STOP_WAIT_MS = 10_000
+
+export interface StopOptions {
+  /** Milliseconds to wait for xcodebuild to end after the runner quits. Default: 10 000. */
+  wait?: number
+  /** Milliseconds between two looks at xcodebuild. Default: 500. */
+  poll?: number
+}
+
 /**
  * Stops the runner of the simulator, when one runs or starts, and removes
- * its record.
+ * its record. It returns when the xcodebuild of the runner is gone: one
+ * that still runs can start the runner again, and boot a simulator that
+ * the caller shuts down next. So it waits for xcodebuild to end after the
+ * runner quits, and stops it when it stays.
  */
 export async function stopRunner(
   context: CommandContext,
   target: IosTarget,
+  { wait = STOP_WAIT_MS, poll = 500 }: StopOptions = {},
 ): Promise<boolean> {
   const folder = stateFolder(context)
   const recordFile = path.join(folder, `runner-${target.udid}.json`)
@@ -766,5 +780,14 @@ export async function stopRunner(
   }
   await client.request({ cmd: 'quit' }, { timeout: 5000 }).catch(() => {})
   client.close()
+  const derived = derivedFolder(folder, record.udid)
+  const until = Date.now() + wait
+  while (
+    Date.now() < until &&
+    (await runsRunner(context, record.pid, derived))
+  ) {
+    await sleep(poll)
+  }
+  await stopOldRun(context, record.pid, derived)
   return true
 }

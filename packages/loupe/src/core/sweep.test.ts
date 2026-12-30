@@ -57,6 +57,8 @@ function checkOf(orientation: Orientation, passed: boolean): ScreenCheck {
 }
 
 interface Script {
+  /** The driver stops the app for a new text size, as on Android. */
+  restartForTextSize?: boolean
   /** The links whose screen fails a rule. */
   defects?: string[]
   /** The links that give this error on the wait. */
@@ -126,6 +128,7 @@ function fakeDriver(
     openErrors = {},
     lockedLinks = [],
     turnShots,
+    restartForTextSize = false,
   }: Script = {},
   start: DeviceLook = { orientation: 'portrait', theme: 'light' },
 ) {
@@ -192,8 +195,9 @@ function fakeDriver(
     setTextSize: async (scale) => {
       calls.push(`text size ${scale}`)
       // As an iOS simulator: 2 is the size of 1.94.
+      const changed = textScale !== (scale === 2 ? 1.94 : scale)
       textScale = scale === 2 ? 1.94 : scale
-      return textScale
+      return { scale: textScale, restarted: restartForTextSize && changed }
     },
     waitStill: async () => {
       const error = errors[url]
@@ -361,6 +365,27 @@ describe('sweep', () => {
     expect(existsSync(path.join(folder, 'portrait-light-text-2.png'))).toBe(
       true,
     )
+  })
+
+  it('opens the first link cold after a text size that stopped the app', async () => {
+    const { driver, calls } = fakeDriver({ restartForTextSize: true })
+
+    await sweep(driver, {
+      urls: [A, B],
+      textSizes: [1, 2],
+      out: path.join(out, 'text-size-restart'),
+    })
+
+    expect(calls).toEqual([
+      'text size 1',
+      `open ${A}`,
+      `open ${B}`,
+      'text size 2',
+      `open ${A} cold`,
+      `open ${B}`,
+      'text size 1',
+      'restore portrait light false false',
+    ])
   })
 
   it('names no text size, and sets none, in a sweep with no text sizes', async () => {

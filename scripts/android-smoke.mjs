@@ -669,6 +669,9 @@ function checkTextSize() {
   const before = loupe('text-size')
   const set = loupe('text-size', '1.3')
   const back = loupe('text-size', String(before.data?.scale ?? 1))
+  // Expo Go shows an empty screen after a change of the font scale: the
+  // checks after this one need the app again.
+  loupe('expo-reload', '--port', String(PORT))
   check(
     before.ok &&
       set.data?.scale === 1.3 &&

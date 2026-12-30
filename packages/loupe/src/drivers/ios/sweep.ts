@@ -250,8 +250,10 @@ export function iosSweepDriver(
       return warnings
     },
     textSize: async () => (await readTextSizeIos(context, target)).scale,
-    setTextSize: async (scale) =>
-      (await setTextSizeIos(context, target, scale)).scale,
+    setTextSize: async (scale) => ({
+      scale: (await setTextSizeIos(context, target, scale)).scale,
+      restarted: false,
+    }),
     waitStill: async () => {
       const still = await waitStillIos(runner, target, app, {
         timeout: waitTimeout,

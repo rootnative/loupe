@@ -216,8 +216,17 @@ export function androidSweepDriver(
       return warnings
     },
     textSize: async () => (await readTextSizeAndroid(target)).scale,
-    setTextSize: async (scale) =>
-      (await setTextSizeAndroid(target, scale)).scale,
+    setTextSize: async (scale) => {
+      const before = await readTextSizeAndroid(target)
+      if (Math.abs(before.scale - scale) <= 0.005) {
+        return { scale: before.scale, restarted: false }
+      }
+      const now = await setTextSizeAndroid(target, scale)
+      // Android starts the screen of an app again for a new font scale, and
+      // Expo Go then shows an empty screen until it starts again.
+      if (app) await forceStopAndroid(target, app)
+      return { scale: now.scale, restarted: app !== undefined }
+    },
     waitStill: async () => {
       const still = await waitStillAndroid(target, app, {
         timeout: waitTimeout,

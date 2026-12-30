@@ -936,6 +936,28 @@ describe('stopRunner', () => {
     expect(await stopRunner(context, TARGET)).toBe(false)
   })
 
+  it('stops an xcodebuild that stays after the runner quits', async () => {
+    let state = ''
+    const { context, calls, ...rest } = setup(undefined, (call) =>
+      call.file === 'ps' ? psOf(state) : call.file === 'kill' ? {} : undefined,
+    )
+    state = rest.state
+    ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()
+
+    expect(await stopRunner(context, TARGET, { wait: 30, poll: 5 })).toBe(true)
+    expect(calls.map(({ file }) => file)).toContain('kill')
+  })
+
+  it('stops no process when xcodebuild ended by itself', async () => {
+    const { context, calls } = setup(undefined, (call) =>
+      call.file === 'ps' ? { code: 1 } : undefined,
+    )
+    ;(await ensureRunner(context, TARGET, { ...FAST, root })).close()
+
+    expect(await stopRunner(context, TARGET, { wait: 30, poll: 5 })).toBe(true)
+    expect(calls.map(({ file }) => file)).not.toContain('kill')
+  })
+
   it('stops the xcodebuild of a start that still runs, and removes the record', async () => {
     let state = ''
     const { context, calls, recordFile, ...rest } = setup('silent', (call) =>

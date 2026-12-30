@@ -899,7 +899,9 @@ A large text size shows the texts that a fixed height cuts and the figures that 
 
 On an iOS simulator, loupe takes the size of iOS whose scale is the nearest: 2 gives `accessibility-large` (1.94). The result gives the scale that the device has. On Android, loupe writes the font scale as it is; Android's own settings go from 0.85 to 2.
 
-The setting stays after the command. The result gives the size before, in `before`: set it again at the end. An app shows the new size at once, or after its next start.
+The setting stays after the command. The result gives the size before, in `before`: set it again at the end. On an iOS simulator, an app shows the new size at once.
+
+On Android, the system starts the screen of the app again for a new font scale, and an app can then show an empty screen: Expo Go does. Start the app again after each change, with `reload` or `expo-reload`. A `sweep` with `textSize` and `app` does that itself.
 
 ```sh
 loupe text-size [scale] [options]
