@@ -432,7 +432,7 @@ longer `timeout` or a calmer computer can help. The codes:
 | `no_device` | Ask the user to start an emulator or a simulator, or to connect an Android phone. |
 | `device_ambiguous` | Run `devices`, then give `device`. |
 | `device_unavailable` | The device is offline, not authorized, or still booting; on Android, also while its user still starts after the boot. Wait, or ask the user. |
-| `tool_missing` | loupe can't find adb, Xcode's `xcrun`, or its iOS runner. The message names which. For adb, ask the user to set `ANDROID_HOME`. For `xcrun`, ask the user to install Xcode. |
+| `tool_missing` | loupe can't find adb, Xcode's `xcrun`, its iOS runner, or its own folder. The message names which. For adb, ask the user to set `ANDROID_HOME`. For `xcrun`, ask the user to install Xcode. |
 | `tool_failed` | adb, Metro or Expo Go failed. Read the message: for a bundle, it gives Metro's error, and for Expo Go, the text of its error page. |
 | `app_not_in_front` | Another app or a dialog is in front. Run `dismiss` for a dialog or a sheet, or `foreground` for the app. For an "isn't responding" dialog on Android, give `dismiss` the `app`: when the dialog shows again, it closes the process that hangs, but never your app and nothing on a real phone. A warning says when it can't. When the message says that the app stopped, it can have crashed: don't try the same call again; read the simulator's or the device's log, then open the app again. |
 | `not_idle` | The screen didn't keep still long enough to read it. Run `wait` with `still`, then try again. An animation that never stops, or a long one, keeps a screen from loupe: take a screenshot, wait until it ends, or open another route. On iOS, a Mac that is too busy can also give no screenshot in time: loupe tries once more, then gives this code. Wait until the Mac is less busy. |
@@ -445,6 +445,7 @@ longer `timeout` or a calmer computer can help. The codes:
 | `invalid_input` | Fix the input. The message names the field. |
 | `unsupported` | loupe can't do this on this device or API level, or with this server. The message says why. |
 | `cancelled` | The call was cancelled. loupe stopped at a safe point. |
+| `internal` | An error that loupe didn't expect: a bug in loupe. Try once more. When it fails again, tell the user the message. |
 
 ## The CLI
 

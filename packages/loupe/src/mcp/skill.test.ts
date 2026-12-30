@@ -5,12 +5,8 @@ import { RULES } from '../core/check'
 import { ERROR_CODES } from '../core/errors'
 import { skillsFolder } from './server'
 
-/** Codes that only a wrong CLI command or a loupe bug gives. */
-const NOT_FOR_AGENTS = new Set([
-  'unknown_command',
-  'invalid_output',
-  'internal',
-])
+/** Codes that an agent can't act on: a wrong CLI command, a wrong output. */
+const NOT_FOR_AGENTS = new Set(['unknown_command', 'invalid_output'])
 
 // Git on Windows checks out text files with CRLF line ends.
 const text = (
