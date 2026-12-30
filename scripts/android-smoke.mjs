@@ -392,6 +392,7 @@ async function checkProbeApp(metro) {
   checkCutLines()
   checkScrollEnd()
   checkTextSize()
+  checkErrorPage()
   checkSteps()
   await checkMcp()
   checkGateSweep()
@@ -743,6 +744,34 @@ function checkCutText() {
     `check on /cut-text: the texts with a "…" are findings with --rules truncated, and a warning by default (${detail})`,
   )
   if (!passed) keepScreen('cut-text.png')
+}
+
+/**
+ * Expo Go's error page, from a link to a port where nothing answers: its
+ * activity and the id of its message are what `expo-open` looks for, and
+ * `expo-open` then brings the app back.
+ */
+function checkErrorPage() {
+  loupe('open-url', 'exp://127.0.0.1:19999', '--app', EXPO_GO)
+  const page = loupe(
+    'wait',
+    '--id',
+    'error_message',
+    '--timeout',
+    '60000',
+    '--app',
+    EXPO_GO,
+  )
+  const front = focus()
+  if (!page.ok) keepScreen('error-page.png')
+  const opened = loupe('expo-open', '--route', '/slop', '--port', String(PORT))
+  check(
+    page.ok &&
+      front.endsWith('ErrorActivity') &&
+      opened.ok &&
+      opened.data.route === '/slop',
+    `expo-open after Expo Go's error page: the page is known, and the app comes back (${page.ok ? `page: ${JSON.stringify(page.data?.element?.text)}` : JSON.stringify(page.error)}; focus ${front}; ${opened.ok ? `route ${opened.data.route}, opened ${opened.data.opens} times ${JSON.stringify(opened.data.reopens)}` : JSON.stringify(opened.error)})`,
+  )
 }
 
 /**

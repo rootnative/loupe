@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { LoupeError } from '../../core/errors'
 import { byCommand, fakeContext } from '../../testing/fake-exec'
 import { recorded, recordedText } from '../../testing/fixtures'
+import { pngHeader } from '../../testing/png'
 import { selectAndroidDevice } from './devices'
 import { forceStopExpoGo, showInExpoGo } from './expo'
 
@@ -367,6 +368,128 @@ describe('showInExpoGo, an app on another route', () => {
         "The last read: the app on /typography. A link doesn't always move an app that is open on another route: run loupe expo-reload --route /appstate",
       ),
     })
+  })
+})
+
+describe("showInExpoGo and Expo Go's error page", () => {
+  const LINK = 'exp://127.0.0.1:8081/--/appstate'
+  const errorPage = {
+    stdout: recordedText(DISPLAYS).replace(
+      EXPERIENCE,
+      'host.exp.exponent/host.exp.exponent.experience.ErrorActivity',
+    ),
+  }
+  // Written by hand from Expo Go's layout (error_fragment.xml, SDK 58), in
+  // the form of the recorded dumps: no run has recorded the page yet.
+  const node = (id: string, text: string, y: number) =>
+    `<node index="0" text="${text}" resource-id="host.exp.exponent:id/${id}" class="android.widget.TextView" package="host.exp.exponent" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[42,${y}][1038,${y + 80}]" drawing-order="0" hint="" />`
+  const page = (...nodes: string[]) => ({
+    stdout:
+      `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">` +
+      `<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="host.exp.exponent" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]" drawing-order="0" hint="">${nodes.join('')}</node>` +
+      `</hierarchy>UI hierchary dumped to: /dev/tty`,
+  })
+  const failed = page(
+    node('error_header', 'Something went wrong.', 400),
+    node('error_message', 'React Native Runtime is shutting down', 500),
+    node('reload_button', '', 700),
+  )
+  const app = recorded('api-36/expo/open/shown.ui-tty.txt')
+
+  function emulator(focus: unknown[], dumps: unknown[]) {
+    const table = byCommand({
+      'adb devices -l': recorded('api-36/host/adb-devices-l.txt'),
+      [`${ADB} shell getprop`]: recorded('api-36/device/getprop.txt'),
+      [`${ADB} shell dumpsys window displays`]: focus as never,
+      [`${ADB} exec-out uiautomator dump /dev/tty`]: dumps as never,
+      [`${ADB} exec-out screencap -p`]: {
+        stdout: pngHeader(1080, 2400),
+      },
+      [`${ADB} shell pidof host.exp.exponent`]: { code: 1 },
+    })
+    const { context, calls } = fakeContext((call) => {
+      if (call.args.includes('force-stop')) return {}
+      return call.args.includes('am')
+        ? recorded('api-36/extra/am-start-https.txt')
+        : table(call)
+    })
+    const count = (word: string) =>
+      calls.filter((call) => call.args.includes(word)).length
+    return {
+      target: () => selectAndroidDevice(context),
+      opens: () => count('start'),
+      stops: () => count('force-stop'),
+    }
+  }
+
+  it('stops Expo Go and opens the link once more', async () => {
+    const { target, opens, stops } = emulator(
+      [errorPage, errorPage, recorded(DISPLAYS)],
+      [failed, app],
+    )
+
+    const shown = await showInExpoGo(await target(), {
+      link: LINK,
+      route: '/appstate',
+      timeout: 10_000,
+    })
+
+    expect(shown).toMatchObject({
+      opens: 2,
+      reopens: [
+        `Expo Go's error page: "Something went wrong. React Native Runtime is shutting down"`,
+      ],
+    })
+    expect(shown.probe?.route).toBe('/appstate')
+    expect([opens(), stops()]).toEqual([2, 1])
+  })
+
+  it('gives the text of the page when it comes again, long before the timeout', async () => {
+    const { target, opens } = emulator([errorPage], [failed])
+    const start = Date.now()
+
+    await expect(
+      showInExpoGo(await target(), { link: LINK, timeout: 120_000 }),
+    ).rejects.toMatchObject({
+      code: 'tool_failed',
+      message: `Expo Go shows its error page, not the app: "Something went wrong. React Native Runtime is shutting down". loupe stopped Expo Go and opened ${LINK} again, and the page came back. Read the log of Metro for the cause.`,
+    })
+    expect(Date.now() - start).toBeLessThan(10_000)
+    expect(opens()).toBe(2)
+  })
+
+  it('does not try again when the page has no reload button', async () => {
+    const { target, opens, stops } = emulator(
+      [errorPage],
+      [
+        page(
+          node('error_header', 'Something went wrong.', 400),
+          node('error_message', 'This project needs a newer Expo Go.', 500),
+        ),
+      ],
+    )
+
+    await expect(
+      showInExpoGo(await target(), { link: LINK, timeout: 120_000 }),
+    ).rejects.toMatchObject({
+      code: 'tool_failed',
+      message: expect.stringContaining('This project needs a newer Expo Go.'),
+    })
+    expect([opens(), stops()]).toEqual([1, 0])
+  })
+
+  it('says so when the page shows no text', async () => {
+    const { target, opens } = emulator([errorPage], [page()])
+
+    await expect(
+      showInExpoGo(await target(), { link: LINK, timeout: 120_000 }),
+    ).rejects.toMatchObject({
+      code: 'tool_failed',
+      message: expect.stringContaining(
+        'Expo Go shows its error page, not the app, and loupe finds no text on it.',
+      ),
+    })
+    expect(opens()).toBe(2)
   })
 })
 

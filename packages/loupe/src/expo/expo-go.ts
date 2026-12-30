@@ -63,6 +63,43 @@ export function expoGoScreenOf(
   return undefined
 }
 
+/** The name of the activity that shows Expo Go's error page on Android. */
+export const ERROR_ACTIVITY = 'ErrorActivity'
+
+/** What Expo Go's error page says. */
+export interface ExpoGoError {
+  /** Its header and its message. Left out when loupe finds none. */
+  text?: string
+  /**
+   * False when the page shows its text and no reload button: Expo Go leaves
+   * the button out for an error that a new try can't pass.
+   */
+  canRetry: boolean
+}
+
+/** The most characters of the error page that a message quotes. */
+const ERROR_TEXT_LIMIT = 500
+
+/** Reads Expo Go's error page on Android by the ids of its layout (SDK 58). */
+export function expoGoErrorOf(nodes: readonly UiNode[]): ExpoGoError {
+  const all = [...eachNode(nodes)]
+  const byId = (id: string) =>
+    all.find((node) => node.id === `${EXPO_GO}:id/${id}`)
+  const text = [byId('error_header'), byId('error_message')]
+    .flatMap((node) => (node?.text ? [node.text.trim()] : []))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+  return {
+    ...(text && {
+      text:
+        text.length > ERROR_TEXT_LIMIT
+          ? `${text.slice(0, ERROR_TEXT_LIMIT)}…`
+          : text,
+    }),
+    canRetry: !text || byId('reload_button') !== undefined,
+  }
+}
+
 /**
  * True when the tree has an element that a person can read or use: text, a
  * label or a touch, with an area. Expo Go's own overlay (the "Tools"

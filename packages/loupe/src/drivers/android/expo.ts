@@ -6,7 +6,10 @@ import { normalRoute, type ProbeReport } from '../../core/probe'
 import { isTransient } from '../../core/wait'
 import {
   CLOSE_BUTTON,
+  ERROR_ACTIVITY,
   EXPO_GO,
+  type ExpoGoError,
+  expoGoErrorOf,
   type ExpoGoScreen,
   expoGoScreenOf,
   hasAppContent,
@@ -144,6 +147,24 @@ export async function probeRouteInExpoGo(
   return treeOf(await readExpoGo(target))?.probe?.report?.route
 }
 
+/** The error for an error page that a new start of Expo Go doesn't pass. */
+function expoGoFailed(
+  link: string,
+  { text }: ExpoGoError,
+  startedAgain: boolean,
+): LoupeError {
+  const says = text
+    ? `: ${JSON.stringify(text)}.`
+    : ', and loupe finds no text on it. Take a screenshot to see it.'
+  const again = startedAgain
+    ? ` loupe stopped Expo Go and opened ${link} again, and the page came back.`
+    : ''
+  return new LoupeError(
+    'tool_failed',
+    `Expo Go shows its error page, not the app${says}${again} Read the log of Metro for the cause.`,
+  )
+}
+
 /**
  * Opens the link in Expo Go and waits until the app shows. On the way it
  * closes Expo Go's onboarding sheet and developer menu, and opens the link
@@ -155,7 +176,9 @@ export async function probeRouteInExpoGo(
  * no probe and a link to the root, a screen with content that keeps moving
  * for one pass is the app too: another open of the link can only show it
  * again. An "isn't responding" dialog in front gives `app_not_in_front`,
- * which points to `loupe dismiss`.
+ * which points to `loupe dismiss`. Expo Go's error page stays until a person
+ * leaves it: the first time, loupe stops Expo Go and opens the link again,
+ * and then it gives the text of the page.
  */
 export async function showInExpoGo(
   target: AndroidTarget,
@@ -187,6 +210,7 @@ export async function showInExpoGo(
   let otherRoute: string | undefined
   let routeOpens = 0
   let restartedFrom: string | undefined
+  let failedBefore = false
 
   // The last read found Expo Go's loading screen, or a blank one.
   let loading = false
@@ -214,6 +238,20 @@ export async function showInExpoGo(
           : target.kind === 'device'
             ? 'another window in front'
             : `${focus ?? 'no window'} in front`
+      } else if (focus?.endsWith(ERROR_ACTIVITY)) {
+        const page = expoGoErrorOf(
+          treeOf(await readExpoGo(target))?.nodes ?? [],
+        )
+        if (failedBefore || !page.canRetry) {
+          throw expoGoFailed(link, page, failedBefore)
+        }
+        last = `Expo Go's error page${page.text ? `: ${JSON.stringify(page.text)}` : ''}`
+        await forceStopExpoGo(target)
+        await openUrlAndroid(target, link, EXPO_GO)
+        failedBefore = true
+        opens += 1
+        reopens.push(last)
+        openedAt = Date.now()
       } else {
         const read = await readExpoGo(target)
         notIdle = read === 'not_idle'
