@@ -8,7 +8,10 @@ import { normalRoute, type ProbeReport } from '../../core/probe'
 import { isNotYet } from '../../core/wait'
 import {
   CLOSE_BUTTON,
+  describeError,
   EXPO_GO_IOS,
+  expoGoErrorIos,
+  expoGoFailed,
   type ExpoGoScreen,
   expoGoScreenOf,
   hasAppContent,
@@ -187,7 +190,9 @@ export async function probeInExpoGoIos(
  * route; with no probe, when the screen has content, keeps still, and a
  * read after that still finds no Expo Go screen. With no probe and a link
  * to the root, a screen with content that keeps moving for one pass is the
- * app too: another open of the link can only show it again.
+ * app too: another open of the link can only show it again. For Expo Go's
+ * error page, loupe stops Expo Go and opens the link again once, and then
+ * it gives the text of the page.
  */
 export async function showInExpoGoIos(
   context: CommandContext,
@@ -221,6 +226,7 @@ export async function showInExpoGoIos(
   let otherRoute: string | undefined
   let routeOpens = 0
   let restartedFrom: string | undefined
+  let failedBefore = false
 
   while (Date.now() - start < timeout) {
     throwIfCancelled(target.signal)
@@ -247,7 +253,21 @@ export async function showInExpoGoIos(
       last = 'Expo Go not in front'
     } else {
       const screen = expoGoScreenOf(ui.nodes)
-      if (screen === 'onboarding' || screen === 'dev-menu') {
+      const failure = ui.probe?.report ? undefined : expoGoErrorIos(ui.nodes)
+      if (failure && !screen) {
+        if (failedBefore || !failure.canRetry) {
+          throw expoGoFailed(link, failure, failedBefore)
+        }
+        last = describeError(failure)
+        await terminateExpoGoIos(context, target)
+        await openLinkIos(context, target, link)
+        failedBefore = true
+        // iOS can ask again for the link after the stop.
+        answered = false
+        opens += 1
+        reopens.push(last)
+        openedAt = Date.now()
+      } else if (screen === 'onboarding' || screen === 'dev-menu') {
         const { point } = findElement(
           ui.nodes,
           CLOSE_BUTTON[screen],
@@ -375,6 +395,7 @@ async function stillAppIos(
   const again = await readExpoGoIos(runner, target)
   return again !== undefined &&
     expoGoScreenOf(again.nodes) === undefined &&
+    expoGoErrorIos(again.nodes) === undefined &&
     !again.probe?.report &&
     hasAppContent(again.nodes, 'ios', appName)
     ? 'app'

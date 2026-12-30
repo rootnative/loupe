@@ -416,6 +416,113 @@ describe('showInExpoGoIos', () => {
   })
 })
 
+describe("showInExpoGoIos and Expo Go's error page", () => {
+  // Written by hand from Expo Go's ErrorScreenView.swift (SDK 58): no run
+  // has recorded the page yet. The view before it has the same texts.
+  const text = (label: string, y: number) => ({
+    type: 'staticText',
+    label,
+    frame: { x: 16, y, width: 370, height: 30 },
+  })
+  const button = (label: string, y: number) => ({
+    type: 'button',
+    label,
+    frame: { x: 16, y, width: 370, height: 48 },
+    children: [text(label, y)],
+  })
+  const screen = (texts: string[], buttons: string[]) => ({
+    type: 'application',
+    frame: FRAME,
+    children: [
+      {
+        type: 'window',
+        frame: FRAME,
+        children: [
+          {
+            type: 'scrollView',
+            frame: FRAME,
+            children: texts.map((label, index) => text(label, 90 + 40 * index)),
+          },
+          ...buttons.map((label, index) => button(label, 700 + 56 * index)),
+        ],
+      },
+    ],
+  })
+  const TITLE = 'There was a problem loading "My App".'
+  const failed = screen(
+    [TITLE, 'Could not connect to the server.'],
+    ['Try again', 'Go home'],
+  )
+  const run = async (screens: unknown[]) => {
+    const { context, calls } = fakeContext(
+      byCommand({
+        [`xcrun simctl openurl ${TARGET.udid} ${LINK}`]: {},
+        [`xcrun simctl terminate ${TARGET.udid} ${EXPO_GO}`]: {},
+      }),
+    )
+    const { runner } = expoRunner(screens)
+    const count = (word: string) =>
+      calls.filter(({ args }) => args.includes(word)).length
+    const shown = showInExpoGoIos(context, runner, TARGET, {
+      link: LINK,
+      ...FAST,
+    })
+    return {
+      shown,
+      opens: () => count('openurl'),
+      stops: () => count('terminate'),
+    }
+  }
+
+  it('stops Expo Go and opens the link once more', async () => {
+    const { shown, opens, stops } = await run([failed, LOADING(), APP()])
+
+    expect(await shown).toMatchObject({
+      opens: 2,
+      reopens: [
+        `Expo Go's error page: ${JSON.stringify(`${TITLE} Could not connect to the server.`)}`,
+      ],
+      probe: { route: '/centred/defect' },
+    })
+    expect([opens(), stops()]).toEqual([2, 1])
+  })
+
+  it('gives the text of the page when it comes again', async () => {
+    const { shown, opens } = await run([failed])
+
+    await expect(shown).rejects.toMatchObject({
+      code: 'tool_failed',
+      message: `Expo Go shows its error page, not the app: ${JSON.stringify(`${TITLE} Could not connect to the server.`)}. loupe stopped Expo Go and opened ${LINK} again, and the page came back. Read the log of Metro for the cause.`,
+    })
+    expect(opens()).toBe(2)
+  })
+
+  it('does not try again when the page has no button for it', async () => {
+    const { shown, opens, stops } = await run([
+      screen(
+        ['Project is incompatible with this version of Expo Go', 'Update it.'],
+        ['Go home'],
+      ),
+    ])
+
+    await expect(shown).rejects.toMatchObject({
+      code: 'tool_failed',
+      message: expect.stringContaining(
+        'Project is incompatible with this version of Expo Go Update it.',
+      ),
+    })
+    expect([opens(), stops()]).toEqual([1, 0])
+  })
+
+  it("takes an app's own screen with the same buttons for the app", async () => {
+    const { shown } = await run([
+      screen(['This screen does not exist.'], ['Try again', 'Go home']),
+    ])
+
+    expect(await shown).toMatchObject({ opens: 1, reopens: [] })
+  })
+})
+
 describe('showInExpoGoIos, an app on another route', () => {
   /** The probe app's screen, with its probe on `route`. */
   const onRoute = (route: string): unknown =>

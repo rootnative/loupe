@@ -1,4 +1,5 @@
 import { type Selector } from '../core/element'
+import { LoupeError } from '../core/errors'
 import { isExpoGoOverlay, type UiNode } from '../core/ui'
 import { type Platform } from '../core/units'
 
@@ -80,24 +81,77 @@ export interface ExpoGoError {
 /** The most characters of the error page that a message quotes. */
 const ERROR_TEXT_LIMIT = 500
 
+/** The texts as one line, cut at the limit. Undefined for none. */
+function errorText(texts: readonly (string | undefined)[]): string | undefined {
+  const text = texts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
+  if (!text) return undefined
+  return text.length > ERROR_TEXT_LIMIT
+    ? `${text.slice(0, ERROR_TEXT_LIMIT)}…`
+    : text
+}
+
 /** Reads Expo Go's error page on Android by the ids of its layout (SDK 58). */
 export function expoGoErrorOf(nodes: readonly UiNode[]): ExpoGoError {
   const all = [...eachNode(nodes)]
   const byId = (id: string) =>
     all.find((node) => node.id === `${EXPO_GO}:id/${id}`)
-  const text = [byId('error_header'), byId('error_message')]
-    .flatMap((node) => (node?.text ? [node.text.trim()] : []))
-    .join(' ')
-    .replace(/\s+/g, ' ')
+  const text = errorText([
+    byId('error_header')?.text,
+    byId('error_message')?.text,
+  ])
   return {
-    ...(text && {
-      text:
-        text.length > ERROR_TEXT_LIMIT
-          ? `${text.slice(0, ERROR_TEXT_LIMIT)}…`
-          : text,
-    }),
+    ...(text && { text }),
     canRetry: !text || byId('reload_button') !== undefined,
   }
+}
+
+/** The titles of Expo Go's error page on iOS. */
+const ERROR_TITLE =
+  /^(There was a problem (loading|running) .+\.|(Project|This Snack) is incompatible with (this version of )?Expo Go)$/s
+
+/**
+ * Reads Expo Go's error page on iOS, or gives undefined for another screen.
+ * The page is in Expo Go's own window, with no id: loupe knows it by its
+ * title and its "Go home" button (SDK 57 and 58). An app can have such a
+ * button too, so the button alone says nothing.
+ */
+export function expoGoErrorIos(
+  nodes: readonly UiNode[],
+): ExpoGoError | undefined {
+  const all = [...eachNode(nodes)]
+  const hasButton = (label: string) =>
+    all.some((node) => node.type === 'button' && node.label === label)
+  const title = all.findIndex(({ text }) => ERROR_TITLE.test(text ?? ''))
+  if (title === -1 || !hasButton('Go home')) return undefined
+  const text = errorText(
+    all
+      .slice(title)
+      .map((node) => node.text)
+      .filter((each) => each !== 'Try again' && each !== 'Go home'),
+  )
+  return { ...(text && { text }), canRetry: hasButton('Try again') }
+}
+
+/** The error page as the last thing that loupe saw. */
+export const describeError = ({ text }: ExpoGoError): string =>
+  `Expo Go's error page${text ? `: ${JSON.stringify(text)}` : ''}`
+
+/** The error for an error page that a new start of Expo Go doesn't pass. */
+export function expoGoFailed(
+  link: string,
+  { text }: ExpoGoError,
+  startedAgain: boolean,
+): LoupeError {
+  const says = text
+    ? `: ${JSON.stringify(text)}.`
+    : ', and loupe finds no text on it. Take a screenshot to see it.'
+  const again = startedAgain
+    ? ` loupe stopped Expo Go and opened ${link} again, and the page came back.`
+    : ''
+  return new LoupeError(
+    'tool_failed',
+    `Expo Go shows its error page, not the app${says}${again} Read the log of Metro for the cause.`,
+  )
 }
 
 /**

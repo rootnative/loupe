@@ -6,10 +6,11 @@ import { normalRoute, type ProbeReport } from '../../core/probe'
 import { isTransient } from '../../core/wait'
 import {
   CLOSE_BUTTON,
+  describeError,
   ERROR_ACTIVITY,
   EXPO_GO,
-  type ExpoGoError,
   expoGoErrorOf,
+  expoGoFailed,
   type ExpoGoScreen,
   expoGoScreenOf,
   hasAppContent,
@@ -147,24 +148,6 @@ export async function probeRouteInExpoGo(
   return treeOf(await readExpoGo(target))?.probe?.report?.route
 }
 
-/** The error for an error page that a new start of Expo Go doesn't pass. */
-function expoGoFailed(
-  link: string,
-  { text }: ExpoGoError,
-  startedAgain: boolean,
-): LoupeError {
-  const says = text
-    ? `: ${JSON.stringify(text)}.`
-    : ', and loupe finds no text on it. Take a screenshot to see it.'
-  const again = startedAgain
-    ? ` loupe stopped Expo Go and opened ${link} again, and the page came back.`
-    : ''
-  return new LoupeError(
-    'tool_failed',
-    `Expo Go shows its error page, not the app${says}${again} Read the log of Metro for the cause.`,
-  )
-}
-
 /**
  * Opens the link in Expo Go and waits until the app shows. On the way it
  * closes Expo Go's onboarding sheet and developer menu, and opens the link
@@ -245,7 +228,7 @@ export async function showInExpoGo(
         if (failedBefore || !page.canRetry) {
           throw expoGoFailed(link, page, failedBefore)
         }
-        last = `Expo Go's error page${page.text ? `: ${JSON.stringify(page.text)}` : ''}`
+        last = describeError(page)
         await forceStopExpoGo(target)
         await openUrlAndroid(target, link, EXPO_GO)
         failedBefore = true
@@ -394,6 +377,7 @@ async function stillAppInExpoGo(
   const again = treeOf(await readExpoGo(target))
   return again !== undefined &&
     expoGoScreenOf(again.nodes) === undefined &&
+    expoGoErrorOf(again.nodes).text === undefined &&
     !again.probe?.report &&
     hasAppContent(again.nodes, 'android')
     ? 'app'

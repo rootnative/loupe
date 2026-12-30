@@ -376,6 +376,7 @@ async function checkProbeApp() {
     checkProbeTheme()
     await checkAppState()
     checkExpoReload()
+    checkErrorPage()
     checkSteps()
     checkScrolledSlop()
     checkPresses()
@@ -566,6 +567,30 @@ async function checkAppState() {
  * `expo-reload` with no route, on /appstate: Expo Go stops, and the probe
  * app starts again with a new run, on the same route.
  */
+/**
+ * Expo Go's error page, from a link to a port where nothing answers: its
+ * title and its "Go home" button are what `expo-open` looks for, and
+ * `expo-open` then brings the app back.
+ */
+function checkErrorPage() {
+  inExpoGo('open-url', 'exp://127.0.0.1:19999')
+  const page = inExpoGo('wait', '--label', 'Go home', '--timeout', '60000')
+  const nodes = flat(inExpoGo('ui').data?.nodes ?? [])
+  const title = nodes.find(
+    ({ text }) => text?.startsWith('There was a problem loading ') === true,
+  )
+  if (!page.ok || !title) keepScreen('error-page.png')
+  const opened = expoCommand('expo-open', '--route', '/slop')
+  checkGate(
+    "expo-open after Expo Go's error page: the page is known, and the app comes back",
+    page.ok &&
+      title !== undefined &&
+      opened.ok &&
+      opened.data.route === '/slop',
+    `${page.ok ? `button ${page.data?.element?.type}; title ${JSON.stringify(title?.text)}` : JSON.stringify(page.error)}; ${opened.ok ? `route ${opened.data.route}, opened ${opened.data.opens} times ${JSON.stringify(opened.data.reopens)}` : JSON.stringify(opened.error)}`,
+  )
+}
+
 /**
  * The probe app's `/steps` shows five rows, then a 24 pt button, each after
  * a still pause of 500 ms. `expo-open` and `sweep` wait until the screen
