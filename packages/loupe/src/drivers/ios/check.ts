@@ -7,6 +7,7 @@ import {
   type ScreenCheck,
   verdictOf,
 } from '../../core/check'
+import { withoutKeyboard } from '../../core/element'
 import { LoupeError } from '../../core/errors'
 import { NO_INSETS } from '../../core/insets'
 import { type Image } from '../../core/png'
@@ -95,7 +96,7 @@ export async function checkIosUi(
     platform: 'ios' as const,
     display: ui.display,
     app: ui.app,
-    nodes: page?.nodes ?? ui.nodes,
+    nodes: page?.nodes ?? withoutKeyboard(ui.nodes, ui.display.size),
     area: page?.page,
     direction: ui.probe?.report?.direction,
     hitSlops: hitSlopsOnScreen(ui.probe, pageZoom(ui)),

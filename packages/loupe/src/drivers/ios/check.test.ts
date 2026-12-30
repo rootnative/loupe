@@ -82,6 +82,40 @@ describe('checkIosUi', () => {
     expect(named.some((name) => name?.includes('scroll bar'))).toBe(false)
   })
 
+  it('leaves the keys of the on-screen keyboard out of the rules', async () => {
+    const tree = (
+      JSON.parse(recordedIosText('intel/b/touch/keyboard.tree.json')) as {
+        tree: unknown
+      }
+    ).tree
+    const ui = {
+      display: {
+        orientation: 'portrait' as const,
+        size: { width: 402, height: 874 },
+        pixels: { width: 1206, height: 2622 },
+        scale: 3,
+      },
+      app: EXPO_GO,
+      ...iosTreeOf(tree, TARGET),
+    }
+    const { runner } = fakeRunner({})
+    const { check } = await checkIosUi(runner, TARGET, EXPO_GO, ui, [
+      'inset',
+      'overflow',
+      'touch-target',
+    ])
+
+    // The keys Emoji and Dictate reach into the bottom inset, beside the
+    // node of the keyboard, not in it.
+    expect(JSON.stringify(ui.nodes)).toContain('"label":"Emoji"')
+    expect(check.results[0]).toMatchObject({ rule: 'inset', passed: true })
+    expect(
+      check.results.flatMap(({ findings }) =>
+        findings.map(({ element }) => element.label),
+      ),
+    ).not.toContain('Emoji')
+  })
+
   it("checks the size of a tab, which only the probe's report shows as a press", async () => {
     const tab = { x: 0, y: 300, width: 60, height: 32 }
     const report = {

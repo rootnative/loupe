@@ -471,6 +471,32 @@ export function keyboardFrameOf(
 }
 
 /**
+ * An iOS tree with no part of the on-screen keyboard, for the rules: its
+ * keys, its bar of suggestions, and the Emoji and Dictate keys, which are
+ * beside the `keyboard` node, not in it. The keyboard has its own window,
+ * and it fills the insets on purpose. What starts above the keyboard in that
+ * window stays: a toolbar of the app over the keys is there too.
+ */
+export function withoutKeyboard(
+  nodes: readonly UiNode[],
+  screen: Size,
+): UiNode[] {
+  return nodes.map((window) => {
+    const keyboard = keyboardFrameOf([window], screen)
+    if (!keyboard) return window
+    const above = (node: UiNode): UiNode[] =>
+      node.frame.y >= keyboard.y - 0.5
+        ? []
+        : [
+            node.children
+              ? { ...node, children: node.children.flatMap(above) }
+              : node,
+          ]
+    return { ...window, children: (window.children ?? []).flatMap(above) }
+  })
+}
+
+/**
  * `findElement` for a touch by name: the element must show above the
  * keyboard (`free`, from `screenAboveKeyboard`), and the point is the
  * centre of its part there. A touch under the keyboard reaches the keys.

@@ -380,6 +380,7 @@ async function checkProbeApp() {
     checkScrolledSlop()
     checkPresses()
     checkFields()
+    checkKeyboardInset()
     checkCutText()
     checkCutLines()
     checkScrollEnd()
@@ -713,6 +714,26 @@ function checkFields() {
     passed,
     `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}${detail}`,
   )
+}
+
+/**
+ * On `/fields`, with the keyboard open: `inset` leaves the keys out, though
+ * Emoji and Dictate reach into the bottom inset. A tap on the page then
+ * closes the keyboard.
+ */
+function checkKeyboardInset() {
+  const tapped = inExpoGo('tap', '--id', 'bare-field', '--wait-still')
+  const keyboard = inExpoGo('insets').data?.keyboard
+  const checked = inExpoGo('check', '--rules', 'inset')
+  const result = checked.data?.results?.[0]
+  const passed = keyboard !== undefined && checked.exit === 0
+  if (!passed) keepScreen('keyboard-inset.png')
+  checkGate(
+    'check --rules inset with the keyboard open: no key is a finding',
+    passed,
+    `${tapped.ok ? '' : `tap: ${JSON.stringify(tapped.error)}; `}keyboard ${keyboard ? `from y ${keyboard.y}` : 'not shown'}; exit ${checked.exit}; findings: ${result?.findings.map(({ message }) => message).join(' ') || 'none'}`,
+  )
+  inExpoGo('tap', '--id', 'fields-caption', '--wait-still')
 }
 
 /** `check` on the probe app's `/cut-text`, with and without the rule (`judgeCutText`). */

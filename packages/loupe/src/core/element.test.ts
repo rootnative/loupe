@@ -7,6 +7,7 @@ import {
   keyboardFrameOf,
   screenAboveKeyboard,
   targetOf,
+  withoutKeyboard,
 } from './element'
 import { type UiNode } from './ui'
 
@@ -384,6 +385,46 @@ describe('screenAboveKeyboard', () => {
   it('gives no keyboard for a tree with none, or with one off the screen', () => {
     expect(keyboardFrameOf([window()], PHONE)).toBeUndefined()
     expect(keyboardFrameOf([window(keys(874))], PHONE)).toBeUndefined()
+  })
+
+  describe('withoutKeyboard', () => {
+    const at = (y: number, height: number, label: string) =>
+      node({ type: 'button', label, frame: { x: 8, y, width: 68, height } })
+    const labelsIn = (nodes: readonly UiNode[]): (string | undefined)[] =>
+      nodes.flatMap(({ label, children = [] }) => [
+        ...(label ? [label] : []),
+        ...labelsIn(children),
+      ])
+
+    it('leaves out the keys, the bar, and the keys beside them', () => {
+      const app = window(at(812, 62, 'Save'))
+      const keyboard = window(bar, keys(583), at(806, 68, 'Emoji'))
+
+      const [first, second] = withoutKeyboard([app, keyboard], PHONE)
+
+      // The button of the app under the keyboard is in its own window.
+      expect(first).toBe(app)
+      expect(second?.children).toEqual([])
+    })
+
+    it('keeps a toolbar of the app over the keys, in the same window', () => {
+      const keyboard = window(
+        node({ frame: { x: 0, y: 494, width: 402, height: 380 } }, [
+          at(494, 44, 'Done'),
+          bar,
+          keys(583),
+          at(806, 68, 'Emoji'),
+        ]),
+      )
+
+      expect(labelsIn(withoutKeyboard([keyboard], PHONE))).toEqual(['Done'])
+    })
+
+    it('changes nothing while no keyboard shows', () => {
+      const hidden = window(keys(874), at(806, 68, 'Emoji'))
+
+      expect(withoutKeyboard([hidden], PHONE)).toEqual([hidden])
+    })
   })
 
   it('ends the screen at the bar of suggestions over the keys', () => {
