@@ -39,6 +39,7 @@ import { setForceRtlAndroid } from './rtl'
 import { captureAndroid } from './screenshot'
 import { type ThemeSetting } from '../../core/theme'
 import { flingToTopAndroid, scrollOnceAndroid } from './scroll'
+import { readTextSizeAndroid, setTextSizeAndroid } from './text-size'
 import { readThemeAndroid, restoreThemeAndroid, setThemeAndroid } from './theme'
 import { readAndroidPageUi, readAndroidUi } from './ui'
 import { stillSourceAndroid, waitStillAndroid } from './wait'
@@ -214,6 +215,9 @@ export function androidSweepDriver(
       shownTheme = theme
       return warnings
     },
+    textSize: async () => (await readTextSizeAndroid(target)).scale,
+    setTextSize: async (scale) =>
+      (await setTextSizeAndroid(target, scale)).scale,
     waitStill: async () => {
       const still = await waitStillAndroid(target, app, {
         timeout: waitTimeout,

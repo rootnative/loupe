@@ -19,11 +19,17 @@ The [command reference](commands.md#sweep) lists each option.
 A sweep writes `loupe-sweep/report.json`, a screenshot of each screen, and a
 contact sheet of each variant. `--out` gives another folder. A red frame on
 the contact sheet marks a screen that failed. At the end, loupe puts the
-orientation and the theme back. On Android, it also turns auto-rotate on
+orientation, the theme and the text size back. On Android, it also turns auto-rotate on
 again when it was on before.
 
 With `--scroll`, loupe also checks each screen once more after it scrolls
 it down.
+
+With `--text-size 1,2`, loupe checks each screen at each text size, as a
+scale where 1 is the default of the system. A large size shows the texts
+that a fixed height cuts and the figures that break into two lines:
+`truncated` warns of them. The name of such a variant ends in the size,
+for example `portrait-light-text-2`, and each screen has its `textScale`.
 
 ## How loupe waits for each screen
 

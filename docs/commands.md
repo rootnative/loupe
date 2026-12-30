@@ -37,7 +37,7 @@ The result of a command is the `data` of its JSON output, and the structured con
 | [`runner`](#runner) | Start or stop loupe's runner on an iOS simulator: start it ahead of a test, and stop it at the end. |
 | [`screenshot`](#screenshot) | Save the screen as a PNG file, upright in each orientation. |
 | [`scroll-to`](#scroll-to) | Scroll until the element with a text, label, hint or id is in view, and give its frame. |
-| [`sweep`](#sweep) | Open each link in each orientation, theme and direction, check each screen, and write a report, the screenshots and a contact sheet for each variant. |
+| [`sweep`](#sweep) | Open each link in each orientation, theme, direction and text size, check each screen, and write a report, the screenshots and a contact sheet for each variant. |
 | [`swipe`](#swipe) | Move one touch in a straight line from one point to another. |
 | [`tap`](#tap) | Tap one point of the screen, or the element with a text, label, hint or id. |
 | [`text-size`](#text-size) | Set the text size of the system as a scale, where 1 is the default. With no scale, read it. |
@@ -801,7 +801,7 @@ Its result also has these [shared fields](#shared-result-fields): `orientation`,
 
 ## `sweep`
 
-Open each link in each orientation, theme and direction, check each screen, and write a report, the screenshots and a contact sheet for each variant.
+Open each link in each orientation, theme, direction and text size, check each screen, and write a report, the screenshots and a contact sheet for each variant.
 
 It takes the pages of a web build too: each page's probe shows the path of its link, and each screenshot holds the page only. [Check many screens](sweep.md) says how it waits for each screen.
 
@@ -814,6 +814,7 @@ loupe sweep [options]
 | `--url <string>` | A link to open and check: a deep link or a web page. Give it once for each screen. (required, can repeat) |
 | `--orientation <string>` | The orientations to check, as a comma list of portrait, landscape-left, portrait-upside-down, landscape-right. Left out: only the one that the device has, and loupe turns nothing. |
 | `--theme <string>` | The themes to check, as a comma list of light, dark. Left out: only the one that the device has, and loupe sets nothing. |
+| `--text-size <string>` | The text sizes to check, as a comma list of scales, where 1 is the default of the system: 1,2 checks each screen at the default size and at two times that size. From 0.5 to 3.2. An iOS simulator takes the size of iOS that is the nearest. Left out: only the size that the device has, and loupe sets nothing. |
 | `--rules <string>` | The rules to run on each screen, as a comma list. Each one by default: inset, overflow, centred, touch-target, truncated. A text that the screen cuts with a "…" gives a finding only when you name truncated here, else a warning in the report. |
 | `--out <string>` | The folder for report.json, the screenshots (\<variant>/\<number>.png) and the contact sheets (\<variant>.png). Files that are there are replaced. (default: "loupe-sweep") |
 | `--scroll` | Also scroll each screen down once, by 60 % of its largest vertical scroll view, and check it again: \<variant>/\<number>-scrolled.png and \<variant>-scrolled.png. Then loupe scrolls back to the top. |

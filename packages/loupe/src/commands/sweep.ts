@@ -19,6 +19,7 @@ import { DEFAULT_WAIT_TIMEOUT, timeoutField } from '../core/wait'
 import { requireIosApp } from '../drivers/ios/display'
 import { withRunner } from '../drivers/ios/runner'
 import { iosSweepDriver } from '../drivers/ios/sweep'
+import { MAX_TEXT_SCALE, MIN_TEXT_SCALE } from '../core/text-size'
 import { selectDevice } from '../drivers/select'
 import { requireAppOnDevice } from '../drivers/android/foreground'
 import { readRtlPrefs } from '../drivers/android/rtl'
@@ -51,6 +52,22 @@ function listOf<T extends string>(
     )
   }
   return [...new Set(names as T[])]
+}
+
+/** The scales of a comma list, each once. */
+function scalesOf(text: string | undefined): number[] | undefined {
+  if (text === undefined) return undefined
+  const scales = [...new Set(text.split(',').map(Number))]
+  const outside = scales.filter(
+    (scale) => scale < MIN_TEXT_SCALE || scale > MAX_TEXT_SCALE,
+  )
+  if (outside.length > 0) {
+    throw new LoupeError(
+      'invalid_input',
+      `${outside.join(', ')} isn't a text size. Give a scale from ${MIN_TEXT_SCALE} to ${MAX_TEXT_SCALE}, where 1 is the default of the system.`,
+    )
+  }
+  return scales
 }
 
 const warnedSchema = sweepScreenSchema.pick({
@@ -150,7 +167,7 @@ function whereOf({
 export const sweepCommand = defineCommand({
   name: 'sweep',
   summary:
-    'Open each link in each orientation, theme and direction, check each screen, and write a report, the screenshots and a contact sheet for each variant',
+    'Open each link in each orientation, theme, direction and text size, check each screen, and write a report, the screenshots and a contact sheet for each variant',
   details:
     "It takes the pages of a web build too: each page's probe shows the path of its link, and each screenshot holds the page only. [Check many screens](sweep.md) says how it waits for each screen.",
   input: z.object({
@@ -180,6 +197,16 @@ export const sweepCommand = defineCommand({
       .optional()
       .describe(
         `The themes to check, as a comma list of ${SWEEP_THEMES.join(', ')}. Left out: only the one that the device has, and loupe sets nothing.`,
+      ),
+    textSize: z
+      .string()
+      .regex(
+        /^\d+(\.\d+)?(,\d+(\.\d+)?)*$/,
+        'The text sizes are a comma list of numbers.',
+      )
+      .optional()
+      .describe(
+        `The text sizes to check, as a comma list of scales, where 1 is the default of the system: 1,2 checks each screen at the default size and at two times that size. From ${MIN_TEXT_SCALE} to ${MAX_TEXT_SCALE}. An iOS simulator takes the size of iOS that is the nearest. Left out: only the size that the device has, and loupe sets nothing.`,
       ),
     rules: z
       .string()
@@ -274,6 +301,7 @@ export const sweepCommand = defineCommand({
       'an orientation',
     )
     const themes = listOf<SweepTheme>(input.theme, SWEEP_THEMES, 'a theme')
+    const textSizes = scalesOf(input.textSize)
     if (input.reloadEvery !== undefined && input.app === undefined) {
       throw new LoupeError(
         'invalid_input',
@@ -290,6 +318,7 @@ export const sweepCommand = defineCommand({
       urls: input.url,
       orientations,
       themes,
+      textSizes,
       out: input.out,
       scroll: input.scroll,
       reloadEvery: input.reloadEvery,

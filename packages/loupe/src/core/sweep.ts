@@ -75,6 +75,10 @@ export interface SweepDriver {
   rotate(orientation: Orientation): Promise<void>
   /** Sets the theme when it isn't this one. Gives its warnings. */
   setTheme(theme: SweepTheme): Promise<string[]>
+  /** The text size of the system now, as a scale: 1 is the default. */
+  textSize(): Promise<number>
+  /** Sets the text size, and gives the scale that the device then has. */
+  setTextSize(scale: number): Promise<number>
   /** Waits until the screen keeps still; `timeout` when it doesn't. */
   waitStill(): Promise<void>
   /**
@@ -124,6 +128,11 @@ export interface SweepInput {
   orientations?: readonly Orientation[]
   /** Left out: only the theme that the device has. */
   themes?: readonly SweepTheme[]
+  /**
+   * The text sizes to check, as scales: 1 is the default of the system.
+   * Left out: only the size that the device has, and loupe sets nothing.
+   */
+  textSizes?: readonly number[]
   /** The folder for the report, the screenshots and the contact sheets. */
   out: string
   /** Also check each screen after one scroll down. */
@@ -172,7 +181,13 @@ export const sweepScreenSchema = z.object({
   variant: z
     .string()
     .describe(
-      'The orientation and the theme, and the direction in a sweep with directions: portrait-dark, portrait-dark-rtl.',
+      'The orientation and the theme, the direction in a sweep with directions, and the text size in a sweep with text sizes: portrait-dark, portrait-dark-rtl, portrait-dark-text-2.',
+    ),
+  textScale: z
+    .number()
+    .optional()
+    .describe(
+      'The text size that the device had for this screen, as a scale: 1 is the default of the system. Left out in a sweep with no text sizes.',
     ),
   scrolled: z
     .boolean()
@@ -223,7 +238,7 @@ export const sweepVariantSchema = z.object({
   name: z
     .string()
     .describe(
-      'The orientation and the theme, and the direction in a sweep with directions: portrait-dark, portrait-dark-rtl.',
+      'The orientation and the theme, the direction in a sweep with directions, and the text size in a sweep with text sizes: portrait-dark, portrait-dark-rtl, portrait-dark-text-2.',
     ),
   orientation: z.enum(ORIENTATIONS).describe('The orientation of the screens.'),
   theme: z.string().describe('light or dark, or the setting of the device.'),
@@ -231,6 +246,12 @@ export const sweepVariantSchema = z.object({
     .enum(SWEEP_DIRECTIONS)
     .optional()
     .describe('ltr or rtl. Left out in a sweep with no directions.'),
+  textScale: z
+    .number()
+    .optional()
+    .describe(
+      'The text size that the device had, as a scale: 1 is the default of the system. Left out in a sweep with no text sizes.',
+    ),
   sheet: z
     .string()
     .describe(
@@ -630,6 +651,7 @@ export async function sweep(
     urls,
     orientations,
     themes,
+    textSizes,
     out,
     scroll,
     reloadEvery,
@@ -651,11 +673,17 @@ export async function sweep(
   const directionList: (SweepDirection | undefined)[] = directions
     ? [...directions]
     : [undefined]
+  const textList: (number | undefined)[] = textSizes
+    ? [...textSizes]
+    : [undefined]
+  /** The text size at the start, in a sweep that sets it. */
+  let textBefore: number | undefined
   const total =
     urls.length *
     orientationList.length *
     themeList.length *
-    directionList.length
+    directionList.length *
+    textList.length
   let done = 0
   let opens = 0
   let coldNext = false
@@ -671,6 +699,7 @@ export async function sweep(
   const unknownRouteLinks = new Set<number>()
 
   try {
+    if (textSizes) textBefore = await driver.textSize()
     for (const direction of directionList) {
       if (direction) {
         const set = await driver.setDirection(direction)
@@ -681,251 +710,275 @@ export async function sweep(
           ),
         )
       }
-      for (const orientation of orientationList) {
-        for (const theme of themeList) {
-          const name = direction
-            ? `${orientation}-${theme}-${direction}`
-            : `${orientation}-${theme}`
-          const topCells: Cell[] = []
-          const scrolledCells: Cell[] = []
-          let count = 0
-          let failed = 0
-          // The app doesn't show the theme of this variant: no screen of it
-          // can be checked.
-          let themeError: LoupeError | undefined
+      for (const textSize of textList) {
+        // The device can take another size than the one asked: iOS has 12.
+        const textScale =
+          textSize === undefined
+            ? undefined
+            : await driver.setTextSize(textSize)
+        const sized = textScale === undefined ? {} : { textScale }
+        for (const orientation of orientationList) {
+          for (const theme of themeList) {
+            const name = `${orientation}-${theme}${direction ? `-${direction}` : ''}${textSize === undefined ? '' : `-text-${textSize}`}`
+            const topCells: Cell[] = []
+            const scrolledCells: Cell[] = []
+            let count = 0
+            let failed = 0
+            // The app doesn't show the theme of this variant: no screen of it
+            // can be checked.
+            let themeError: LoupeError | undefined
 
-          const keep = async (
-            screen: SweepScreen,
-            png: Buffer | undefined,
-            began: number,
-          ) => {
-            if (png) {
-              const file = `${fileNumber(screen.number, urls.length)}${screen.scrolled ? '-scrolled' : ''}.png`
-              screen.screenshot = await writeOutputFile(
-                path.join(folder, name, file),
-                png,
+            const keep = async (
+              screen: SweepScreen,
+              png: Buffer | undefined,
+              began: number,
+            ) => {
+              if (png) {
+                const file = `${fileNumber(screen.number, urls.length)}${screen.scrolled ? '-scrolled' : ''}.png`
+                screen.screenshot = await writeOutputFile(
+                  path.join(folder, name, file),
+                  png,
+                )
+              }
+              screen.ms = Date.now() - began
+              screens.push(screen)
+              count += 1
+              if (!screen.passed) failed += 1
+
+              const image = thumbnailOf(png)
+              const { number } = screen
+              const cells = screen.scrolled ? scrolledCells : topCells
+              cells.push(
+                image
+                  ? { number, image, failed: !screen.passed }
+                  : { number, failed: true },
               )
             }
-            screen.ms = Date.now() - began
-            screens.push(screen)
-            count += 1
-            if (!screen.passed) failed += 1
 
-            const image = thumbnailOf(png)
-            const { number } = screen
-            const cells = screen.scrolled ? scrolledCells : topCells
-            cells.push(
-              image
-                ? { number, image, failed: !screen.passed }
-                : { number, failed: true },
-            )
-          }
-
-          for (const [index, url] of urls.entries()) {
-            if (signal?.aborted) {
-              throw new LoupeError(
-                'cancelled',
-                `The call was cancelled, so loupe stopped the sweep after ${done} of ${total} screens. The screenshots so far are in ${folder}; it wrote no report.`,
-              )
-            }
-            if (themeError) {
-              const skipped: SweepScreen = {
+            for (const [index, url] of urls.entries()) {
+              if (signal?.aborted) {
+                throw new LoupeError(
+                  'cancelled',
+                  `The call was cancelled, so loupe stopped the sweep after ${done} of ${total} screens. The screenshots so far are in ${folder}; it wrote no report.`,
+                )
+              }
+              if (themeError) {
+                const skipped: SweepScreen = {
+                  number: index + 1,
+                  url,
+                  variant: name,
+                  ...sized,
+                  scrolled: false,
+                  reloaded: false,
+                  passed: false,
+                  error: {
+                    code: themeError.code,
+                    message: `loupe checked no screen of ${name}: ${themeError.message}`,
+                  },
+                  warnings: [],
+                  ms: 0,
+                }
+                await keep(skipped, undefined, Date.now())
+                done += 1
+                progress?.({
+                  progress: done,
+                  total,
+                  message: `${name}, link ${index + 1} of ${urls.length}: ${outcomeOf(skipped)}`,
+                })
+                continue
+              }
+              const route = routeOf?.(url)
+              const reload =
+                (reloadEvery !== undefined &&
+                  opens > 0 &&
+                  opens % reloadEvery === 0) ||
+                // A browser opens each link, the root too: no restart.
+                (route !== undefined &&
+                  !isWebLink(url) &&
+                  (await showsAnotherRouteThanRoot(driver, route, routeWait)))
+              const first = opens === 0
+              opens += 1
+              const cold = reload || coldNext
+              coldNext = false
+              const restartIfLost =
+                restartLostLinks &&
+                !cold &&
+                route !== undefined &&
+                !isWebLink(url)
+              if (first && restartIfLost) {
+                routeBefore = await routeShownNow(driver, routeWait)
+              }
+              const screenOf = (scrolled: boolean): SweepScreen => ({
                 number: index + 1,
                 url,
                 variant: name,
-                scrolled: false,
-                reloaded: false,
+                ...sized,
+                scrolled,
+                reloaded: reload && !scrolled,
                 passed: false,
-                error: {
-                  code: themeError.code,
-                  message: `loupe checked no screen of ${name}: ${themeError.message}`,
-                },
                 warnings: [],
                 ms: 0,
+              })
+
+              // With no probe route to wait for, loupe waits until the screen
+              // changes. A cold open shows no screen of the link before, and
+              // the same link again can show the same screen.
+              const watch =
+                !cold &&
+                url !== lastUrl &&
+                !(route !== undefined && routeWait.seen)
+              lastUrl = url
+              const opened = Date.now()
+              const top = screenOf(false)
+              const png = await checkScreen(driver, top, route, async () => {
+                if (reload) await driver.reload()
+                const before = watch ? await driver.screenBefore() : undefined
+                // A link that fails still turns the screen: its screenshot and
+                // the links after it then have the variant's orientation.
+                let failure: unknown
+                try {
+                  await driver.open(url, {
+                    cold,
+                    direction,
+                    probe: routeWait.seen,
+                  })
+                  if (route !== undefined) {
+                    try {
+                      await waitForRoute(driver, top, route, routeWait, {
+                        timeout: cold ? restartTimeout : routeTimeout,
+                        restarted: cold,
+                      })
+                    } catch (error) {
+                      const shown = routeWait.lastRead
+                      if (
+                        !restartIfLost ||
+                        shown === undefined ||
+                        !isLostLink(error, shown, routeBefore)
+                      ) {
+                        throw error
+                      }
+                      top.warnings.push(lostLinkWarning(shown, routeTimeout))
+                      await driver.reload()
+                      top.reloaded = true
+                      await driver.open(url, {
+                        cold: true,
+                        direction,
+                        probe: routeWait.seen,
+                      })
+                      await waitForRoute(driver, top, route, routeWait, {
+                        timeout: restartTimeout,
+                        restarted: true,
+                      })
+                    }
+                  }
+                  const confirmed =
+                    route !== undefined &&
+                    top.route !== undefined &&
+                    sameRoute(top.route, route)
+                  if (before && !confirmed) {
+                    top.warnings.push(...(await unchangedWarning(before)))
+                  }
+                } catch (error) {
+                  if (
+                    error instanceof LoupeError &&
+                    error.code === 'cancelled'
+                  ) {
+                    throw error
+                  }
+                  failure = error
+                }
+                if (orientations) {
+                  try {
+                    await driver.rotate(orientation)
+                  } catch (error) {
+                    if (failure === undefined) throw error
+                  }
+                }
+                if (failure !== undefined) throw failure
+                if (themes) {
+                  try {
+                    top.warnings.push(
+                      ...(await driver.setTheme(theme as SweepTheme)),
+                    )
+                  } catch (error) {
+                    // The app keeps the other theme: setTheme gives timeout
+                    // only for that.
+                    if (
+                      error instanceof LoupeError &&
+                      error.code === 'timeout'
+                    ) {
+                      themeError = error
+                    }
+                    throw error
+                  }
+                }
+              })
+              await keep(top, png, opened)
+              routeBefore = top.route
+              if (top.route !== undefined) routeWait.seen = true
+              if (routeOf && !top.error) {
+                if (route === undefined) unknownRouteLinks.add(index + 1)
+                else if (top.route === undefined) noProbeLinks.add(index + 1)
               }
-              await keep(skipped, undefined, Date.now())
+
+              let below: SweepScreen | undefined
+              if (scroll && !top.error) {
+                const began = Date.now()
+                const screen = screenOf(true)
+                // The same screen as the top one: its route stays proven.
+                if (top.route !== undefined) screen.route = top.route
+                const shown = await checkScrolled(driver, screen, route)
+                if (shown) {
+                  await keep(screen, shown.png, began)
+                  below = screen
+                }
+              }
+
               done += 1
               progress?.({
                 progress: done,
                 total,
-                message: `${name}, link ${index + 1} of ${urls.length}: ${outcomeOf(skipped)}`,
+                message: `${name}, link ${index + 1} of ${urls.length}${reload ? ', after a restart' : ''}: ${outcomeOf(top)}${below ? `; scrolled: ${outcomeOf(below)}` : ''}`,
               })
-              continue
             }
-            const route = routeOf?.(url)
-            const reload =
-              (reloadEvery !== undefined &&
-                opens > 0 &&
-                opens % reloadEvery === 0) ||
-              // A browser opens each link, the root too: no restart.
-              (route !== undefined &&
-                !isWebLink(url) &&
-                (await showsAnotherRouteThanRoot(driver, route, routeWait)))
-            const first = opens === 0
-            opens += 1
-            const cold = reload || coldNext
-            coldNext = false
-            const restartIfLost =
-              restartLostLinks &&
-              !cold &&
-              route !== undefined &&
-              !isWebLink(url)
-            if (first && restartIfLost) {
-              routeBefore = await routeShownNow(driver, routeWait)
-            }
-            const screenOf = (scrolled: boolean): SweepScreen => ({
-              number: index + 1,
-              url,
-              variant: name,
-              scrolled,
-              reloaded: reload && !scrolled,
-              passed: false,
-              warnings: [],
-              ms: 0,
-            })
 
-            // With no probe route to wait for, loupe waits until the screen
-            // changes. A cold open shows no screen of the link before, and
-            // the same link again can show the same screen.
-            const watch =
-              !cold &&
-              url !== lastUrl &&
-              !(route !== undefined && routeWait.seen)
-            lastUrl = url
-            const opened = Date.now()
-            const top = screenOf(false)
-            const png = await checkScreen(driver, top, route, async () => {
-              if (reload) await driver.reload()
-              const before = watch ? await driver.screenBefore() : undefined
-              // A link that fails still turns the screen: its screenshot and
-              // the links after it then have the variant's orientation.
-              let failure: unknown
-              try {
-                await driver.open(url, {
-                  cold,
-                  direction,
-                  probe: routeWait.seen,
-                })
-                if (route !== undefined) {
-                  try {
-                    await waitForRoute(driver, top, route, routeWait, {
-                      timeout: cold ? restartTimeout : routeTimeout,
-                      restarted: cold,
-                    })
-                  } catch (error) {
-                    const shown = routeWait.lastRead
-                    if (
-                      !restartIfLost ||
-                      shown === undefined ||
-                      !isLostLink(error, shown, routeBefore)
-                    ) {
-                      throw error
-                    }
-                    top.warnings.push(lostLinkWarning(shown, routeTimeout))
-                    await driver.reload()
-                    top.reloaded = true
-                    await driver.open(url, {
-                      cold: true,
-                      direction,
-                      probe: routeWait.seen,
-                    })
-                    await waitForRoute(driver, top, route, routeWait, {
-                      timeout: restartTimeout,
-                      restarted: true,
-                    })
+            variants.push({
+              name,
+              orientation,
+              theme,
+              ...(direction ? { direction } : {}),
+              ...sized,
+              sheet: await writeSheet(
+                path.join(folder, `${name}.png`),
+                topCells,
+                orientation,
+              ),
+              ...(scrolledCells.length > 0
+                ? {
+                    scrolledSheet: await writeSheet(
+                      path.join(folder, `${name}-scrolled.png`),
+                      scrolledCells,
+                      orientation,
+                    ),
                   }
-                }
-                const confirmed =
-                  route !== undefined &&
-                  top.route !== undefined &&
-                  sameRoute(top.route, route)
-                if (before && !confirmed) {
-                  top.warnings.push(...(await unchangedWarning(before)))
-                }
-              } catch (error) {
-                if (error instanceof LoupeError && error.code === 'cancelled') {
-                  throw error
-                }
-                failure = error
-              }
-              if (orientations) {
-                try {
-                  await driver.rotate(orientation)
-                } catch (error) {
-                  if (failure === undefined) throw error
-                }
-              }
-              if (failure !== undefined) throw failure
-              if (themes) {
-                try {
-                  top.warnings.push(
-                    ...(await driver.setTheme(theme as SweepTheme)),
-                  )
-                } catch (error) {
-                  // The app keeps the other theme: setTheme gives timeout
-                  // only for that.
-                  if (error instanceof LoupeError && error.code === 'timeout') {
-                    themeError = error
-                  }
-                  throw error
-                }
-              }
-            })
-            await keep(top, png, opened)
-            routeBefore = top.route
-            if (top.route !== undefined) routeWait.seen = true
-            if (routeOf && !top.error) {
-              if (route === undefined) unknownRouteLinks.add(index + 1)
-              else if (top.route === undefined) noProbeLinks.add(index + 1)
-            }
-
-            let below: SweepScreen | undefined
-            if (scroll && !top.error) {
-              const began = Date.now()
-              const screen = screenOf(true)
-              // The same screen as the top one: its route stays proven.
-              if (top.route !== undefined) screen.route = top.route
-              const shown = await checkScrolled(driver, screen, route)
-              if (shown) {
-                await keep(screen, shown.png, began)
-                below = screen
-              }
-            }
-
-            done += 1
-            progress?.({
-              progress: done,
-              total,
-              message: `${name}, link ${index + 1} of ${urls.length}${reload ? ', after a restart' : ''}: ${outcomeOf(top)}${below ? `; scrolled: ${outcomeOf(below)}` : ''}`,
+                : {}),
+              screens: count,
+              failed,
             })
           }
-
-          variants.push({
-            name,
-            orientation,
-            theme,
-            ...(direction ? { direction } : {}),
-            sheet: await writeSheet(
-              path.join(folder, `${name}.png`),
-              topCells,
-              orientation,
-            ),
-            ...(scrolledCells.length > 0
-              ? {
-                  scrolledSheet: await writeSheet(
-                    path.join(folder, `${name}-scrolled.png`),
-                    scrolledCells,
-                    orientation,
-                  ),
-                }
-              : {}),
-            screens: count,
-            failed,
-          })
         }
       }
     }
   } finally {
+    if (textBefore !== undefined) {
+      try {
+        await driver.setTextSize(textBefore)
+      } catch (error) {
+        warnings.push(
+          `loupe couldn't put the text size back to the scale ${textBefore}: ${error instanceof Error ? error.message : String(error)} Set it with text-size.`,
+        )
+      }
+    }
     warnings.push(
       ...(await driver.restore(start, {
         orientation: orientations !== undefined,

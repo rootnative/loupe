@@ -40,6 +40,7 @@ import { type RunnerClient } from './runner-client'
 import { captureIos } from './screenshot'
 import { flingToTopIos, scrollOnceIos } from './scroll'
 import { createSimctl } from './simctl'
+import { readTextSizeIos, setTextSizeIos } from './text-size'
 import { readThemeIos, restoreThemeIos, setThemeIos } from './theme'
 import { readIosUi } from './ui'
 import { stillSourceIos, waitStillIos } from './wait'
@@ -248,6 +249,9 @@ export function iosSweepDriver(
       shownTheme = theme
       return warnings
     },
+    textSize: async () => (await readTextSizeIos(context, target)).scale,
+    setTextSize: async (scale) =>
+      (await setTextSizeIos(context, target, scale)).scale,
     waitStill: async () => {
       const still = await waitStillIos(runner, target, app, {
         timeout: waitTimeout,

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -138,6 +138,7 @@ function fakeDriver(
   let allReads = 0
   const expectedRoutes: (string | undefined)[] = []
   const watched = { befores: 0, changes: 0 }
+  let textScale = 1
   const shotNow = () =>
     turnShots && look.orientation.startsWith('landscape')
       ? shot(960, 480)
@@ -186,6 +187,13 @@ function fakeDriver(
       if (look.theme !== theme) calls.push(`theme ${theme}`)
       look.theme = theme
       return theme === 'dark' && url.endsWith('/fixed') ? ['Kept light.'] : []
+    },
+    textSize: async () => textScale,
+    setTextSize: async (scale) => {
+      calls.push(`text size ${scale}`)
+      // As an iOS simulator: 2 is the size of 1.94.
+      textScale = scale === 2 ? 1.94 : scale
+      return textScale
     },
     waitStill: async () => {
       const error = errors[url]
@@ -316,6 +324,56 @@ describe('sweep', () => {
 
     expect(sweepReportSchema.parse(saved)).toEqual(report)
     expect(report.screens[0]?.check?.results[0]?.findings).toHaveLength(1)
+  })
+
+  it('checks each link at each text size, and puts the size back', async () => {
+    const folder = path.join(out, 'text-sizes')
+    const { driver, calls } = fakeDriver()
+
+    const report = await sweep(driver, {
+      urls: [A, B],
+      textSizes: [1, 2],
+      out: folder,
+    })
+
+    expect(report.variants).toMatchObject([
+      { name: 'portrait-light-text-1', textScale: 1, screens: 2 },
+      { name: 'portrait-light-text-2', textScale: 1.94, screens: 2 },
+    ])
+    expect(
+      report.screens.map(({ variant, textScale }) => [variant, textScale]),
+    ).toEqual([
+      ['portrait-light-text-1', 1],
+      ['portrait-light-text-1', 1],
+      ['portrait-light-text-2', 1.94],
+      ['portrait-light-text-2', 1.94],
+    ])
+    expect(calls).toEqual([
+      'text size 1',
+      `open ${A}`,
+      `open ${B}`,
+      'text size 2',
+      `open ${A}`,
+      `open ${B}`,
+      'text size 1',
+      'restore portrait light false false',
+    ])
+    expect(existsSync(path.join(folder, 'portrait-light-text-2.png'))).toBe(
+      true,
+    )
+  })
+
+  it('names no text size, and sets none, in a sweep with no text sizes', async () => {
+    const { driver, calls } = fakeDriver()
+
+    const report = await sweep(driver, {
+      urls: [A],
+      out: path.join(out, 'no-text-sizes'),
+    })
+
+    expect(report.variants.map(({ name }) => name)).toEqual(['portrait-light'])
+    expect(report.screens[0]).not.toHaveProperty('textScale')
+    expect(calls.some((call) => call.startsWith('text size'))).toBe(false)
   })
 
   it('crosses the orientations with the themes, and puts both back', async () => {
