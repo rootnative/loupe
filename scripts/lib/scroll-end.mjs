@@ -19,6 +19,7 @@ function endsOf(run, link) {
   const end = run('check', '--rules', 'inset')
   const failed = [opened, scrolled].find((result) => !result.ok)
   return {
+    ran: failed === undefined,
     top,
     end,
     detail: failed
@@ -42,6 +43,8 @@ export function judgeScrollEnd(run, linkOf, { blind = false } = {}) {
     found[0].startsWith('Last button')
   return {
     passed:
+      defect.ran &&
+      fixed.ran &&
       defect.top.exit === 0 &&
       (blind ? defect.end.exit === 0 : isFound) &&
       fixed.top.exit === 0 &&
