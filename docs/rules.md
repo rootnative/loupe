@@ -128,3 +128,9 @@ of a line, which happens most at a large text size:
 - loupe leaves out a text that its scroll view shows only in part, a text
   that another element with a name or a touch covers, and each text of a
   web page.
+
+And it finds a text with no space in it that the screen breaks into two
+lines or more, such as the figure "1,23,456.70" with its last digit on the
+next line. A person reads two texts there. It's a warning by default too,
+because a long word can break on purpose. A figure inside a sentence isn't
+found: the screenshot doesn't show where a line of a sentence breaks.

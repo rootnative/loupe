@@ -94,3 +94,60 @@ export function cutEdgesIn(image: Image, box: PixelRect): CutEdge[] {
   if (isCutAt(bottom - 1, bottom)) edges.push('bottom')
   return edges
 }
+
+/**
+ * A band of ink this much lower than the highest one is no line of text:
+ * the dot of an "i", or an accent, with no ink beside it in its rows.
+ */
+const LINE_SHARE = 0.5
+
+/**
+ * The count of lines of text in `box`: the bands of rows with ink, with a
+ * row of no ink between two of them.
+ */
+export function inkLinesIn(image: Image, box: PixelRect): number {
+  const left = Math.max(0, box.x)
+  const top = Math.max(0, box.y)
+  const right = Math.min(image.width, box.x + box.width)
+  const bottom = Math.min(image.height, box.y + box.height)
+  if (right <= left || bottom <= top) return 0
+
+  const background = backgroundOf(image, {
+    x: left,
+    y: top,
+    width: right - left,
+    height: bottom - top,
+  })
+  const paper = [
+    (background >> 16) & 0xff,
+    (background >> 8) & 0xff,
+    background & 0xff,
+  ]
+  const hasInk = (y: number): boolean => {
+    for (let x = left; x < right; x += 1) {
+      const at = (y * image.width + x) * 4
+      if (
+        paper.some(
+          (value, offset) =>
+            Math.abs((image.data[at + offset] ?? 0) - value) > INK_TOLERANCE,
+        )
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+
+  const bands: number[] = []
+  let height = 0
+  for (let y = top; y <= bottom; y += 1) {
+    if (y < bottom && hasInk(y)) {
+      height += 1
+    } else if (height > 0) {
+      bands.push(height)
+      height = 0
+    }
+  }
+  const highest = Math.max(0, ...bands)
+  return bands.filter((band) => band >= LINE_SHARE * highest).length
+}

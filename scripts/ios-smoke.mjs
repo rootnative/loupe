@@ -692,7 +692,7 @@ function checkCutLines() {
   const { passed, detail } = judgeCutLines(tree, named)
   if (!passed) keepScreen('cut-lines.png')
   checkGate(
-    'check on /cut-lines: the texts that the screen cuts at the top or the bottom of a line are findings with --rules truncated',
+    'check on /cut-lines: the texts that the screen cuts at the top or the bottom of a line and a figure that it breaks are findings with --rules truncated',
     passed,
     `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}${detail}`,
   )

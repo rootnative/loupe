@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type CheckedScreen, checkTruncated } from './check'
-import { cutEdgesIn } from './cut-line'
+import { cutEdgesIn, inkLinesIn } from './cut-line'
 import { type Image, type PixelRect } from './png'
 import { type UiNode } from './ui'
 
@@ -73,6 +73,33 @@ describe('cutEdgesIn', () => {
     const last = { x: 10, y: 50, width: 100, height: 30 }
 
     expect(cutEdgesIn(draw(glyphs(56, 80)), last)).toEqual(['bottom'])
+  })
+})
+
+describe('inkLinesIn', () => {
+  const TALL: PixelRect = { x: 10, y: 10, width: 100, height: 60 }
+
+  it('counts one line, and two lines with rows of no ink between them', () => {
+    expect(inkLinesIn(draw(glyphs(16, 34)), TALL)).toBe(1)
+    expect(inkLinesIn(draw([...glyphs(16, 34), ...glyphs(42, 60)]), TALL)).toBe(
+      2,
+    )
+  })
+
+  it('counts one line for a short second line, such as one digit', () => {
+    const digit = { x: 20, y: 42, width: 8, height: 18 }
+
+    expect(inkLinesIn(draw([...glyphs(16, 34), digit]), TALL)).toBe(2)
+  })
+
+  it('leaves out a low band of ink, such as the dot of an "i"', () => {
+    const dot = { x: 20, y: 12, width: 3, height: 3 }
+
+    expect(inkLinesIn(draw([dot, ...glyphs(18, 36)]), TALL)).toBe(1)
+  })
+
+  it('counts no line in a box with no ink', () => {
+    expect(inkLinesIn(draw([]), TALL)).toBe(0)
   })
 })
 
@@ -181,6 +208,66 @@ describe('checkTruncated, a line that the screen cuts', () => {
     ).toEqual([])
   })
 
+  it('keeps a text on a card that comes before it in the tree and holds it', () => {
+    // Fabric puts a view's children beside it in the Android tree.
+    const card: UiNode = {
+      type: 'android.view.ViewGroup',
+      label: 'Plan',
+      clickable: true,
+      frame: { x: 0, y: 10, width: WIDTH, height: 60 },
+    }
+    const image = draw(glyphs(26, 50))
+
+    expect(
+      checkTruncated(screenOf([page([card, text(BOX)])], image), named)
+        .findings,
+    ).toHaveLength(1)
+  })
+
+  it('leaves out a text under a sticky header that comes before it in the tree', () => {
+    const chip: UiNode = {
+      type: 'other',
+      label: 'All',
+      frame: { x: 10, y: 40, width: 40, height: 30 },
+    }
+    const image = draw(glyphs(26, 40))
+
+    expect(
+      checkTruncated(screenOf([page([chip, text(BOX)])], image), named)
+        .findings,
+    ).toEqual([])
+  })
+
+  it("leaves Expo Go's own overlay out of what can cover a text", () => {
+    const tools: UiNode = {
+      type: 'm03',
+      frame: { x: 0, y: 0, width: WIDTH, height: HEIGHT },
+      children: [
+        {
+          type: 'android.widget.ImageView',
+          label: 'Tools',
+          frame: { x: 90, y: 20, width: 20, height: 20 },
+        },
+      ],
+    }
+    const result = checkTruncated(
+      screenOf(
+        [
+          tools,
+          {
+            ...page([text(BOX, { type: 'android.widget.TextView' })]),
+            type: 'android.widget.FrameLayout',
+          },
+        ],
+        draw(glyphs(26, 50)),
+        { platform: 'android', app: 'host.exp.exponent' },
+      ),
+      named,
+    )
+
+    expect(result.findings).toHaveLength(1)
+  })
+
   it('leaves out a web page, where a text has the frame of its glyphs', () => {
     expect(
       checkTruncated(
@@ -190,5 +277,55 @@ describe('checkTruncated, a line that the screen cuts', () => {
         named,
       ).findings,
     ).toEqual([])
+  })
+
+  describe('a text with no space on two lines', () => {
+    const TALL: PixelRect = { x: 10, y: 10, width: 100, height: 60 }
+    const twoLines = draw([
+      ...glyphs(16, 34),
+      { x: 20, y: 42, width: 8, height: 18 },
+    ])
+    const figure = (words: string) => page([text(TALL, { text: words })])
+
+    it('gives a finding for a figure that breaks before its last digit', () => {
+      const result = checkTruncated(
+        screenOf([figure('₹1,23,456.70')], twoLines),
+        named,
+      )
+
+      expect(result.passed).toBe(false)
+      expect(result.findings).toEqual([
+        {
+          element: expect.objectContaining({ text: '₹1,23,456.70' }),
+          message:
+            '"₹1,23,456.70" has no space in it, and the screen breaks it into 2 lines: it reads as 2 texts.',
+          details: { lines: 2 },
+        },
+      ])
+    })
+
+    it('gives a warning, and passes, when the caller does not name the rule', () => {
+      const result = checkTruncated(
+        screenOf([figure('₹1,23,456.70')], twoLines),
+      )
+
+      expect(result).toMatchObject({ passed: true, findings: [] })
+      expect(result.warnings).toEqual([
+        'The screen breaks a text with no space into two lines or more: "₹1,23,456.70" (2 lines). A figure or a word then reads as two. A long word can break on purpose, so it\'s no finding by default. To make it one, name truncated in rules.',
+      ])
+    })
+
+    it('passes a text with a space on two lines, and a figure on one line', () => {
+      expect(
+        checkTruncated(screenOf([figure('Trade plan')], twoLines), named)
+          .findings,
+      ).toEqual([])
+      expect(
+        checkTruncated(
+          screenOf([figure('₹1,23,456.70')], draw(glyphs(16, 34))),
+          named,
+        ).findings,
+      ).toEqual([])
+    })
   })
 })

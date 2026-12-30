@@ -8,7 +8,7 @@ import {
   type Selector,
 } from './element'
 import { LoupeError } from './errors'
-import { type CutEdge, cutEdgesIn } from './cut-line'
+import { type CutEdge, cutEdgesIn, inkLinesIn } from './cut-line'
 import { ellipsesIn } from './ellipsis'
 import { type ColumnSpan, inkColumns } from './ink'
 import { EDGES, type Edge, type InsetsReading } from './insets'
@@ -1783,40 +1783,86 @@ function boxesInParents(nodes: readonly UiNode[]): Map<UiNode, Rect | null> {
   return boxes
 }
 
+/** A text with no space that the screen shows on more than one line. */
+interface BrokenWord {
+  node: UiNode
+  lines: number
+}
+
 /**
- * The texts that the screen cuts at the top or the bottom of a line
- * (`cutEdgesIn`). Left out, because the screenshot can't tell: a text that
- * its scroll view shows only in part, a text that another element with a
- * name or a touch covers, and a text of a web page, whose frame is the box
- * of its glyphs.
+ * The texts whose own ink the screenshot shows, each with its box in px.
+ * Left out, because the screenshot can't tell: a text that its scroll view
+ * shows only in part, a text that an element with a name or a touch covers,
+ * and a text of a web page, whose frame is the box of its glyphs. An
+ * element that comes before the text in the tree and holds all of it is
+ * under the text: the card that Fabric puts beside its own texts. Each
+ * other one can cover it, as a sticky header does, which comes before the
+ * rows that it covers.
  */
-function cutLines(
+function textsInSight(
   screen: CheckedScreen,
-  image: Image,
+  placed: readonly Placed[],
   texts: readonly { node: UiNode; shown: Rect }[],
-): CutLine[] {
+): { node: UiNode; box: Rect }[] {
   if (screen.area || browserOf(screen.app)) return []
   const near = tolerance(screen)
-  const { scale } = screen.display
   const boxes = boxesInParents(screen.nodes)
-  const drawn = everyNode(screen.nodes).filter(
-    (node) => node.clickable || everyNode([node]).some(matters),
-  )
+  const order = new Map(placed.map(({ node }, index) => [node, index]))
+  const drawn = placed
+    .map(({ node }) => node)
+    .filter((node) => node.clickable || everyNode([node]).some(matters))
   return texts.flatMap(({ node, shown }) => {
     const box = boxes.get(node)
     if (!node.text || !box || !containsRect(shown, node.frame, near)) return []
     const own = new Set(everyNode([node]))
+    const at = order.get(node) ?? 0
     const covered = drawn.some((other) => {
-      if (own.has(other) || everyNode([other]).includes(node)) return false
+      if (own.has(other)) return false
+      const isUnder =
+        (order.get(other) ?? 0) < at && containsRect(other.frame, box, near)
+      if (isUnder) return false
       const part = intersection(other.frame, box)
       return part !== null && part.width > near && part.height > near
     })
-    if (covered) return []
-    return cutEdgesIn(image, toPixelRect(box, scale)).map((edge) => ({
+    return covered ? [] : [{ node, box }]
+  })
+}
+
+/**
+ * The texts that the screen cuts at the top or the bottom of a line
+ * (`cutEdgesIn`).
+ */
+function cutLines(
+  screen: CheckedScreen,
+  image: Image,
+  texts: readonly { node: UiNode; box: Rect }[],
+): CutLine[] {
+  const { scale } = screen.display
+  return texts.flatMap(({ node, box }) =>
+    cutEdgesIn(image, toPixelRect(box, scale)).map((edge) => ({
       node,
       edge,
       y: round2(edge === 'top' ? box.y : rectBottom(box)),
-    }))
+    })),
+  )
+}
+
+/**
+ * The texts with no space in them that the screen shows on two lines or
+ * more: a figure such as "1,23,456.70" with its last digit on the next
+ * line reads as two numbers. The tree gives the text whole, on one frame.
+ */
+function brokenWords(
+  screen: CheckedScreen,
+  image: Image,
+  texts: readonly { node: UiNode; box: Rect }[],
+): BrokenWord[] {
+  const { scale } = screen.display
+  return texts.flatMap(({ node, box }) => {
+    const words = node.text?.trim() ?? ''
+    if (words.length < 2 || /\s/.test(words)) return []
+    const lines = inkLinesIn(image, toPixelRect(box, scale))
+    return lines > 1 ? [{ node, lines }] : []
   })
 }
 
@@ -1839,7 +1885,8 @@ export function checkTruncated(
   }
   const { scale } = screen.display
   const wordsOf = (node: UiNode) => node.text || node.label || node.hint
-  const named = place(screen).flatMap(({ node, shown }) => {
+  const placed = place(screen)
+  const named = placed.flatMap(({ node, shown }) => {
     const words = wordsOf(node)
     return shown &&
       words &&
@@ -1869,9 +1916,11 @@ export function checkTruncated(
     return dots ? [{ node, x: round2(dots.x), y: round2(dots.y) }] : []
   })
   const withDots = new Set(cut.map(({ node }) => node))
-  const lines = cutLines(screen, image, checked).filter(
+  const inSight = textsInSight(screen, placed, checked).filter(
     ({ node }) => !withDots.has(node),
   )
+  const lines = cutLines(screen, image, inSight)
+  const broken = brokenWords(screen, image, inSight)
   const findings = [
     ...cut.map(({ node, x, y }) => ({
       element: toElement(node),
@@ -1883,7 +1932,17 @@ export function checkTruncated(
       message: `${name(node)} is cut at the ${edge} of a line, at y ${y}: its own box is lower than the line, or a view around it clips it.`,
       details: { y },
     })),
+    ...broken.map(({ node, lines: count }) => ({
+      element: toElement(node),
+      message: `${name(node)} has no space in it, and the screen breaks it into ${count} lines: it reads as ${count} texts.`,
+      details: { lines: count },
+    })),
   ]
+  const brokenNames = broken
+    .slice(0, CUT_NAMES)
+    .map(({ node, lines: count }) => `${name(node)} (${count} lines)`)
+  const moreBroken =
+    broken.length > CUT_NAMES ? `; and ${broken.length - CUT_NAMES} more` : ''
   const lineNames = lines
     .slice(0, CUT_NAMES)
     .map(({ node, edge, y }) => `${name(node)} at the ${edge} (y ${y})`)
@@ -1899,7 +1958,8 @@ export function checkTruncated(
     passed: !failTruncated || findings.length === 0,
     checked: checked.length,
     findings: failTruncated ? findings : [],
-    ...((cut.length > 0 || lines.length > 0) && !failTruncated
+    ...((cut.length > 0 || lines.length > 0 || broken.length > 0) &&
+    !failTruncated
       ? {
           warnings: [
             ...(cut.length > 0
@@ -1910,6 +1970,11 @@ export function checkTruncated(
             ...(lines.length > 0
               ? [
                   `The screen cuts ${lines.length === 1 ? 'a text' : `${lines.length} texts`} at the top or the bottom of a line: ${lineNames.join('; ')}${moreLines}. The box of the text is lower than its line, or a view around it clips it. It's no finding by default. To make it one, name truncated in rules.`,
+                ]
+              : []),
+            ...(broken.length > 0
+              ? [
+                  `The screen breaks ${broken.length === 1 ? 'a text' : `${broken.length} texts`} with no space into two lines or more: ${brokenNames.join('; ')}${moreBroken}. A figure or a word then reads as two. A long word can break on purpose, so it's no finding by default. To make it one, name truncated in rules.`,
                 ]
               : []),
           ],
