@@ -27,17 +27,23 @@ function endsOf(run, link) {
   }
 }
 
-/** `linkOf` gives the link of a route such as `scroll-end/defect`. */
-export function judgeScrollEnd(run, linkOf) {
+/**
+ * `linkOf` gives the link of a route such as `scroll-end/defect`. With
+ * `blind`, the tree ends above the bottom bar, as on API 30: then no
+ * element shows under the bar, and the defect must pass too.
+ */
+export function judgeScrollEnd(run, linkOf, { blind = false } = {}) {
   const defect = endsOf(run, linkOf('scroll-end/defect'))
   const fixed = endsOf(run, linkOf('scroll-end/fixed'))
   const found = labelsOf(defect.end)
+  const isFound =
+    defect.end.exit === 1 &&
+    found.length === 1 &&
+    found[0].startsWith('Last button')
   return {
     passed:
       defect.top.exit === 0 &&
-      defect.end.exit === 1 &&
-      found.length === 1 &&
-      found[0].startsWith('Last button') &&
+      (blind ? defect.end.exit === 0 : isFound) &&
       fixed.top.exit === 0 &&
       fixed.end.exit === 0,
     detail: `defect: ${defect.detail}; fixed: ${fixed.detail}`,

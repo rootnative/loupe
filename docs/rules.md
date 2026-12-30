@@ -26,7 +26,9 @@ bar or the cutout, or outside the safe area.
 - The Android tree gives no scroll position. There, loupe knows the end from
   the probe of this version, in the New Architecture. One of the last
   elements needs a `testID`, a label or a text that no other element in the
-  scroll view has. Without that, the bottom edge doesn't count.
+  scroll view has. Without that, the bottom edge doesn't count. On Android 11
+  (API level 30) the tree ends above the bottom bar, so no rule sees an
+  element under it.
 - On iOS the rule runs only with the
   [probe](../packages/probe/README.md): with none, it doesn't run, and the
   check fails.

@@ -98,7 +98,10 @@ export default function App() {
   let screen = <Screen />
   if (pattern) screen = <PatternScreen {...pattern} />
   if (scroll) screen = <ScrollScreen variant={scroll} />
-  if (scrollEnd) screen = <ScrollEndScreen variant={scrollEnd} />
+  // The key starts each variant at its top.
+  if (scrollEnd) {
+    screen = <ScrollEndScreen key={scrollEnd} variant={scrollEnd} />
+  }
   if (route === '/appstate') {
     screen = <AppStateScreen states={states} links={links} />
   }
