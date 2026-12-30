@@ -966,7 +966,7 @@ Its result also has these [shared fields](#shared-result-fields): `waited`.
 
 Type text into the field that has the focus.
 
-On an iOS simulator, loupe reads the field after it types, and gives `timeout` when the text didn't reach it.
+On an iOS simulator, loupe reads the field after it types. It gives `timeout` when no text reached the field, and a warning when only a part of it did.
 
 ```sh
 loupe type <text> [options]
@@ -983,6 +983,7 @@ Its result:
 | Field | Description |
 | --- | --- |
 | `characters: number` | The characters that loupe typed. |
+| `warnings?: string[]` | What can make the text of the field wrong, such as keys that the keyboard dropped. Left out when there is none. |
 
 Its result also has these [shared fields](#shared-result-fields): `waited`.
 

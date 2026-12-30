@@ -274,6 +274,8 @@ What differs from an app:
    in the Simulator app. On Android in landscape, the keyboard can fill
    the screen and hide the app, and Gboard can show only a toolbar and no
    keyboard: a warning in `waited` and in `check` says so.
+   On a simulator, read the `warnings` of `type`: the keyboard can drop
+   keys, and iOS can cover a password field with its own strong password.
 2. Run `check`. Read `passed`, then the findings of each rule that failed.
 3. For the landscapes, run one `sweep` with the screen's link and
    `orientation` `landscape-left,landscape-right`. In Expo Go, the link is

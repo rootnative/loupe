@@ -20,7 +20,7 @@ const DISPLAY = {
 }
 
 describe('typeIos', () => {
-  it('types the text into the field with the focus, after the front check', async () => {
+  it('types the first character alone, then the rest, after the front check', async () => {
     const { runner, requests } = fakeRunner({ display: DISPLAY })
 
     expect(await typeIos(runner, TARGET, SAFARI, 'héllo 👋')).toEqual({
@@ -30,16 +30,32 @@ describe('typeIos', () => {
       { cmd: 'display', app: SAFARI },
       { cmd: 'display', app: 'com.apple.springboard' },
       { cmd: 'focus', app: SAFARI },
-      { cmd: 'type', app: SAFARI, text: 'héllo 👋' },
+      { cmd: 'type', app: SAFARI, text: 'h' },
+      { cmd: 'type', app: SAFARI, text: 'éllo 👋' },
     ])
   })
 
-  it('reads the field until its text changed', async () => {
+  it.each([
+    ['x', ['x']],
+    // One emoji of 5 code points.
+    ['👨‍👩‍👧 home', ['👨‍👩‍👧', ' home']],
+  ])('splits %s only after a whole character', async (text, sent) => {
+    const { runner, requests } = fakeRunner({ display: DISPLAY })
+
+    await typeIos(runner, TARGET, SAFARI, text)
+
+    expect(
+      requests.filter(({ cmd }) => cmd === 'type').map((each) => each.text),
+    ).toEqual(sent)
+  })
+
+  it('reads the field until it holds the text', async () => {
     const { runner, requests } = fakeRunner({
       display: DISPLAY,
       focus: [
         { focus: true, value: 'Search or enter website name' },
         { focus: true, value: 'Search or enter website name' },
+        { focus: true, value: 'h' },
         { focus: true, value: 'hello' },
       ],
     })
@@ -52,10 +68,70 @@ describe('typeIos', () => {
       'display',
       'focus',
       'type',
+      'type',
+      'focus',
       'focus',
       'focus',
     ])
   })
+
+  it.each([
+    // Both recorded on iOS 18.6, right after a new start of the app.
+    ['slider 42', '', 's42', 'holds "s42"'],
+    ['Kettle-42-lamp', '', '•', 'holds 1 hidden character'],
+    // The text that the field had doesn't count.
+    ['slider', 'slider ', 'slider s', 'holds "slider s"'],
+  ])(
+    'warns when only a part of %j reached the field',
+    async (text, before, after, held) => {
+      const { runner } = fakeRunner({
+        display: DISPLAY,
+        focus: [
+          { focus: true, value: before },
+          { focus: true, value: after },
+        ],
+      })
+
+      const typed = await typeIos(runner, TARGET, SAFARI, text)
+
+      expect(typed.characters).toBe([...text].length)
+      expect(typed.warnings).toEqual([
+        expect.stringContaining(
+          `loupe typed ${text.length} characters, but the field with the keyboard focus ${held}, so a part of the text is missing.`,
+        ),
+      ])
+      expect(typed.warnings?.[0]?.includes('strong password')).toBe(
+        after === '•',
+      )
+    },
+  )
+
+  it.each([
+    ['1234567', '', '1,234,567'],
+    ["don't stop", '', 'Don’t stop'],
+    ['world', 'hello ', 'hello world'],
+    // iOS empties a password field at a new edit.
+    ['secret', '•••', '••••••'],
+    // The app moved the focus, as after a typed enter.
+    ['done', 'a', undefined],
+  ])(
+    'gives no warning when the field holds %j in its own form',
+    async (text, before, after) => {
+      const { runner } = fakeRunner({
+        display: DISPLAY,
+        focus: [
+          { focus: true, value: before },
+          after === undefined
+            ? { focus: false }
+            : { focus: true, value: after },
+        ],
+      })
+
+      expect(await typeIos(runner, TARGET, SAFARI, text)).toEqual({
+        characters: text.length,
+      })
+    },
+  )
 
   it('fails with timeout when the text never reached the field, and names the recoveries', async () => {
     const { runner } = fakeRunner({
@@ -129,6 +205,32 @@ describe('typeIos', () => {
       code: 'element_not_found',
       message:
         "No field of com.apple.mobilesafari on iPhone 16 Pro has the keyboard focus, so loupe can't type. Tap a field first, then type.",
+    })
+  })
+
+  it('says so when the field loses the focus after the first character', async () => {
+    const { runner } = fakeRunner({ display: DISPLAY })
+    let typed = 0
+    const jumping: RunnerClient = {
+      ...runner,
+      request: async (message, options) => {
+        if (message.cmd !== 'type' || (typed += 1) === 1) {
+          return runner.request(message, options)
+        }
+        throw new LoupeError(
+          'tool_failed',
+          'The iOS runner failed: Neither element nor any descendant has keyboard focus.',
+        )
+      },
+    }
+
+    await expect(
+      typeIos(jumping, TARGET, SAFARI, '123456'),
+    ).rejects.toMatchObject({
+      code: 'element_not_found',
+      message: expect.stringContaining(
+        'lost the keyboard focus after the first character, so loupe typed no more.',
+      ),
     })
   })
 

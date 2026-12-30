@@ -79,6 +79,13 @@ iOS gives loupe no safe area, so loupe reads it from the
 - `pinch` and `drag --shot` give `unsupported`. `drag` with no `--shot`
   works.
 - `key` presses only home, enter, tab, space and delete.
+- The first keyboard after a new start of an app can drop keys. So `type`
+  sends the first character alone, then the rest, and reads the field after
+  it. When only a part of the text is there, `type` gives a warning with what
+  the field holds.
+- iOS can cover a password field with its own strong password after the
+  first character. The field then takes no more text, and `type` gives the
+  same warning.
 - `dismiss` closes an alert of iOS or of the app, the share sheet, Safari's
   search intro, and the app's own menu or sheet. It doesn't close the
   keyboard: iOS can't hide it with a key.

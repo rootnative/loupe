@@ -14,7 +14,7 @@ export const typeCommand = defineCommand({
   name: 'type',
   summary: 'Type text into the field that has the focus',
   details:
-    "On an iOS simulator, loupe reads the field after it types, and gives `timeout` when the text didn't reach it.",
+    'On an iOS simulator, loupe reads the field after it types. It gives `timeout` when no text reached the field, and a warning when only a part of it did.',
   input: z.object({
     text: z
       .string()
@@ -30,6 +30,12 @@ export const typeCommand = defineCommand({
   // The output has no text: it can be a password.
   output: z.object({
     characters: z.number().int().describe('The characters that loupe typed.'),
+    warnings: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'What can make the text of the field wrong, such as keys that the keyboard dropped. Left out when there is none.',
+      ),
     waited: waitedField,
   }),
   run: async ({ text, app, device, ...input }, context) => {
@@ -55,9 +61,12 @@ export const typeCommand = defineCommand({
       return { ...typed, waited }
     })
   },
-  format: ({ characters, waited }) =>
+  format: ({ characters, warnings, waited }) =>
     withWaited(
-      `Typed ${characters} ${characters === 1 ? 'character' : 'characters'}`,
+      [
+        `Typed ${characters} ${characters === 1 ? 'character' : 'characters'}`,
+        ...(warnings ?? []).map((warning) => `Warning: ${warning}`),
+      ].join('\n'),
       waited,
     ),
 })
