@@ -468,6 +468,35 @@ function isTabBar(node: UiNode, screen: ScreenTree): boolean {
 }
 
 /**
+ * The edges of the screen that a surface fills on purpose: the panel of a
+ * drawer or a sheet, or the background of a bar. A surface is a view with
+ * only a label, no text and no touch, that holds smaller elements. Each of
+ * those tells whether the layout is right. The frames tell what it holds:
+ * the Android tree can give the children of a view beside it. None for a
+ * view that isn't a surface.
+ */
+function surfaceEdges(
+  node: UiNode,
+  placed: readonly Placed[],
+  screen: ScreenTree,
+): Edge[] {
+  if (node.text || node.clickable || node.longClickable) return []
+  const near = tolerance(screen)
+  const holds = placed.some(
+    ({ node: other, shown }) =>
+      shown !== null &&
+      matters(other) &&
+      containsRect(node.frame, other.frame, near) &&
+      !containsRect(other.frame, node.frame, near),
+  )
+  return holds
+    ? [screenRect(screen), treeArea(screen)].flatMap((area) =>
+        edgesTouched(node.frame, area, screen),
+      )
+    : []
+}
+
+/**
  * The overlays with a label and a touch, in tree order, so the top one is
  * last: the scrim of a sheet, or the region that closes a menu. A
  * full-screen touch with no label, such as a wrapper that hides the
@@ -493,7 +522,9 @@ export function labelledOverlays(screen: ScreenTree): UiNode[] {
  * scrolls the element out from under the bar. An overlay (`isOverlay`)
  * covers the insets on purpose, so only what it holds counts. An iOS tab bar
  * (`isTabBar`) fills the bottom inset on purpose too, so only its items
- * count. An element in a turned view gives a warning (`splitTurned`).
+ * count. The same goes for the panel of a drawer or a sheet at the edges of
+ * the screen that it touches (`surfaceEdges`). An element in a turned view
+ * gives a warning (`splitTurned`).
  */
 export function checkInset(screen: CheckedScreen): RuleResult {
   const { size } = screen.display
@@ -505,7 +536,8 @@ export function checkInset(screen: CheckedScreen): RuleResult {
     height: size.height - safeArea.top - safeArea.bottom,
   }
   const near = tolerance(screen)
-  const checked = place(screen).filter(
+  const placed = place(screen)
+  const checked = placed.filter(
     (item): item is Placed & { shown: Rect } =>
       matters(item.node) &&
       item.shown !== null &&
@@ -516,12 +548,15 @@ export function checkInset(screen: CheckedScreen): RuleResult {
   const found = checked.flatMap(
     ({ node, scrollAxes, scrollViews, atScrollEnd, shown }): Found[] => {
       const reach = reachPast(shown, safe)
-      const edges = EDGES.filter(
+      const reached = EDGES.filter(
         (edge) =>
           reach[edge] > near &&
           (!scrollAxes.has(AXIS_OF[edge]) ||
             (edge === 'bottom' && atScrollEnd)),
       )
+      if (reached.length === 0) return []
+      const filled = surfaceEdges(node, placed, screen)
+      const edges = reached.filter((edge) => !filled.includes(edge))
       if (edges.length === 0) return []
       const overCutout = (cutoutRects ?? []).some(
         (rect) => intersection(shown, rect) !== null,

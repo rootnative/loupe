@@ -30,6 +30,10 @@ bar or the cutout, or outside the safe area.
 - On iOS the rule runs only with the
   [probe](../packages/probe/README.md): with none, it doesn't run, and the
   check fails.
+- The panel of a drawer, a sheet or a bar can fill an inset on purpose. So
+  a view with only a label, no text and no touch, that holds other elements,
+  doesn't count at an edge of the screen that it touches. The elements in it
+  count.
 - On iOS the rules leave out the on-screen keyboard: its keys fill the
   insets on purpose. A toolbar of the app over the keys counts.
 - On iOS a tab bar's own frame doesn't count. UIKit draws the bar down to

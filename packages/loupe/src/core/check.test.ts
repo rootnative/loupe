@@ -223,6 +223,57 @@ describe('checkInset', () => {
     ])
   })
 
+  describe('the panel of a modal drawer, at three edges of the screen', () => {
+    const drawer = (extra: Partial<UiNode> = {}) =>
+      node([0, 0, 336, 400], {
+        type: 'android.view.ViewGroup',
+        label: 'Menu',
+        ...extra,
+      })
+    const item = node([62, 40, 262, 56], { label: 'Settings', clickable: true })
+
+    it('fills the insets on purpose: only what it holds counts', () => {
+      // Android can give the children of a view beside it, or in it.
+      for (const nodes of [[drawer(), item], [drawer({ children: [item] })]]) {
+        expect(checkInset(screen([root(nodes)]))).toMatchObject({
+          passed: true,
+          checked: 2,
+        })
+      }
+
+      const title = node([62, 4, 100, 20], { text: 'News' })
+      expect(
+        checkInset(screen([root([drawer(), title, item])])).findings.map(
+          ({ message }) => message,
+        ),
+      ).toEqual(['"News" reaches 20 dp into the top inset.'])
+    })
+
+    it('counts at an edge that it does not touch', () => {
+      const panel = drawer({
+        frame: { x: 0, y: 10, width: 336, height: 390 },
+      })
+
+      const [finding] = checkInset(screen([root([panel, item])])).findings
+      expect(finding?.details).toMatchObject({ top: 14 })
+      expect(finding?.details).not.toHaveProperty('left')
+      expect(finding?.details).not.toHaveProperty('bottom')
+    })
+
+    it.each([
+      ['with nothing in it', drawer(), []],
+      ['that takes a touch', drawer({ clickable: true }), [item]],
+      ['with a text of its own', drawer({ text: 'Menu' }), [item]],
+      [
+        'that holds only a copy of itself',
+        drawer(),
+        [node([0, 0, 336, 400], { label: 'Menu' })],
+      ],
+    ])('counts a view %s', (_name, view, inside) => {
+      expect(checkInset(screen([root([view, ...inside])])).passed).toBe(false)
+    })
+  })
+
   it('leaves out an overlay that covers the tree where it ends short of the screen', () => {
     const scrim = node([0, 0, 860, 400], {
       label: 'Close menu',

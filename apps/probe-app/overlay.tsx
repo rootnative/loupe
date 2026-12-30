@@ -3,9 +3,10 @@ import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { sideInsets } from './patterns'
 
-// An overlay in the app's own window, as a component library draws a menu
-// or a bottom sheet: a scrim over the whole screen that closes it on a
-// press, and a panel in the safe area. Back closes it too.
+// An overlay in the app's own window, as a component library draws a modal
+// drawer: a scrim over the whole screen that closes it on a press, and a
+// panel from the top edge to the bottom edge. The panel fills the insets on
+// purpose, and pads its content by them. Back closes it too.
 export function OverlayScreen() {
   const insets = useSafeAreaInsets()
   const [open, setOpen] = useState(true)
@@ -57,9 +58,15 @@ export function OverlayScreen() {
             style={styles.scrim}
           />
           <View
+            testID="overlay-drawer"
+            accessibilityLabel="Drawer"
             style={[
               styles.panel,
-              { top: insets.top + 16, left: sides.left + 16 },
+              {
+                paddingTop: insets.top + 16,
+                paddingBottom: insets.bottom + 16,
+                paddingLeft: sides.left + 16,
+              },
             ]}
           >
             <Text testID="overlay-panel">Overlay panel</Text>
@@ -86,8 +93,11 @@ const styles = StyleSheet.create({
   },
   panel: {
     position: 'absolute',
-    width: 200,
-    padding: 16,
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 280,
+    paddingRight: 16,
     backgroundColor: '#ffffff',
   },
 })

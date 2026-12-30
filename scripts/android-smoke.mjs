@@ -586,16 +586,18 @@ function checkOverlay() {
   )
   const nodes = loupe('ui', '--app', EXPO_GO).data?.nodes ?? []
   const scrim = findNode(nodes, (node) => node.label === 'Close overlay')
+  const drawer = findNode(nodes, (node) => node.label === 'Drawer')
   const checked = loupe('check', '--app', EXPO_GO)
   const failed = failedRules(checked.data)
   const passed =
     opened.ok &&
     scrim !== undefined &&
+    drawer?.frame.y === 0 &&
     checked.exit === 0 &&
     checked.data?.passed === true
   check(
     passed,
-    `check on /overlay: each rule passes with the scrim over the insets (scrim ${scrim ? `${Math.round(scrim.frame.width)} × ${Math.round(scrim.frame.height)} dp` : 'not in the tree'}; exit ${checked.exit}; failed: ${failed.join(', ') || 'none'})`,
+    `check on /overlay: each rule passes with the scrim and the drawer over the insets (scrim ${scrim ? `${Math.round(scrim.frame.width)} × ${Math.round(scrim.frame.height)} dp` : 'not in the tree'}; drawer ${drawer ? `from y ${drawer.frame.y}, ${Math.round(drawer.frame.width)} × ${Math.round(drawer.frame.height)} dp` : 'not in the tree'}; exit ${checked.exit}; failed: ${failed.join(', ') || 'none'})`,
   )
   if (!passed) keepScreen('overlay.png')
 }
