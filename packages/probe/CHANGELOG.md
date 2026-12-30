@@ -4,6 +4,8 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-31
+
 ### Added
 
 - On Android, the report has a `scrolls` field: each vertical scroll view whose content is higher than it, with the lowest views in it and the distance from each to the end of the content. The Android tree gives no scroll position, and loupe takes from this field if a scroll view shows the end of its content. It needs the New Architecture. An older loupe ignores the field.
@@ -67,6 +69,7 @@ The first stable version. The probe gives loupe the facts about a screen that on
 - Peer dependencies: `react` 18 or later, `react-native` 0.73 or later, and `react-native-safe-area-context` 4 or later.
 
 [unreleased]: https://github.com/rootnative/loupe/compare/loupe@0.1.5...HEAD
+[0.1.6]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.6
 [0.1.5]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.5
 [0.1.4]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.4
 [0.1.3]: https://github.com/rootnative/loupe/releases/tag/loupe@0.1.3
