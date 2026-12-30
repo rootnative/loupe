@@ -25,6 +25,7 @@ import { scrollToCommand } from './scroll-to'
 import { sweepCommand } from './sweep'
 import { swipeCommand } from './swipe'
 import { tapCommand } from './tap'
+import { textSizeCommand } from './text-size'
 import { themeCommand } from './theme'
 import { typeCommand } from './type'
 import { uiCommand } from './ui'
@@ -60,6 +61,7 @@ export const registry = createRegistry([
   sweepCommand,
   swipeCommand,
   tapCommand,
+  textSizeCommand,
   themeCommand,
   typeCommand,
   uiCommand,

@@ -385,6 +385,7 @@ async function checkProbeApp() {
     checkSweepDirection()
     checkSweepReload()
     checkSheets()
+    checkTextSize()
     checkRunner()
     await checkMcp()
   } finally {
@@ -677,6 +678,26 @@ function checkCutText() {
     'check on /cut-text: the texts with a "…" are findings with --rules truncated, and a warning by default',
     passed,
     `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}${detail}`,
+  )
+}
+
+/** `text-size`: a read, a set to the nearest size of iOS, and the size put back. */
+function checkTextSize() {
+  const before = loupe('text-size', '--device', udid)
+  const set = loupe('text-size', '2', '--device', udid)
+  const back = loupe(
+    'text-size',
+    String(before.data?.scale ?? 1),
+    '--device',
+    udid,
+  )
+  checkGate(
+    'text-size: a scale of 2 sets accessibility-large, and the size before goes back',
+    before.ok &&
+      set.data?.setting === 'accessibility-large' &&
+      set.data?.before?.setting === before.data?.setting &&
+      back.data?.setting === before.data?.setting,
+    `before: ${JSON.stringify(before.data ?? before.error)}; set: ${JSON.stringify(set.data ?? set.error)}; back: ${JSON.stringify(back.data ?? back.error)}`,
   )
 }
 

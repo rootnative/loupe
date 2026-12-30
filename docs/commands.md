@@ -40,6 +40,7 @@ The result of a command is the `data` of its JSON output, and the structured con
 | [`sweep`](#sweep) | Open each link in each orientation, theme and direction, check each screen, and write a report, the screenshots and a contact sheet for each variant. |
 | [`swipe`](#swipe) | Move one touch in a straight line from one point to another. |
 | [`tap`](#tap) | Tap one point of the screen, or the element with a text, label, hint or id. |
+| [`text-size`](#text-size) | Set the text size of the system as a scale, where 1 is the default. With no scale, read it. |
 | [`theme`](#theme) | Set the system theme to light or dark, and wait until the app shows it. With no theme, read it, and the app's theme from its probe. |
 | [`type`](#type) | Type text into the field that has the focus. |
 | [`ui`](#ui) | Read the accessibility tree of the screen, with frames in dp (pt on iOS). |
@@ -886,6 +887,34 @@ Its result:
 | `element?: object` | The element that loupe touched, when the input named one. |
 
 Its result also has these [shared fields](#shared-result-fields): `unit`, `points`, `duration`, `waited`.
+
+## `text-size`
+
+Set the text size of the system as a scale, where 1 is the default. With no scale, read it.
+
+A large text size shows the texts that a fixed height cuts and the figures that break into two lines: run `check` after it, and read the warnings of `truncated`.
+
+On an iOS simulator, loupe takes the size of iOS whose scale is the nearest: 2 gives `accessibility-large` (1.94). The result gives the scale that the device has. On Android, loupe writes the font scale as it is; Android's own settings go from 0.85 to 2.
+
+The setting stays after the command. The result gives the size before, in `before`: set it again at the end. An app shows the new size at once, or after its next start.
+
+```sh
+loupe text-size [scale] [options]
+```
+
+| Option | Description |
+| --- | --- |
+| `--scale <number>` | The text size to set: 1 is the default of the system, 2 is two times as large. Left out: loupe only reads the size. |
+
+It also takes these [shared options](#shared-options): `--device`.
+
+Its result:
+
+| Field | Description |
+| --- | --- |
+| `scale: number` | The size of the text against the default size of the system: 1 is the default, 2 is two times as large. |
+| `setting: string` | What the system calls the size: on iOS its name, for example accessibility-large; on Android its font scale. |
+| `before?: object` | With a scale: the text size before the command, to put back at the end. |
 
 ## `theme`
 

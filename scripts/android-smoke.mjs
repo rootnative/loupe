@@ -389,6 +389,7 @@ async function checkProbeApp(metro) {
   checkFields()
   checkCutText()
   checkCutLines()
+  checkTextSize()
   checkSteps()
   await checkMcp()
   checkGateSweep()
@@ -661,6 +662,20 @@ function checkFields() {
     `check on /fields: the 24 dp input in no box is found, the two in a box that focuses them pass (${detail})`,
   )
   if (!passed) keepScreen('fields.png')
+}
+
+/** `text-size`: a read, a set of the font scale, and the scale put back. */
+function checkTextSize() {
+  const before = loupe('text-size')
+  const set = loupe('text-size', '1.3')
+  const back = loupe('text-size', String(before.data?.scale ?? 1))
+  check(
+    before.ok &&
+      set.data?.scale === 1.3 &&
+      set.data?.before?.scale === before.data?.scale &&
+      back.data?.scale === before.data?.scale,
+    `text-size: a scale of 1.3 is the font scale, and the scale before goes back (before: ${JSON.stringify(before.data ?? before.error)}; set: ${JSON.stringify(set.data ?? set.error)}; back: ${JSON.stringify(back.data ?? back.error)})`,
+  )
 }
 
 /** `check --rules truncated` on the probe app's `/cut-lines` (`judgeCutLines`). */
