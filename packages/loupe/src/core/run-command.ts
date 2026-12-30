@@ -1,5 +1,5 @@
 import { type z } from 'zod'
-import { type Registry, resultSchema } from './command'
+import { inputSchema, type Registry, resultSchema } from './command'
 import { busyNote, type CommandContext, createContext } from './context'
 import { type ErrorCode, LoupeError } from './errors'
 
@@ -78,7 +78,7 @@ export async function runCommand(
     return failure(name, 'unknown_command', `"${name}" is not a command.`)
   }
 
-  const parsedInput = command.input.safeParse(input)
+  const parsedInput = inputSchema(command).safeParse(input)
   if (!parsedInput.success) {
     return failure(name, 'invalid_input', describeIssues(parsedInput.error))
   }
@@ -91,9 +91,12 @@ export async function runCommand(
     )
   }
 
+  // The command gets its own input: `adbPort` goes to adb through the context.
+  const { adbPort, ...own } = parsedInput.data as { adbPort?: number }
   let runnerStartMs: number | undefined
   const timed: CommandContext = {
     ...context,
+    ...(adbPort === undefined ? {} : { adbPort }),
     runnerStarted: (ms) => {
       runnerStartMs = (runnerStartMs ?? 0) + ms
       context.runnerStarted?.(ms)
@@ -103,7 +106,7 @@ export async function runCommand(
   let raw: unknown
   const started = Date.now()
   try {
-    raw = await command.run(parsedInput.data, timed)
+    raw = await command.run(own, timed)
   } catch (error) {
     if (error instanceof LoupeError) {
       return failure(

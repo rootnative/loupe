@@ -91,7 +91,7 @@ describe('the command reference', () => {
 
     expect(page.match(/\| `--device <string>` \|/g)).toHaveLength(1)
     expect(page).toContain(
-      'It takes these [shared options](#shared-options): `--device`.',
+      'It takes these [shared options](#shared-options): `--device`, `--adb-port`.',
     )
   })
 

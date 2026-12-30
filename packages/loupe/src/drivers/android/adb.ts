@@ -17,7 +17,9 @@ const ADB_SERVER_PORT = '5037'
  * too.
  */
 function withHungServer(context: CommandContext, tool: SdkTool): SdkTool {
-  const port = context.env.ANDROID_ADB_SERVER_PORT || ADB_SERVER_PORT
+  const port = String(
+    context.adbPort ?? (context.env.ANDROID_ADB_SERVER_PORT || ADB_SERVER_PORT),
+  )
   const other = Number(port) + 1
   const explain = async <T>(call: Promise<T>): Promise<T> => {
     try {
@@ -28,7 +30,7 @@ function withHungServer(context: CommandContext, tool: SdkTool): SdkTool {
       }
       throw new LoupeError(
         'timeout',
-        `${error.message} The adb server on port ${port} can hang, and then each adb call waits. "lsof -ti tcp:${port}" gives the PID of the server. When it doesn't stop, start a second server on another port ("ANDROID_ADB_SERVER_PORT=${other} adb start-server"), check that "adb devices" on that port lists the device, and give loupe that port in ANDROID_ADB_SERVER_PORT: in the shell for the CLI, or in the env of the MCP server, then reconnect the server.`,
+        `${error.message} The adb server on port ${port} can hang, and then each adb call waits. "lsof -ti tcp:${port}" gives the PID of the server. When it doesn't stop, start a second server on another port ("ANDROID_ADB_SERVER_PORT=${other} adb start-server"), check that "adb devices" on that port lists the device, and give loupe that port: adbPort in each call, or ANDROID_ADB_SERVER_PORT in the shell for the CLI, or in the env of the MCP server, with a reconnect of the server.`,
         { cause: error, transient: error.transient },
       )
     }
@@ -71,8 +73,20 @@ function withStep<T>(args: readonly string[], call: Promise<T>): Promise<T> {
   })
 }
 
+/** The tool with `-P <port>` before each command: adb's server on that port. */
+function onPort(tool: SdkTool, port: number): SdkTool {
+  const to = (args: readonly string[]) => ['-P', String(port), ...args]
+  return {
+    run: (args, options) => tool.run(to(args), options),
+    text: (args, options) => tool.text(to(args), options),
+    result: (args, options) => tool.result(to(args), options),
+  }
+}
+
 export function createAdb(context: CommandContext): Adb {
-  const adb = createSdkTool(context, ADB)
+  const tool = createSdkTool(context, ADB)
+  const adb =
+    context.adbPort === undefined ? tool : onPort(tool, context.adbPort)
   return {
     ...withHungServer(context, adb),
     forDevice: (serial) => ({

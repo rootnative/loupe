@@ -59,12 +59,44 @@ export function defineCommand<I extends z.ZodObject, O extends z.ZodType>(
 
 export type JsonSchema = z.core.JSONSchema.BaseSchema
 
+/** A field that `runCommand` takes for each command that asks adb. */
+export const adbPortField = z
+  .number()
+  .int()
+  .min(1)
+  .max(65535)
+  .optional()
+  .describe(
+    "The port of adb's server for this call, for an Android device. Give it when the server on the usual port hangs and a second one runs on another port. Left out: the port in ANDROID_ADB_SERVER_PORT, or 5037.",
+  )
+
+const inputs = new WeakMap<Command, z.ZodObject>()
+
+/**
+ * The schema of what a caller sends: the command's input, and `adbPort` for
+ * each command that names a device, or lists the devices. One place adds
+ * it, so that each of those commands takes it in the same way.
+ */
+export function inputSchema(command: Command): z.ZodObject {
+  let schema = inputs.get(command)
+  if (!schema) {
+    const asksAdb =
+      'device' in command.input.shape || command.name === 'devices'
+    schema =
+      asksAdb && !('adbPort' in command.input.shape)
+        ? command.input.extend({ adbPort: adbPortField })
+        : command.input
+    inputs.set(command, schema)
+  }
+  return schema
+}
+
 /**
  * The JSON Schema of what a caller sends: a field with a default is
  * optional. The CLI flags and the MCP tool both come from it.
  */
 export function inputJsonSchema(command: Command): JsonSchema {
-  return z.toJSONSchema(command.input, { io: 'input' })
+  return z.toJSONSchema(inputSchema(command), { io: 'input' })
 }
 
 /** A field that `runCommand` adds to the data of each result. */

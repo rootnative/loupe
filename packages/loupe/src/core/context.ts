@@ -81,6 +81,11 @@ export interface CommandContext {
    */
   waitTaps?: WaitTaps
   /**
+   * The port of adb's server for this call, from the `adbPort` input. None:
+   * adb takes the port in `ANDROID_ADB_SERVER_PORT`, or 5037.
+   */
+  adbPort?: number
+  /**
    * Takes the device that a command picked. The MCP server records it, to
    * say when another server uses the same device. None: no record.
    */

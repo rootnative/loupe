@@ -63,6 +63,7 @@ Many commands take the options below. The section of each command names the ones
 
 | Option | Description |
 | --- | --- |
+| `--adb-port <number>` | The port of adb's server for this call, for an Android device. Give it when the server on the usual port hangs and a second one runs on another port. Left out: the port in ANDROID_ADB_SERVER_PORT, or 5037. |
 | `--device <string>` | The serial or the AVD name of an Android device, or the UDID or the name of an iOS simulator. Without it, loupe uses ANDROID_SERIAL, or the only ready device. |
 | `--app <string>` | The package of the app under test, or its bundle id on iOS: for example host.exp.exponent for Expo Go on Android, host.exp.Exponent on iOS, and com.apple.springboard for the home screen of iOS. loupe then works only while that app is in front. A real device and an iOS simulator need it. |
 | `--wait-id <string>` | Then wait until an element with this id (the resource-id on Android, or the part after ":id/") is on the screen. With waitStill too, this wait comes first. |
@@ -110,7 +111,7 @@ loupe background [options]
 | --- | --- |
 | `--for <number>` | Milliseconds in the background. Then loupe brings the app back, as the foreground command does. With no value, the app stays in the background. |
 
-It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -142,7 +143,7 @@ loupe check [options]
 | `--centred-id <string>` | For the centred rule: the element with this id must be at the centre of its container, whatever sits beside it. Give it once for each element. (can repeat) |
 | `--mirror-of <string>` | For the mirrored rule: a file with this screen in the other layout direction, from loupe ui --json. Each element must sit where that screen puts it, mirrored. |
 
-It also takes these [shared options](#shared-options): `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -169,7 +170,7 @@ It changes nothing on the device.
 loupe devices [options]
 ```
 
-It has no options of its own.
+It takes these [shared options](#shared-options): `--adb-port`.
 
 Its result:
 
@@ -192,7 +193,7 @@ loupe dismiss [options]
 | --- | --- |
 | `--all` | Close each layer, from the top, until the app's own screen shows: at most 5. |
 
-It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -213,7 +214,7 @@ Tap one point or element twice, as a double-tap, by text, label, hint or id.
 loupe double-tap [x] [y] [options]
 ```
 
-It takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+It takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -248,7 +249,7 @@ loupe drag <from-x> <from-y> <to-x> <to-y> [options]
 | `--shot <string>` | A PNG file. loupe takes a screenshot while the touch is down, and writes it there. Not on iOS yet: XCUITest runs the whole drag as one call. |
 | `--shot-at <number>` | Where along the move loupe takes the screenshot: 0 is after the start hold, 1 is after the end hold. In between, the touch pauses there while the screenshot runs. (default: 1) |
 
-It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -277,7 +278,7 @@ loupe expo-open [route] [options]
 | --- | --- |
 | `--route <string>` | The route to open, for example /settings. The root by default. When the app has the probe, loupe waits until the probe shows this route. |
 
-It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`.
+It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -310,7 +311,7 @@ loupe expo-reload [route] [options]
 | --- | --- |
 | `--route <string>` | The route to open after the stop, for example /settings. By default the route that the probe shows before the stop, else the root. |
 
-It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`.
+It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -344,7 +345,7 @@ loupe expo-rtl <rtl> [route] [options]
 | `--rtl on\|off` | on: supportsRTL and forcesRTL in the extra of app.json; loupe keeps app.json as it was in .expo/loupe-rtl.json. off: app.json as it was before on. (required) |
 | `--route <string>` | The route to open after the change, for example /settings. By default the route that the probe shows before it, else the root. |
 
-It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`.
+It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -408,7 +409,7 @@ loupe foreground <app> [options]
 | --- | --- |
 | `--app <string>` | The package of the app to bring back, for example host.exp.exponent for Expo Go, or its bundle id on iOS (com.apple.springboard for the home screen). (required) |
 
-It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--device`.
+It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -434,7 +435,7 @@ loupe hold [x] [y] [options]
 | --- | --- |
 | `--duration <number>` | Milliseconds to hold the touch. (default: 1000) |
 
-It also takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -462,7 +463,7 @@ loupe insets [options]
 | --- | --- |
 | `--app <string>` | The package of the app under test, for example host.exp.exponent for Expo Go, or its bundle id on iOS. loupe then reads the app's probe only while that app is in front. On a real device, loupe reads the probe only with this option. An iOS simulator needs it. |
 
-It also takes these [shared options](#shared-options): `--device`.
+It also takes these [shared options](#shared-options): `--device`, `--adb-port`.
 
 Its result:
 
@@ -491,7 +492,7 @@ loupe key <key> [options]
 | --- | --- |
 | `--key back\|home\|recents\|enter\|tab\|space\|delete\|forward-delete\|escape\|up\|down\|left\|right\|page-up\|page-down\|menu\|search\|volume-up\|volume-down` | On iOS, only home, enter, tab, space and delete: an iPhone has no other keys. (required) |
 
-It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -523,7 +524,7 @@ loupe measure [options]
 | `--tolerance <number>` | For a row or a column: a pixel stays in the run while no colour channel differs from the run's first pixel by more than this (0–255). 8 by default. |
 | `--min-length <number>` | For a row or a column, in dp: two or more runs in a row that are each shorter than this become one run with no colour, for example text. 1 by default; 0 keeps each run. |
 
-It also takes these [shared options](#shared-options): `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -550,7 +551,7 @@ loupe open-url <url> [options]
 | `--url <string>` | The link to open: a deep link, such as myapp://settings, or a web page. (required) |
 | `--app <string>` | The package of the app under test. Then only that app opens the link. A real device needs it. On an iOS simulator, its bundle id, and loupe needs it: loupe waits until that app is in front, and answers the "Open in …?" of iOS for that app only. |
 
-It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--device`.
+It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -584,7 +585,7 @@ loupe pinch [x] [y] [options]
 | `--turn <number>` | Degrees to turn the fingers around the centre during the gesture, clockwise. A negative value turns them the other way (on the CLI: --turn=-90). (default: 0) |
 | `--duration <number>` | Milliseconds for the move, at the least: each of the 10 steps adds one console call, about 5 to 20 ms. (default: 300) |
 
-It also takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -620,7 +621,7 @@ loupe reload [route] [options]
 | `--link <string>` | The link to open after the stop, in place of route: for an app whose links don't name its routes by their path, or that has more than one scheme. |
 | `--port <number>` | The port of Metro on this machine. On Android, loupe gives it to the device with adb reverse first: a debug build loads its JavaScript there. 8081 by default. |
 
-It also takes these [shared options](#shared-options): `--timeout`, `--device`.
+It also takes these [shared options](#shared-options): `--timeout`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -651,7 +652,7 @@ loupe rotate <to> [options]
 | `--to portrait\|landscape-left\|landscape-right` | landscape-left: the device is turned to the left (counter-clockwise), so its top edge is on the left. landscape-right is the other way. (required) |
 | `--timeout <number>` | Milliseconds to wait for the screen to turn. (default: 5000) |
 
-It also takes these [shared options](#shared-options): `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -678,7 +679,7 @@ loupe rtl <rtl> [route] [options]
 | `--route <string>` | The route to open after the start, as for reload. By default the route that the probe shows before the stop. |
 | `--link <string>` | The link to open after the stop, in place of route, as for reload. |
 
-It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`.
+It also takes these [shared options](#shared-options): `--port`, `--timeout`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -719,7 +720,7 @@ loupe runner <action> [options]
 | `--action start\|stop` | start: start the runner and wait until it is ready. stop: end the runner. (required) |
 | `--timeout <number>` | With start: the time in ms to wait for a new runner. Default: 600000. A start that runs past it goes on, and the next call waits for it. |
 
-It also takes these [shared options](#shared-options): `--device`.
+It also takes these [shared options](#shared-options): `--device`, `--adb-port`.
 
 Its result:
 
@@ -752,7 +753,7 @@ loupe screenshot <out> [options]
 | `--full` | Save the whole screen of a web page, with the browser's bars and the system bars. By default, a screenshot of a web page holds the page only, so it shows no other tab and no address. |
 | `--scale <number>` | Scale the image down by this factor, for example 0.5 for half the width and half the height. A smaller file costs fewer tokens. |
 
-It also takes these [shared options](#shared-options): `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -786,7 +787,7 @@ loupe scroll-to [options]
 | `--max-scrolls <number>` | The most drags. Each one moves the scroll view by 60 % of its length. (default: 20) |
 | `--in <string>` | The id of the scroll view to drag. By default, the innermost one around the element that scrolls along the direction. When the tree has no such element yet, the innermost one on the screen; the largest one when there are more. When that one is at its end, loupe goes on with the scroll view around it. |
 
-It also takes these [shared options](#shared-options): `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -824,7 +825,7 @@ loupe sweep [options]
 | `--wait-timeout <number>` | How long each screen can take after its link opens, in ms: to show the route of the link when the app's probe gives its route, else to change, then to keep still. Each wait gets this time. 10000 by default. |
 | `--app <string>` | The package of the app under test. Then only that app opens the links, and when a link's route doesn't come while the probe still shows the route from before the link, loupe stops the app and opens the link again. A real device needs it. |
 
-It also takes these [shared options](#shared-options): `--device`.
+It also takes these [shared options](#shared-options): `--device`, `--adb-port`.
 
 Its result:
 
@@ -856,7 +857,7 @@ loupe swipe <from-x> <from-y> <to-x> <to-y> [options]
 | `--to-y <number>` | Down from the top-left corner of the screen, in dp (pt on iOS), not px. (required) |
 | `--duration <number>` | Milliseconds from the first point to the last. (default: 300) |
 
-It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -877,7 +878,7 @@ The hint is the placeholder of an empty field, as on a web page.
 loupe tap [x] [y] [options]
 ```
 
-It takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+It takes these [shared options](#shared-options): `--x`, `--y`, `--text`, `--label`, `--hint`, `--id`, `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -907,7 +908,7 @@ loupe text-size [scale] [options]
 | --- | --- |
 | `--scale <number>` | The text size to set: 1 is the default of the system, 2 is two times as large. Left out: loupe only reads the size. |
 
-It also takes these [shared options](#shared-options): `--device`.
+It also takes these [shared options](#shared-options): `--device`, `--adb-port`.
 
 Its result:
 
@@ -932,7 +933,7 @@ loupe theme [theme] [options]
 | `--theme light\|dark` | light or dark. Left out: loupe only reads the setting, and the app's theme from its probe. |
 | `--timeout <number>` | Milliseconds to wait until the app's probe shows the theme. A screen with no probe has no wait. (default: 5000) |
 
-It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -961,7 +962,7 @@ loupe type <text> [options]
 | --- | --- |
 | `--text <string>` | The text to type. On Android, printable ASCII only; on iOS, any text. Press Enter with the key command. (required) |
 
-It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--wait-still`, `--wait-text`, `--wait-label`, `--wait-id`, `--wait-timeout`, `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -987,7 +988,7 @@ loupe ui [options]
 | --- | --- |
 | `--out <string>` | Also write the result as JSON to this file, to give to check as mirrorOf later. loupe makes its folder, and replaces a file that is there. |
 
-It also takes these [shared options](#shared-options): `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -1044,7 +1045,7 @@ loupe wait [options]
 | `--timeout <number>` | How long to wait at most, in ms. 10000 by default. |
 | `--interval <number>` | The pause between two screenshots or two reads, in ms. 250 by default. |
 
-It also takes these [shared options](#shared-options): `--app`, `--device`.
+It also takes these [shared options](#shared-options): `--app`, `--device`, `--adb-port`.
 
 Its result:
 
@@ -1075,7 +1076,7 @@ loupe warm [options]
 | `--port <number>` | The port of Metro on this machine: of npx expo start, or of npx react-native start. 8081 by default. |
 | `--timeout <number>` | How long to wait at most, in ms, for Metro to answer (20 s at most, for a Metro that is starting), then for the manifest, then for the bundle. 300000 by default: a cold bundle of a large app can take minutes. |
 
-It also takes these [shared options](#shared-options): `--device`.
+It also takes these [shared options](#shared-options): `--device`, `--adb-port`.
 
 Its result:
 
