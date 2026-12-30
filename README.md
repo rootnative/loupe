@@ -1,6 +1,13 @@
-# loupe
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/loupe-mark-dark.svg" />
+    <img src="assets/brand/loupe-mark.png" alt="loupe logo" width="112" height="112" />
+  </picture>
+</p>
 
-Layout checks for iOS and Android, built for AI agents.
+<h1 align="center">loupe</h1>
+
+<p align="center">Layout checks for iOS and Android, built for AI agents.</p>
 
 loupe drives a simulator, an emulator or a device, opens each screen of
 your app, and gives your agent exact numbers: element frames, safe areas,

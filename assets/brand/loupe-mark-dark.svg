@@ -1,0 +1,10 @@
+<!-- Lighter tones, for a dark surface. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-label="loupe">
+  <title>loupe</title>
+  <path d="M 4 21 V 13 A 9 9 0 0 1 13 4 H 21 V 10.5 H 13 A 2.5 2.5 0 0 0 10.5 13 V 21 Z" fill="#0891b2" />
+  <path d="M 60 21 V 13 A 9 9 0 0 0 51 4 H 43 V 10.5 H 51 A 2.5 2.5 0 0 1 53.5 13 V 21 Z" fill="#0891b2" />
+  <path d="M 4 43 V 51 A 9 9 0 0 0 13 60 H 21 V 53.5 H 13 A 2.5 2.5 0 0 1 10.5 51 V 43 Z" fill="#0891b2" />
+  <rect x="47" y="27.5" width="21.562" height="9" rx="2.5" transform="rotate(45 32 32)" fill="#22d3ee" />
+  <circle cx="32" cy="32" r="18" fill="#22d3ee" />
+  <circle cx="32" cy="32" r="12.5" fill="#cffafe" />
+</svg>
