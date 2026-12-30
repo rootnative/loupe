@@ -712,6 +712,11 @@ function checkRunner() {
   const again = loupe('runner', 'stop', '--device', udid)
   const started = loupe('runner', 'start', '--device', udid)
   const ready = shown()
+  // The steps after this one ask the runner by the port of its record.
+  const recordFile = path.join(state, `runner-${udid}.json`)
+  if (existsSync(recordFile)) {
+    record = JSON.parse(readFileSync(recordFile, 'utf8'))
+  }
   checkGate(
     'runner: stop ends the runner, start starts a new one, and devices shows its state',
     before === 'ready' &&
