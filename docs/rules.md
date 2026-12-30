@@ -43,6 +43,11 @@ centre of its container. These don't count:
 - A text aligned to the start or the end of a box that fills the space
   between its neighbours.
 - An entry of a list beside another one.
+- A line of a column of texts that start, or end, at one edge, such as the
+  title and the supporting text of a card. The text right above or below
+  it, within 24 dp, starts or ends where it does, and has another centre.
+  What sits beside such a column can be another part of the layout: a
+  navigation rail, or the next card.
 
 To check one element whatever sits beside it, give `check` its text with
 `--centred`, its label with `--centred-label`, or its id with

@@ -1304,6 +1304,20 @@ function describeOff(off: number, container: UiNode, unit: Unit): string {
 }
 
 /**
+ * How far `other` is above or below the frame, in dp. None when the two
+ * share a row.
+ */
+function gapAboveOrBelow(
+  frame: Rect,
+  other: Rect,
+  near: number,
+): number | undefined {
+  if (other.y >= rectBottom(frame) - near) return other.y - rectBottom(frame)
+  if (rectBottom(other) <= frame.y + near) return frame.y - rectBottom(other)
+  return undefined
+}
+
+/**
  * True when the text is the caption of an element right above or below it,
  * within `CLEAR_GAP`: its ink is centred on that element, so it's aligned
  * to it, not to the row. A text is no such element: a title and a subtitle
@@ -1322,15 +1336,53 @@ function isCaption(
   return placed.some(({ node: other, shown }) => {
     if (!shown || own.has(other) || other.text) return false
     if (containsRect(other.frame, frame, near)) return false
-    const gap =
-      other.frame.y >= rectBottom(frame) - near
-        ? other.frame.y - rectBottom(frame)
-        : rectBottom(other.frame) <= frame.y + near
-          ? frame.y - rectBottom(other.frame)
-          : undefined
+    const gap = gapAboveOrBelow(frame, other.frame, near)
     if (gap === undefined || gap > CLEAR_GAP) return false
     const otherCentre = other.frame.x + other.frame.width / 2
     return Math.abs(otherCentre - centre) <= CENTRE_TOLERANCE
+  })
+}
+
+/** Two lines of one column start, or end, this close to each other, in dp. */
+const SAME_EDGE = 2
+
+/**
+ * True when the text is a line of a column of texts that start, or end, at
+ * one edge: a text right above or below it, within `CLEAR_GAP`, has its ink
+ * at the same edge, and its centre somewhere else. Such a text is aligned
+ * to that edge, as the title and the supporting text of a card. What sits
+ * beside the column can be another part of the layout, such as a
+ * navigation rail or the next card, so the rule doesn't expect the text at
+ * the centre between them. Two lines with one centre can be centred on
+ * each other: they stay in the rule.
+ */
+function isLineOfColumn(
+  node: UiNode,
+  ink: ColumnSpan,
+  placed: readonly Placed[],
+  screen: CheckedScreen,
+  drawn: readonly UiNode[],
+): boolean {
+  const near = tolerance(screen)
+  const { frame } = node
+  const centre = (ink.from + ink.to) / 2
+  const own = new Set(everyNode([node]))
+  return placed.some(({ node: other, shown }) => {
+    if (!shown || own.has(other) || !other.text) return false
+    if (containsRect(other.frame, frame, near)) return false
+    const gap = gapAboveOrBelow(frame, other.frame, near)
+    if (gap === undefined || gap > CLEAR_GAP) return false
+    if (other.frame.x > ink.to || rectRight(other.frame) < ink.from) {
+      return false
+    }
+    const line = inkOf(other, screen, drawn)
+    const sameEdge =
+      Math.abs(line.from - ink.from) <= SAME_EDGE ||
+      Math.abs(line.to - ink.to) <= SAME_EDGE
+    return (
+      sameEdge &&
+      Math.abs((line.from + line.to) / 2 - centre) > CENTRE_TOLERANCE
+    )
   })
 }
 
@@ -1402,7 +1454,8 @@ function centreDetails(
  * text centred in that frame, off the container's centre. A row of like
  * items (its type on both sides), a text aligned in its own box
  * (`isAlignedInOwnBox`), an entry of a list (`isOtherEntry`), a caption
- * (`isCaption`) and a horizontal scroll view are left out.
+ * (`isCaption`), a line of a column (`isLineOfColumn`) and a horizontal
+ * scroll view are left out.
  * Each element in `options.centred` is checked against its container
  * whatever sits beside it.
  */
@@ -1466,6 +1519,7 @@ export function checkCentred(
     if (isAlignedInOwnBox(node, centring, screen)) continue
     if (isOtherEntry(node, left) || isOtherEntry(node, right)) continue
     if (isCaption(node, ink, placed, screen)) continue
+    if (isLineOfColumn(node, ink, placed, screen, drawn)) continue
     if (cutByTree(container.frame, screen)) continue
     checked += 1
     const off = offCentre(centring)

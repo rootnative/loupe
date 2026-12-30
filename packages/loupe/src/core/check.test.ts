@@ -1630,6 +1630,112 @@ describe('checkCentred', () => {
     })
   })
 
+  describe('a line of a column of texts, beside another part of the layout', () => {
+    // A navigation rail beside a card. The lines of the card start at its
+    // padding, 42 dp after the rail item, and a chip ends the first line.
+    const railItem = node([62, 96, 80, 56], {
+      type: 'android.view.ViewGroup',
+      label: 'Plans',
+      clickable: true,
+    })
+    const chip = node([420, 100, 80, 24], {
+      type: 'android.view.ViewGroup',
+      label: 'Breakout',
+    })
+    const first = (x: number, width: number) =>
+      node([x, 102, width, 20], { text: 'SAMPLE' })
+    const second = (x: number, width: number, y = 126) =>
+      node([x, y, width, 16], { text: 'Sample Company Limited' })
+    const card = (...lines: UiNode[]) =>
+      screen([root([railItem, ...lines, chip])])
+
+    it('checks the text when it is alone', () => {
+      expect(checkCentred(card(first(184, 70)))).toMatchObject({
+        passed: false,
+        checked: 1,
+        findings: [{ details: { leftGap: 42, rightGap: 166 } }],
+      })
+    })
+
+    it('skips a text that starts where the line below it starts', () => {
+      expect(
+        checkCentred(card(first(184, 70), second(184, 150))),
+      ).toMatchObject({ passed: true, checked: 0 })
+    })
+
+    it('skips a text that ends where the line below it ends', () => {
+      expect(
+        checkCentred(card(first(200, 70), second(150, 120))),
+      ).toMatchObject({ passed: true, checked: 0 })
+    })
+
+    it('checks a text over a line that has its centre', () => {
+      for (const below of [second(169, 100), second(184, 70)]) {
+        expect(checkCentred(card(first(184, 70), below))).toMatchObject({
+          passed: false,
+          checked: 1,
+        })
+      }
+    })
+
+    it('checks a text when the next line is more than the clear gap away', () => {
+      expect(
+        checkCentred(card(first(184, 70), second(184, 150, 147))),
+      ).toMatchObject({ passed: false, checked: 1 })
+      expect(
+        checkCentred(card(first(184, 70), second(184, 150, 146))),
+      ).toMatchObject({ passed: true, checked: 0 })
+    })
+
+    describe('with a screenshot, and two boxes of the width of the card', () => {
+      const SCALE = 2
+      const lines = [
+        node([184, 102, 220, 20], { text: 'SAMPLE' }),
+        node([184, 126, 220, 16], { text: 'Sample Company Limited' }),
+      ]
+
+      /** The screen at 2 px per dp, with the ink of the two lines in black. */
+      function shot(inks: { from: number; to: number }[]): Image {
+        const width = SIZE.width * SCALE
+        const height = SIZE.height * SCALE
+        const data = new Uint8Array(width * height * 4).fill(0xee)
+        inks.forEach(({ from, to }, index) => {
+          const { y } = lines[index]!.frame
+          for (let row = (y + 4) * SCALE; row < (y + 12) * SCALE; row += 1) {
+            for (let column = from * SCALE; column < to * SCALE; column += 1) {
+              data.set([0, 0, 0, 255], (row * width + column) * 4)
+            }
+          }
+        })
+        return { width, height, data }
+      }
+
+      it('skips lines whose ink starts at one edge', () => {
+        const image = shot([
+          { from: 184, to: 254 },
+          { from: 184, to: 334 },
+        ])
+
+        expect(checkCentred({ ...card(...lines), image })).toMatchObject({
+          passed: true,
+          checked: 0,
+        })
+      })
+
+      it('checks lines whose ink has one centre', () => {
+        const image = shot([
+          { from: 259, to: 329 },
+          { from: 219, to: 369 },
+        ])
+
+        expect(checkCentred({ ...card(...lines), image })).toMatchObject({
+          passed: false,
+          checked: 1,
+        })
+      })
+    })
+  })
+
   it('finds a title and a subtitle off the centre together', () => {
     const subtitle = node([520, 70, 120, 10], { text: 'Subtitle' })
     const titled = bar(title(520))
