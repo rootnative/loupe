@@ -448,6 +448,29 @@ export function screenAboveKeyboard(
 }
 
 /**
+ * The frame of the on-screen keyboard of an iOS tree, on the screen: its
+ * keys and the bar of suggestions over them. None while no keyboard shows.
+ */
+export function keyboardFrameOf(
+  nodes: readonly UiNode[],
+  screen: Size,
+): Rect | undefined {
+  const screenRect = { x: 0, y: 0, ...screen }
+  const parts = everyNode(nodes)
+    .filter((node) => node.type === 'keyboard' || node.id === INPUT_ASSISTANT)
+    .flatMap(({ frame }) => {
+      const part = intersection(frame, screenRect)
+      return part && part.width > 0 && part.height > 0 ? [part] : []
+    })
+  if (parts.length === 0) return undefined
+  const x = Math.min(...parts.map((part) => part.x))
+  const y = Math.min(...parts.map((part) => part.y))
+  const right = Math.max(...parts.map((part) => part.x + part.width))
+  const bottom = Math.max(...parts.map((part) => part.y + part.height))
+  return { x, y, width: right - x, height: bottom - y }
+}
+
+/**
  * `findElement` for a touch by name: the element must show above the
  * keyboard (`free`, from `screenAboveKeyboard`), and the point is the
  * centre of its part there. A touch under the keyboard reaches the keys.

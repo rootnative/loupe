@@ -33,6 +33,11 @@ export const insetsReadingSchema = displaySchema.extend({
     .describe(
       'The cutout shapes as rectangles, in dp. Empty with no cutout. Left out on iOS.',
     ),
+  keyboard: rectSchema
+    .optional()
+    .describe(
+      'The frame of the on-screen keyboard, in dp. On iOS it holds the bar of suggestions over the keys. Its y is where the keyboard starts: compare it with the bottom of a view that must stay above the keyboard. Left out while no keyboard shows, and for an Android keyboard in its full-screen mode.',
+    ),
   warnings: z
     .array(z.string())
     .describe(

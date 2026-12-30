@@ -4,6 +4,7 @@ import {
   elementsOnScreen,
   findAboveKeyboard,
   findElement,
+  keyboardFrameOf,
   screenAboveKeyboard,
   targetOf,
 } from './element'
@@ -363,6 +364,26 @@ describe('screenAboveKeyboard', () => {
     type: 'window',
     frame: { x: 0, y: 0, ...PHONE },
     children,
+  })
+
+  it('gives the frame of the keys and the bar over them as the keyboard', () => {
+    expect(keyboardFrameOf([window(bar, keys(583))], PHONE)).toEqual({
+      x: 0,
+      y: 538,
+      width: 402,
+      height: 278,
+    })
+    expect(keyboardFrameOf([window(keys(641))], PHONE)).toEqual({
+      x: 0,
+      y: 641,
+      width: 402,
+      height: 233,
+    })
+  })
+
+  it('gives no keyboard for a tree with none, or with one off the screen', () => {
+    expect(keyboardFrameOf([window()], PHONE)).toBeUndefined()
+    expect(keyboardFrameOf([window(keys(874))], PHONE)).toBeUndefined()
   })
 
   it('ends the screen at the bar of suggestions over the keys', () => {

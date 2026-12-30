@@ -79,8 +79,9 @@ function insetsInDp(insets: Insets, scale: number): Insets {
 
 /** What Android gives with no probe: on Android each part is there. */
 export type SystemInsets = Required<
-  Omit<InsetsReading, 'source' | 'warnings' | 'unit'>
->
+  Omit<InsetsReading, 'source' | 'warnings' | 'unit' | 'keyboard'>
+> &
+  Pick<InsetsReading, 'keyboard'>
 
 /**
  * The insets of the display in the current orientation, from `dumpsys
@@ -115,6 +116,9 @@ export async function readSystemInsets(
     cutoutRects: insets.cutoutRects.map((rect) =>
       rectFromPixels(rect, display.scale),
     ),
+    ...(window.keyboard
+      ? { keyboard: rectFromPixels(window.keyboard, display.scale) }
+      : {}),
   }
 }
 

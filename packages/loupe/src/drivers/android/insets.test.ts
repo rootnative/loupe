@@ -61,6 +61,33 @@ function uiCalls(calls: readonly { args: string[] }[]): number {
   return calls.filter((call) => call.args.includes('uiautomator')).length
 }
 
+describe('readSystemInsets, the on-screen keyboard', () => {
+  const dumpOf = (name: string) =>
+    emulator(
+      36,
+      recorded(
+        `api-36/sheets/keyboard/back/${name}.dumpsys-window-displays.txt`,
+      ),
+    )
+
+  it('gives the frame of the keyboard that shows, in dp', async () => {
+    const reading = await readSystemInsets(await dumpOf('open').target())
+
+    expect(reading.keyboard).toEqual({
+      x: 0,
+      y: 1517 / SCALE,
+      width: 1080 / SCALE,
+      height: 883 / SCALE,
+    })
+  })
+
+  it('leaves the keyboard out when none shows', async () => {
+    const reading = await readSystemInsets(await dumpOf('after').target())
+
+    expect(reading).not.toHaveProperty('keyboard')
+  })
+})
+
 describe.each(API_LEVELS)('readSystemInsets, on API %i', (level) => {
   // API 30 has the 3-button navigation bar at the side in landscape; the
   // later images have the gesture bar at the bottom.

@@ -3,6 +3,7 @@ import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { describeDisplay } from '../core/display'
 import { describeInsets, insetsReadingSchema } from '../core/insets'
+import { round2 } from '../core/units'
 import { readAndroidInsets } from '../drivers/android/insets'
 import { insetsIos } from '../drivers/ios/insets'
 import { selectDevice } from '../drivers/select'
@@ -10,7 +11,7 @@ import { selectDevice } from '../drivers/select'
 export const insetsCommand = defineCommand({
   name: 'insets',
   summary:
-    'Read the safe-area insets and the cutout of the current orientation',
+    'Read the safe-area insets and the cutout of the current orientation, and the frame of the on-screen keyboard when it shows',
   details:
     'On an iOS simulator, it reads the safe area from the probe only. With Chrome or Safari in front, the safe area is the web page\'s (`source: "page"`).',
   readOnly: true,
@@ -36,6 +37,11 @@ export const insetsCommand = defineCommand({
         : []),
       ...(reading.cutout
         ? [`Cutout: ${describeInsets(reading.cutout, reading.unit)}`]
+        : []),
+      ...(reading.keyboard
+        ? [
+            `Keyboard: from y ${round2(reading.keyboard.y)} ${reading.unit}, ${round2(reading.keyboard.height)} ${reading.unit} high`,
+          ]
         : []),
       ...reading.warnings.map((warning) => `Warning: ${warning}`),
     ].join('\n'),

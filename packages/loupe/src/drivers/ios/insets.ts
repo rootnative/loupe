@@ -1,3 +1,4 @@
+import { keyboardFrameOf } from '../../core/element'
 import { type CommandContext } from '../../core/context'
 import { LoupeError } from '../../core/errors'
 import { type InsetsReading } from '../../core/insets'
@@ -36,7 +37,7 @@ export function withModalHint(message: string, ui: IosUi): string {
  * app can be a moment behind a rotate. On a web page, the safe area comes
  * from the page's frame (`pageSafeArea`).
  */
-export function insetsOfIosUi(target: IosTarget, ui: IosUi): InsetsReading {
+function safeAreaOfIosUi(target: IosTarget, ui: IosUi): InsetsReading {
   const warnings = [...(ui.probe?.warnings ?? [])]
   const report = ui.probe?.report
 
@@ -87,6 +88,16 @@ export function insetsOfIosUi(target: IosTarget, ui: IosUi): InsetsReading {
     safeArea: report.insets,
     warnings,
   }
+}
+
+/**
+ * The insets of the screen that `ui` read: its safe area, and the frame of
+ * the keyboard when the tree has one.
+ */
+export function insetsOfIosUi(target: IosTarget, ui: IosUi): InsetsReading {
+  const reading = safeAreaOfIosUi(target, ui)
+  const keyboard = keyboardFrameOf(ui.nodes, ui.display.size)
+  return keyboard ? { ...reading, keyboard } : reading
 }
 
 /** Reads the tree of `app`, then its safe area (see `insetsOfIosUi`). */

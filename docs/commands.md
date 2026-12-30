@@ -26,7 +26,7 @@ The result of a command is the `data` of its JSON output, and the structured con
 | [`expo-warm`](#expo-warm) | Ask Metro for the app and its bundle, so that the first open in Expo Go is fast, and give the hash of the bundle. |
 | [`foreground`](#foreground) | Bring an app back to the front: its most recent task, as a person does from Recents. |
 | [`hold`](#hold) | Touch one point or element and hold it (a long press), by text, label, hint or id. |
-| [`insets`](#insets) | Read the safe-area insets and the cutout of the current orientation. |
+| [`insets`](#insets) | Read the safe-area insets and the cutout of the current orientation, and the frame of the on-screen keyboard when it shows. |
 | [`key`](#key) | Press one key, for example back, home or enter. |
 | [`measure`](#measure) | Measure the colour runs along a row or a column, or where an element sits on the screen and in the safe area. |
 | [`open-url`](#open-url) | Open a link (a deep link or a web page), and wait until it opens. |
@@ -449,7 +449,7 @@ Its result also has these [shared fields](#shared-result-fields): `unit`, `point
 
 ## `insets`
 
-Read the safe-area insets and the cutout of the current orientation.
+Read the safe-area insets and the cutout of the current orientation, and the frame of the on-screen keyboard when it shows.
 
 On an iOS simulator, it reads the safe area from the probe only. With Chrome or Safari in front, the safe area is the web page's (`source: "page"`).
 
@@ -474,6 +474,7 @@ Its result:
 | `systemBars?: object` | The status bar and the navigation bar, per edge, in dp. Left out on iOS. |
 | `cutout?: object` | The cutout, per edge, in dp. Left out on iOS. |
 | `cutoutRects?: object[]` | The cutout shapes as rectangles, in dp. Empty with no cutout. Left out on iOS. |
+| `keyboard?: object` | The frame of the on-screen keyboard, in dp. On iOS it holds the bar of suggestions over the keys. Its y is where the keyboard starts: compare it with the bottom of a view that must stay above the keyboard. Left out while no keyboard shows, and for an Android keyboard in its full-screen mode. |
 | `warnings: string[]` | For example a safe area that the probe and the system give differently, or a read that took the system's numbers because loupe couldn't read the probe. Empty when there is none. |
 
 Its result also has these [shared fields](#shared-result-fields): `orientation`, `size`, `pixels`, `scale`, `unit`.
