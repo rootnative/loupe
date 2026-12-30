@@ -8,6 +8,8 @@ All notable changes to `@rootnative/loupe` are in this file. The format follows 
 
 - `sweep --wait-id 2=station-list`: the element that a link must show before its check, by the number of the link in the list. `--wait-text` and `--wait-label` name it by its text or its accessibility label. A screen that waits for its data behind a still skeleton keeps still, so a sweep checked the skeleton and passed it. With the option, loupe checks the screen only when the element is on it. When the element doesn't come in `--wait-timeout`, the screen fails with `timeout`, and gets no check. Links with no such option wait as before.
 - The option `fileOnly` on `ui` and `screenshot`, for a file that a script or `check` reads. With it, `ui` writes the tree to `out` and gives only the number of nodes, `nodeCount`, in its result. Before, `out` gave the whole tree in the result too, about 50 KB for a long page. Over MCP, `screenshot` gives the file with no image. A call with no `fileOnly` gives the same result as before.
+- `measure` with `--from` and `--to`: the runs of only a part of a row or a column. Before, it gave the whole line, about 100 runs for a column through a page with photos.
+- `measure` gives the ink of an element with `--ink`, or of a part of the screen with `--box 16,60,40,40`: the smallest frame that holds the pixels which differ from the background, in dp. The frame of a text holds its whole line, and the frame of an icon holds its padding, so frames don't show if an icon and a title line up. Before, an agent had to read the pixels of a screenshot with its own script.
 
 ### Fixed
 

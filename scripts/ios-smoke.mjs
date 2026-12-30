@@ -2393,22 +2393,26 @@ try {
     'measure',
     '--label',
     'Share',
+    '--ink',
     '--device',
     udid,
     '--app',
     SAFARI,
   )
   check(
-    'measure gives the colour runs of a row, and where an element sits',
+    'measure gives the colour runs of a row, where an element sits, and its ink',
     rowMeasure.ok &&
       rowMeasure.data.line.runs.length > 0 &&
       rowMeasure.data.line.runs[0].from === 0 &&
       shareMeasure.ok &&
       shareMeasure.data.element.safeAreaSource === 'none' &&
       shareMeasure.data.element.toScreen.left ===
-        shareMeasure.data.element.frame.x,
+        shareMeasure.data.element.frame.x &&
+      shareMeasure.data.ink?.frame?.width > 0 &&
+      shareMeasure.data.ink.frame.width <=
+        shareMeasure.data.element.frame.width,
     rowMeasure.ok && shareMeasure.ok
-      ? `${rowMeasure.data.line.runs.length} runs; Share at x ${shareMeasure.data.element.frame.x}`
+      ? `${rowMeasure.data.line.runs.length} runs; Share at x ${shareMeasure.data.element.frame.x}, ${shareMeasure.data.element.frame.width} pt wide, its ink ${shareMeasure.data.ink?.frame?.width ?? 'none'}`
       : JSON.stringify(rowMeasure.error ?? shareMeasure.error),
   )
   const sweepOut = path.join(out, 'sweep')

@@ -3,21 +3,26 @@ import { defineCommand } from '../core/command'
 import { appField, deviceField } from '../core/device'
 import { describeDisplay, displaySchema } from '../core/display'
 import { describeElement, elementSchema, selectorFields } from '../core/element'
+import { INK_TOLERANCE } from '../core/ink'
 import { describeInsets } from '../core/insets'
 import {
+  describeInk,
   describeRun,
   elementMeasureSchema,
+  inkSchema,
   lineSchema,
   measureElement,
-  measureLine,
+  measureElementInk,
+  measureShot,
   measureTargetOf,
 } from '../core/measure'
+import { CROP_PATTERN } from '../core/screenshot'
 import { round2 } from '../core/units'
 import { insetsOfUi } from '../drivers/android/insets'
 import { captureAndroid } from '../drivers/android/screenshot'
 import { readAndroidUi } from '../drivers/android/ui'
 import { requireIosApp } from '../drivers/ios/display'
-import { measureElementIos, measureLineIos } from '../drivers/ios/measure'
+import { measureElementIos, measureShotIos } from '../drivers/ios/measure'
 import { withRunner } from '../drivers/ios/runner'
 import { selectDevice } from '../drivers/select'
 
@@ -33,16 +38,39 @@ const lineField = (axis: 'row' | 'column', coordinate: 'x' | 'y') =>
       `Measure the colour runs along this ${axis} of a new screenshot: ${coordinate} in dp, from the top-left corner.`,
     )
 
+const partField = (end: 'start' | 'end') =>
+  z
+    .number()
+    .min(0)
+    .optional()
+    .describe(
+      `For a row or a column: the ${end} of the part to measure, in dp from the left or the top. Left out: the ${end} of the line.`,
+    )
+
 export const measureCommand = defineCommand({
   name: 'measure',
   summary:
-    'Measure the colour runs along a row or a column, or where an element sits on the screen and in the safe area',
-  details:
+    'Measure the colour runs along a row or a column, where an element sits on the screen and in the safe area, or the ink in it or in a box',
+  details: [
+    'The ink is where an element really draws. The frame of a text holds its whole line, and the frame of an icon holds its padding, so compare the ink when two things must line up. The bottom of the ink of a text is its baseline only when no letter goes below the line, as g, p and y do: for such a text, give a `box` around one letter.',
     'On an iOS simulator with no probe, it takes the whole screen as the safe area (`safeAreaSource: "none"`).',
+  ].join('\n\n'),
   readOnly: true,
   input: z.object({
     row: lineField('row', 'y'),
     column: lineField('column', 'x'),
+    from: partField('start'),
+    to: partField('end'),
+    box: z
+      .string()
+      .regex(
+        CROP_PATTERN,
+        'A box is x,y,width,height in dp, for example 16,60,40,40.',
+      )
+      .optional()
+      .describe(
+        'Measure the ink in this part of a new screenshot: x,y,width,height in dp, from the top-left corner.',
+      ),
     text: selectorFields.text.describe(
       'Measure the element with this text: the whole text, not a part.',
     ),
@@ -52,6 +80,12 @@ export const measureCommand = defineCommand({
     id: selectorFields.id.describe(
       'Measure the element with this id: the resource-id on Android, or the part after ":id/".',
     ),
+    ink: z
+      .boolean()
+      .optional()
+      .describe(
+        'With text, label or id: also measure the ink of the element, in a new screenshot.',
+      ),
     tolerance: z
       .number()
       .int()
@@ -59,7 +93,7 @@ export const measureCommand = defineCommand({
       .max(255)
       .optional()
       .describe(
-        `For a row or a column: a pixel stays in the run while no colour channel differs from the run's first pixel by more than this (0–255). ${DEFAULT_TOLERANCE} by default.`,
+        `For a row or a column: a pixel stays in the run while no colour channel differs from the run's first pixel by more than this (0–255). ${DEFAULT_TOLERANCE} by default. For the ink: a pixel is ink when a channel differs from the background by more than this. ${INK_TOLERANCE} by default.`,
       ),
     minLength: z
       .number()
@@ -75,7 +109,12 @@ export const measureCommand = defineCommand({
     line: lineSchema
       .optional()
       .describe(
-        'The colour runs, from the left or the top. They cover the whole line.',
+        'The colour runs, from the left or the top. They cover the whole line, or the part between from and to.',
+      ),
+    ink: inkSchema
+      .optional()
+      .describe(
+        'The ink in the box, or in the frame of the element with ink. Left out otherwise.',
       ),
     element: elementSchema
       .extend(elementMeasureSchema.shape)
@@ -88,7 +127,7 @@ export const measureCommand = defineCommand({
       })
       .optional()
       .describe(
-        'Where the element sits on the screen and in the safe area, in dp. Left out for a row or a column.',
+        'Where the element sits on the screen and in the safe area, in dp. Left out for a row, a column or a box.',
       ),
     warnings: z
       .array(z.string())
@@ -97,50 +136,60 @@ export const measureCommand = defineCommand({
       ),
   }),
   run: async (input, context) => {
-    const { tolerance = DEFAULT_TOLERANCE, minLength = DEFAULT_MIN_LENGTH } =
-      input
     const measured = measureTargetOf(input)
+    const {
+      tolerance = measured.line ? DEFAULT_TOLERANCE : INK_TOLERANCE,
+      minLength = DEFAULT_MIN_LENGTH,
+    } = input
     const selected = await selectDevice(context, input.device)
 
     if (selected.platform === 'ios') {
       const { target } = selected
       const app = requireIosApp(target, input.app)
       return withRunner(context, target, async (runner) =>
-        measured.line
-          ? await measureLineIos(
+        measured.selector
+          ? await measureElementIos(
               runner,
               target,
               app,
-              measured.line,
+              measured.selector,
+              measured.ink && tolerance,
+            )
+          : await measureShotIos(runner, target, app, measured, {
               tolerance,
               minLength,
-            )
-          : await measureElementIos(runner, target, app, measured.selector),
+            }),
       )
     }
 
     const { target } = selected
-    if (measured.line) {
+    if (!measured.selector) {
       const capture = await captureAndroid(target, input.app)
       return {
         ...capture.display,
-        line: measureLine(capture, measured.line, tolerance, minLength),
+        ...measureShot(capture, measured, { tolerance, minLength }),
         warnings: [],
       }
     }
     const ui = await readAndroidUi(target, input.app)
     const insets = await insetsOfUi(target, ui)
+    const element = measureElement(
+      ui.nodes,
+      ui.display.size,
+      measured.selector,
+      insets.safeArea,
+    )
     return {
       ...ui.display,
-      element: {
-        ...measureElement(
-          ui.nodes,
-          ui.display.size,
-          measured.selector,
-          insets.safeArea,
+      element: { ...element, safeAreaSource: insets.source },
+      ...(measured.ink && {
+        ink: measureElementInk(
+          await captureAndroid(target, input.app),
+          ui.display.pixels,
+          element.frame,
+          tolerance,
         ),
-        safeAreaSource: insets.source,
-      },
+      }),
       warnings: insets.warnings,
     }
   },
@@ -166,6 +215,7 @@ export const measureCommand = defineCommand({
         `Off centre: ${point(offCentre.screen)} ${unit} from the screen centre, ${point(offCentre.safeArea)} ${unit} from the safe-area centre`,
       )
     }
+    if (measure.ink) lines.push(describeInk(measure.ink, unit))
     lines.push(...measure.warnings.map((warning) => `Warning: ${warning}`))
     return lines.join('\n')
   },

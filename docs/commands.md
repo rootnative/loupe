@@ -28,7 +28,7 @@ The result of a command is the `data` of its JSON output, and the structured con
 | [`hold`](#hold) | Touch one point or element and hold it (a long press), by text, label, hint or id. |
 | [`insets`](#insets) | Read the safe-area insets and the cutout of the current orientation, and the frame of the on-screen keyboard when it shows. |
 | [`key`](#key) | Press one key, for example back, home or enter. |
-| [`measure`](#measure) | Measure the colour runs along a row or a column, or where an element sits on the screen and in the safe area. |
+| [`measure`](#measure) | Measure the colour runs along a row or a column, where an element sits on the screen and in the safe area, or the ink in it or in a box. |
 | [`open-url`](#open-url) | Open a link (a deep link or a web page), and wait until it opens. |
 | [`pinch`](#pinch) | Pinch or spread two fingers around a point or an element, and turn them (Android emulator only). |
 | [`reload`](#reload) | Stop the app and start it again, so its JavaScript starts again, and wait until it shows. |
@@ -505,7 +505,9 @@ Its result also has these [shared fields](#shared-result-fields): `waited`.
 
 ## `measure`
 
-Measure the colour runs along a row or a column, or where an element sits on the screen and in the safe area.
+Measure the colour runs along a row or a column, where an element sits on the screen and in the safe area, or the ink in it or in a box.
+
+The ink is where an element really draws. The frame of a text holds its whole line, and the frame of an icon holds its padding, so compare the ink when two things must line up. The bottom of the ink of a text is its baseline only when no letter goes below the line, as g, p and y do: for such a text, give a `box` around one letter.
 
 On an iOS simulator with no probe, it takes the whole screen as the safe area (`safeAreaSource: "none"`).
 
@@ -519,10 +521,14 @@ loupe measure [options]
 | --- | --- |
 | `--row <number>` | Measure the colour runs along this row of a new screenshot: y in dp, from the top-left corner. |
 | `--column <number>` | Measure the colour runs along this column of a new screenshot: x in dp, from the top-left corner. |
+| `--from <number>` | For a row or a column: the start of the part to measure, in dp from the left or the top. Left out: the start of the line. |
+| `--to <number>` | For a row or a column: the end of the part to measure, in dp from the left or the top. Left out: the end of the line. |
+| `--box <string>` | Measure the ink in this part of a new screenshot: x,y,width,height in dp, from the top-left corner. |
 | `--text <string>` | Measure the element with this text: the whole text, not a part. |
 | `--label <string>` | Measure the element with this accessibility label (content-desc on Android). |
 | `--id <string>` | Measure the element with this id: the resource-id on Android, or the part after ":id/". |
-| `--tolerance <number>` | For a row or a column: a pixel stays in the run while no colour channel differs from the run's first pixel by more than this (0–255). 8 by default. |
+| `--ink` | With text, label or id: also measure the ink of the element, in a new screenshot. |
+| `--tolerance <number>` | For a row or a column: a pixel stays in the run while no colour channel differs from the run's first pixel by more than this (0–255). 8 by default. For the ink: a pixel is ink when a channel differs from the background by more than this. 32 by default. |
 | `--min-length <number>` | For a row or a column, in dp: two or more runs in a row that are each shorter than this become one run with no colour, for example text. 1 by default; 0 keeps each run. |
 
 It also takes these [shared options](#shared-options): `--app`, `--device`, `--adb-port`.
@@ -531,8 +537,9 @@ Its result:
 
 | Field | Description |
 | --- | --- |
-| `line?: object` | The colour runs, from the left or the top. They cover the whole line. |
-| `element?: object` | Where the element sits on the screen and in the safe area, in dp. Left out for a row or a column. |
+| `line?: object` | The colour runs, from the left or the top. They cover the whole line, or the part between from and to. |
+| `ink?: object` | The ink in the box, or in the frame of the element with ink. Left out otherwise. |
+| `element?: object` | Where the element sits on the screen and in the safe area, in dp. Left out for a row, a column or a box. |
 | `warnings: string[]` | The warnings of the safe-area read, as in insets. Empty when there is none. |
 
 Its result also has these [shared fields](#shared-result-fields): `orientation`, `size`, `pixels`, `scale`, `unit`.

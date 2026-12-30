@@ -1,15 +1,28 @@
 import { z } from 'zod'
-import { type Element, findElement, type Selector } from './element'
+import {
+  describeFrame,
+  type Element,
+  findElement,
+  type Selector,
+} from './element'
 import { LoupeError } from './errors'
+import { inkBounds } from './ink'
 import { insetsSchema } from './insets'
 import { type Image } from './png'
-import { type Capture, decodeCapture } from './screenshot'
+import {
+  type Capture,
+  decodeCapture,
+  parseCrop,
+  pixelPart,
+  requireSameScreen,
+} from './screenshot'
 import { pointSchema } from './touch'
-import { type UiNode } from './ui'
+import { rectSchema, type UiNode } from './ui'
 import {
   type Insets,
   type Rect,
   rectCentre,
+  rectFromPixels,
   round2,
   type Size,
   type Unit,
@@ -17,38 +30,83 @@ import {
 
 export type Axis = 'row' | 'column'
 
+/** A row or a column, or the part of it from `from` to `to`, in dp. */
+export interface LineTarget {
+  axis: Axis
+  at: number
+  from?: number
+  to?: number
+}
+
+/** What a screenshot alone can measure: a line, or the ink in a box. */
+export type ShotTarget =
+  | { line: LineTarget; box?: undefined; selector?: undefined }
+  | { line?: undefined; box: Rect; selector?: undefined }
+
 export type MeasureTarget =
-  | { line: { axis: Axis; at: number }; selector?: undefined }
-  | { line?: undefined; selector: Selector }
+  | ShotTarget
+  | { line?: undefined; box?: undefined; selector: Selector; ink?: true }
 
 interface MeasureInput {
   row?: number
   column?: number
+  from?: number
+  to?: number
+  box?: string
+  ink?: boolean
   text?: string
   label?: string
   id?: string
 }
 
-/** The line or the element that the input names. It must name one. */
+/** The line, the box or the element that the input names. It must name one. */
 export function measureTargetOf(input: MeasureInput): MeasureTarget {
+  const { row, column, from, to, box, ink } = input
+  const part = {
+    ...(from === undefined ? {} : { from }),
+    ...(to === undefined ? {} : { to }),
+  }
   const targets: MeasureTarget[] = [
-    ...(input.row === undefined
+    ...(row === undefined
       ? []
-      : [{ line: { axis: 'row', at: input.row } } as const]),
-    ...(input.column === undefined
+      : [{ line: { axis: 'row', at: row, ...part } } as const]),
+    ...(column === undefined
       ? []
-      : [{ line: { axis: 'column', at: input.column } } as const]),
+      : [{ line: { axis: 'column', at: column, ...part } } as const]),
+    ...(box === undefined ? [] : [{ box: parseCrop(box) }]),
     ...(['text', 'label', 'id'] as const).flatMap((by) => {
       const value = input[by]
-      return value === undefined ? [] : [{ selector: { by, value } }]
+      return value === undefined
+        ? []
+        : [{ selector: { by, value }, ...(ink ? { ink } : {}) }]
     }),
   ]
   const [target] = targets
-  if (target && targets.length === 1) return target
-  throw new LoupeError(
-    'invalid_input',
-    'Name one thing to measure: a row, a column, or one of text, label and id.',
-  )
+  if (!target || targets.length > 1) {
+    throw new LoupeError(
+      'invalid_input',
+      'Name one thing to measure: a row, a column, a box, or one of text, label and id.',
+    )
+  }
+  if (!target.line && (from !== undefined || to !== undefined)) {
+    throw new LoupeError(
+      'invalid_input',
+      'from and to are the ends of a part of a row or a column.',
+    )
+  }
+  if (target.line && ink) {
+    throw new LoupeError(
+      'invalid_input',
+      'ink goes with an element: give text, label or id, or give a box.',
+    )
+  }
+  if (from !== undefined && to !== undefined && from >= to) {
+    throw new LoupeError(
+      'invalid_input',
+      `from must be less than to, but it's ${from}, and to is ${to}.`,
+    )
+  }
+  return target
 }
 
 /** A run of one colour along a line, in px; `end` is past the last pixel. */
@@ -69,23 +127,27 @@ function hex(values: readonly number[]): string {
  * The runs of one colour along a row or a column of the image. A pixel
  * joins the run when no channel differs from the run's first pixel by more
  * than `tolerance`. Each run gets the mean colour of its pixels. The runs
- * cover the whole line.
+ * cover the whole line, or the pixels from `from` up to, not including,
+ * `to`.
  */
 export function colourRuns(
   image: Image,
   axis: Axis,
   index: number,
   tolerance: number,
+  { from, to }: { from: number; to: number } = {
+    from: 0,
+    to: axis === 'row' ? image.width : image.height,
+  },
 ): PixelRun[] {
-  const length = axis === 'row' ? image.width : image.height
   const offsetOf = (position: number) =>
     (axis === 'row'
       ? index * image.width + position
       : position * image.width + index) * 4
 
   const runs: PixelRun[] = []
-  let start = 0
-  let first = offsetOf(0)
+  let start = from
+  let first = offsetOf(from)
   const sums = [0, 0, 0, 0]
   const close = (end: number) => {
     const count = end - start
@@ -97,7 +159,7 @@ export function colourRuns(
     sums.fill(0)
   }
 
-  for (let position = 0; position < length; position += 1) {
+  for (let position = from; position < to; position += 1) {
     const at = offsetOf(position)
     let same = true
     for (let channel = 0; channel < 4 && same; channel += 1) {
@@ -114,7 +176,7 @@ export function colourRuns(
       sums[channel] = sums[channel]! + image.data[at + channel]!
     }
   }
-  close(length)
+  close(to)
   return runs
 }
 
@@ -194,6 +256,24 @@ export const lineSchema = z.object({
 
 export type Line = z.infer<typeof lineSchema>
 
+export const inkSchema = z.object({
+  box: rectSchema.describe(
+    'Where loupe looked, in dp, snapped to whole pixels: the box, or the frame of the element.',
+  ),
+  frame: rectSchema
+    .optional()
+    .describe(
+      'The smallest frame that holds the ink, in dp. The ink is each pixel that differs from the background. Left out when there is none.',
+    ),
+  background: z
+    .string()
+    .describe(
+      'The commonest colour on the border of the box: #rrggbb, or #rrggbbaa when not opaque.',
+    ),
+})
+
+export type Ink = z.infer<typeof inkSchema>
+
 export const elementMeasureSchema = z.object({
   toScreen: insetsSchema.describe(
     'From each edge of the screen to the element, in dp.',
@@ -248,12 +328,13 @@ export function measureFrame(
 }
 
 /**
- * The colour runs along one row or column of a screenshot, in dp. Runs
- * shorter than `minLength` dp in a row become one run with no colour.
+ * The colour runs along one row or column of a screenshot, or along a part
+ * of it, in dp. Runs shorter than `minLength` dp in a row become one run
+ * with no colour.
  */
 export function measureLine(
   { png, display }: Capture,
-  { axis, at }: { axis: Axis; at: number },
+  { axis, at, from, to }: LineTarget,
   tolerance: number,
   minLength: number,
 ): Line {
@@ -266,8 +347,20 @@ export function measureLine(
       `The ${axis} ${at} ${display.unit ?? 'dp'} isn't on the screen: it ends at ${round2(length / display.scale)} ${display.unit ?? 'dp'} in ${display.orientation}.`,
     )
   }
+  const end = axis === 'row' ? image.width : image.height
+  const px = (dp: number) => Math.min(Math.round(dp * display.scale), end)
+  const part = {
+    from: from === undefined ? 0 : px(from),
+    to: to === undefined ? end : px(to),
+  }
+  if (part.to <= part.from) {
+    throw new LoupeError(
+      'invalid_input',
+      `The part of the ${axis} from ${from ?? 0} to ${to ?? round2(end / display.scale)} ${display.unit ?? 'dp'} has no pixel on the screen: the ${axis} ends at ${round2(end / display.scale)} ${display.unit ?? 'dp'} in ${display.orientation}.`,
+    )
+  }
   const runs = joinShortRuns(
-    colourRuns(image, axis, pixel, tolerance),
+    colourRuns(image, axis, pixel, tolerance, part),
     minLength * display.scale,
   )
   return {
@@ -276,6 +369,54 @@ export function measureLine(
     pixel,
     runs: runs.map((run) => runInDp(run, display.scale)),
   }
+}
+
+/** The ink in a box of a screenshot, in dp (`inkBounds`). */
+export function measureInk(
+  { png, display }: Capture,
+  box: Rect,
+  tolerance: number,
+): Ink {
+  const image = decodeCapture(png)
+  const part = pixelPart(box, image, display.scale)
+  const bounds = part && inkBounds(image, part, { tolerance })
+  if (!bounds) {
+    const unit = display.unit ?? 'dp'
+    throw new LoupeError(
+      'invalid_input',
+      `The box ${box.x},${box.y},${box.width},${box.height} has no part on the screen, which is ${round2(image.width / display.scale)} × ${round2(image.height / display.scale)} ${unit}.`,
+    )
+  }
+  return {
+    box: rectFromPixels(part, display.scale),
+    ...(bounds.ink && { frame: rectFromPixels(bounds.ink, display.scale) }),
+    background: hex(bounds.background),
+  }
+}
+
+/** What a screenshot alone gives: the runs of a line, or the ink in a box. */
+export function measureShot(
+  capture: Capture,
+  target: ShotTarget,
+  { tolerance, minLength }: { tolerance: number; minLength: number },
+): { line: Line } | { ink: Ink } {
+  return target.line
+    ? { line: measureLine(capture, target.line, tolerance, minLength) }
+    : { ink: measureInk(capture, target.box, tolerance) }
+}
+
+/**
+ * The ink in the frame of an element, from a screenshot taken after its
+ * tree. `treePixels` is the screen of that tree, in px.
+ */
+export function measureElementInk(
+  capture: Capture,
+  treePixels: Size,
+  frame: Rect,
+  tolerance: number,
+): Ink {
+  requireSameScreen(treePixels, capture.pixels)
+  return measureInk(capture, frame, tolerance)
 }
 
 /** The one element that `selector` names, and where it sits. */
@@ -292,6 +433,17 @@ export function measureElement(
     'Measure one by another selector.',
   )
   return { ...element, ...measureFrame(element.frame, screen, safeArea) }
+}
+
+/** One line for a person: where the ink is, and where loupe looked. */
+export function describeInk(
+  { box, frame, background }: Ink,
+  unit: Unit = 'dp',
+): string {
+  const where = `the box ${describeFrame(box)} ${unit}`
+  return frame
+    ? `Ink: ${describeFrame(frame)} ${unit}, on ${background}, in ${where}`
+    : `No ink: each pixel is close to ${background}, in ${where}`
 }
 
 /** One line for a person: a run, with dp rounded to 2 places. */

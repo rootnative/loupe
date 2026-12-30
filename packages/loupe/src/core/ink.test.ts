@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inkColumns } from './ink'
+import { inkBounds, inkColumns } from './ink'
 import { type Image, type PixelRect } from './png'
 
 type Colour = readonly [number, number, number]
@@ -28,6 +28,33 @@ function paint(
 }
 
 const WHOLE = { x: 0, y: 0, width: 100, height: 20 }
+
+describe('inkBounds', () => {
+  it('gives the smallest rect that holds the ink, and the background', () => {
+    const shot = image(100, 20, BAR)
+    paint(shot, { x: 40, y: 12, width: 5, height: 3 }, INK)
+    paint(shot, { x: 60, y: 4, width: 10, height: 2 }, INK)
+    paint(shot, { x: 50, y: 8, width: 2, height: 1 }, INK)
+
+    expect(inkBounds(shot, WHOLE)).toEqual({
+      background: [...BAR, 255],
+      ink: { x: 40, y: 4, width: 30, height: 11 },
+    })
+  })
+
+  it('takes a lower tolerance for a light mark', () => {
+    const shot = image(100, 20, [255, 255, 255])
+    paint(shot, { x: 40, y: 5, width: 5, height: 5 }, [240, 240, 240])
+
+    expect(inkBounds(shot, WHOLE)?.ink).toBeNull()
+    expect(inkBounds(shot, WHOLE, { tolerance: 8 })?.ink).toEqual({
+      x: 40,
+      y: 5,
+      width: 5,
+      height: 5,
+    })
+  })
+})
 
 describe('inkColumns', () => {
   it('finds the columns of the ink inside a wide frame', () => {

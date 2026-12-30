@@ -4,6 +4,7 @@ import {
   decodePng,
   encodePng,
   type Image,
+  type PixelRect,
   PngError,
   scaleDown,
 } from './png'
@@ -64,6 +65,37 @@ function clamp(value: number, max: number): number {
 }
 
 /**
+ * The part of an upright screenshot that a rect in dp covers, snapped to
+ * whole pixels, with the part outside the screen left out. Null when no
+ * part is on the screen.
+ */
+export function pixelPart(
+  rect: Rect,
+  image: Size,
+  displayScale: number,
+): PixelRect | null {
+  const px = (dp: number, max: number) =>
+    clamp(Math.round(dp * displayScale), max)
+  const x = px(rect.x, image.width)
+  const y = px(rect.y, image.height)
+  const width = px(rect.x + rect.width, image.width) - x
+  const height = px(rect.y + rect.height, image.height) - y
+  return width > 0 && height > 0 ? { x, y, width, height } : null
+}
+
+/**
+ * Throws `not_idle` when a screenshot hasn't the size of the screen that
+ * the tree before it had: the screen turned between the two.
+ */
+export function requireSameScreen(tree: Size, shot: Size): void {
+  if (shot.width === tree.width && shot.height === tree.height) return
+  throw new LoupeError(
+    'not_idle',
+    `The screen turned between the tree and the screenshot (${tree.width} × ${tree.height} px, then ${shot.width} × ${shot.height} px). Wait until it's still, then try again.`,
+  )
+}
+
+/**
  * Crops and scales down an upright screenshot. The crop snaps to whole
  * pixels, and the part outside the screen is left out; a crop with no part
  * on the screen gives `invalid_input`.
@@ -77,20 +109,14 @@ export function changeShot(
   let used: Rect | undefined
 
   if (crop) {
-    const px = (dp: number, max: number) =>
-      clamp(Math.round(dp * displayScale), max)
-    const left = px(crop.x, image.width)
-    const top = px(crop.y, image.height)
-    const right = px(crop.x + crop.width, image.width)
-    const bottom = px(crop.y + crop.height, image.height)
-    if (right <= left || bottom <= top) {
+    const rect = pixelPart(crop, image, displayScale)
+    if (!rect) {
       const screen = `${round2(image.width / displayScale)} × ${round2(image.height / displayScale)} dp`
       throw new LoupeError(
         'invalid_input',
         `The crop ${crop.x},${crop.y},${crop.width},${crop.height} has no part on the screen, which is ${screen}.`,
       )
     }
-    const rect = { x: left, y: top, width: right - left, height: bottom - top }
     image = cropImage(image, rect)
     used = rectFromPixels(rect, displayScale)
   }

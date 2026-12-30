@@ -21,18 +21,29 @@ function packed(data: Uint8Array, index: number): number {
   )
 }
 
+export interface InkBounds {
+  /** The channels of the background: red, green, blue, alpha. */
+  background: readonly number[]
+  /** The smallest rect that holds each pixel of ink. Null with no ink. */
+  ink: PixelRect | null
+}
+
 /**
- * The columns of `rect` that hold ink, for example where the glyphs of a
- * text are inside its frame. The background is the commonest colour on the
- * border of `rect`. A pixel inside one of `masks` doesn't count: another
- * element draws there. Null when no pixel is ink, or each border pixel is
+ * The ink of `rect`, for example where the glyphs of a text are inside its
+ * frame. The background is the commonest colour on the border of `rect`,
+ * and a pixel is ink when one of its channels differs from it by more than
+ * `tolerance`. A pixel inside one of `masks` doesn't count: another element
+ * draws there. Null when `rect` is off the image, or each border pixel is
  * masked.
  */
-export function inkColumns(
+export function inkBounds(
   image: Image,
   rect: PixelRect,
-  masks: readonly PixelRect[] = [],
-): ColumnSpan | null {
+  {
+    masks = [],
+    tolerance = INK_TOLERANCE,
+  }: { masks?: readonly PixelRect[]; tolerance?: number } = {},
+): InkBounds | null {
   const left = Math.max(0, rect.x)
   const top = Math.max(0, rect.y)
   const right = Math.min(image.width, rect.x + rect.width)
@@ -78,23 +89,47 @@ export function inkColumns(
     (background >>> 8) & 0xff,
     background & 0xff,
   ]
-  let from = right
-  let to = left
+  let fromX = right
+  let toX = left
+  let fromY = bottom
+  let toY = top
   for (let y = top; y < bottom; y += 1) {
     const spans = maskedIn(y)
     for (let x = left; x < right; x += 1) {
-      if (x >= from && x < to) continue
+      // A pixel inside the bounds so far can't make them larger.
+      if (y < toY && x >= fromX && x < toX) continue
       if (isMasked(x, spans)) continue
       const index = (y * image.width + x) * 4
-      const ink = channels.some(
+      const isInk = channels.some(
         (channel, offset) =>
-          Math.abs((image.data[index + offset] ?? 0) - channel) > INK_TOLERANCE,
+          Math.abs((image.data[index + offset] ?? 0) - channel) > tolerance,
       )
-      if (ink) {
-        from = Math.min(from, x)
-        to = Math.max(to, x + 1)
+      if (isInk) {
+        fromX = Math.min(fromX, x)
+        toX = Math.max(toX, x + 1)
+        fromY = Math.min(fromY, y)
+        toY = y + 1
       }
     }
   }
-  return to > from ? { from, to } : null
+  return {
+    background: channels,
+    ink:
+      toX > fromX
+        ? { x: fromX, y: fromY, width: toX - fromX, height: toY - fromY }
+        : null,
+  }
+}
+
+/**
+ * The columns of `rect` that hold ink (`inkBounds`). Null when no pixel is
+ * ink, or each border pixel is masked.
+ */
+export function inkColumns(
+  image: Image,
+  rect: PixelRect,
+  masks: readonly PixelRect[] = [],
+): ColumnSpan | null {
+  const ink = inkBounds(image, rect, { masks })?.ink
+  return ink ? { from: ink.x, to: ink.x + ink.width } : null
 }

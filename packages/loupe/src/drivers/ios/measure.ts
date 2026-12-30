@@ -3,11 +3,13 @@ import { type Element, type Selector } from '../../core/element'
 import { LoupeError } from '../../core/errors'
 import { NO_INSETS } from '../../core/insets'
 import {
-  type Axis,
   type ElementMeasure,
+  type Ink,
   type Line,
   measureElement,
-  measureLine,
+  measureElementInk,
+  measureShot,
+  type ShotTarget,
 } from '../../core/measure'
 import { type Insets } from '../../core/units'
 import { type IosTarget } from '../select'
@@ -16,19 +18,18 @@ import { type RunnerClient } from './runner-client'
 import { captureIos } from './screenshot'
 import { readIosUi } from './ui'
 
-/** The colour runs along a row or column of the upright screenshot. */
-export async function measureLineIos(
+/** The colour runs of a line, or the ink in a box, of the upright screenshot. */
+export async function measureShotIos(
   runner: RunnerClient,
   target: IosTarget,
   app: string,
-  line: { axis: Axis; at: number },
-  tolerance: number,
-  minLength: number,
-): Promise<DisplayState & { line: Line; warnings: string[] }> {
+  shot: ShotTarget,
+  options: { tolerance: number; minLength: number },
+): Promise<DisplayState & { line?: Line; ink?: Ink; warnings: string[] }> {
   const capture = await captureIos(runner, target, app)
   return {
     ...capture.display,
-    line: measureLine(capture, line, tolerance, minLength),
+    ...measureShot(capture, shot, options),
     warnings: [],
   }
 }
@@ -36,16 +37,19 @@ export async function measureLineIos(
 /**
  * Where an element sits on the screen and in the safe area. The safe area
  * comes from the probe; with none, `safeAreaSource` is `none` and the safe
- * area is the whole screen, with a warning.
+ * area is the whole screen, with a warning. With `inkTolerance`, it also
+ * takes a screenshot, for the ink in the frame of the element.
  */
 export async function measureElementIos(
   runner: RunnerClient,
   target: IosTarget,
   app: string,
   selector: Selector,
+  inkTolerance?: number,
 ): Promise<
   DisplayState & {
     element: Element & ElementMeasure & { safeAreaSource: 'probe' | 'none' }
+    ink?: Ink
     warnings: string[]
   }
 > {
@@ -69,12 +73,19 @@ export async function measureElementIos(
       ),
     ]
   }
+  const { display } = ui
+  const element = measureElement(ui.nodes, display.size, selector, safeArea)
   return {
-    ...ui.display,
-    element: {
-      ...measureElement(ui.nodes, ui.display.size, selector, safeArea),
-      safeAreaSource: source,
-    },
+    ...display,
+    element: { ...element, safeAreaSource: source },
+    ...(inkTolerance !== undefined && {
+      ink: measureElementInk(
+        await captureIos(runner, target, app),
+        display.pixels,
+        element.frame,
+        inkTolerance,
+      ),
+    }),
     warnings,
   }
 }

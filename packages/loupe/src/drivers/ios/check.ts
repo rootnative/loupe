@@ -15,7 +15,7 @@ import {
   pressablesOnScreen,
   turnedOnScreen,
 } from '../../core/probe'
-import { decodeCapture } from '../../core/screenshot'
+import { decodeCapture, requireSameScreen } from '../../core/screenshot'
 import { checkedPageOf, pageLinks, pageZoom } from '../../core/web'
 import { type IosTarget } from '../select'
 import { insetsOfIosUi, withModalHint } from './insets'
@@ -86,13 +86,7 @@ export async function checkIosUi(
   if (shot || names.some((name) => IMAGE_RULES.has(name))) {
     png = (await captureIos(runner, target, app)).png
     image = decodeCapture(png)
-    const { pixels } = ui.display
-    if (image.width !== pixels.width || image.height !== pixels.height) {
-      throw new LoupeError(
-        'not_idle',
-        `The screen turned between the tree and the screenshot (${pixels.width} × ${pixels.height} px, then ${image.width} × ${image.height} px). Wait until it's still, then try again.`,
-      )
-    }
+    requireSameScreen(ui.display.pixels, image)
   }
   // A web page: the rules take the page as the screen, with its own nodes.
   const pageWarnings: string[] = []

@@ -29,18 +29,38 @@ describe('measureTargetOf', () => {
     [{ text: 'Title' }, { selector: { by: 'text', value: 'Title' } }],
     [{ label: 'Close' }, { selector: { by: 'label', value: 'Close' } }],
     [{ id: 'title' }, { selector: { by: 'id', value: 'title' } }],
+    [
+      { row: 10, from: 5, to: 20 },
+      { line: { axis: 'row', at: 10, from: 5, to: 20 } },
+    ],
+    [{ box: '1,2,30.5,4' }, { box: { x: 1, y: 2, width: 30.5, height: 4 } }],
+    [
+      { id: 'title', ink: true },
+      { selector: { by: 'id', value: 'title' }, ink: true },
+    ],
   ])('takes %j', (input, target) => {
     expect(measureTargetOf(input)).toEqual(target)
   })
 
-  it.each([[{}], [{ row: 1, column: 2 }], [{ row: 1, text: 'Title' }]])(
-    'needs exactly one target: %j',
-    (input) => {
-      expect(() => measureTargetOf(input)).toThrow(
-        expect.objectContaining({ code: 'invalid_input' }),
-      )
-    },
-  )
+  it.each([
+    [{ id: 'title', from: 1 }, 'from and to are the ends of a part'],
+    [{ box: '1,2,3,4', to: 9 }, 'from and to are the ends of a part'],
+    [{ row: 1, ink: true }, 'ink goes with an element'],
+    [{ row: 1, from: 20, to: 20 }, "from must be less than to, but it's 20"],
+  ])('refuses %j', (input, message) => {
+    expect(() => measureTargetOf(input)).toThrow(message)
+  })
+
+  it.each([
+    [{}],
+    [{ row: 1, column: 2 }],
+    [{ row: 1, text: 'Title' }],
+    [{ row: 1, box: '1,2,3,4' }],
+  ])('needs exactly one target: %j', (input) => {
+    expect(() => measureTargetOf(input)).toThrow(
+      expect.objectContaining({ code: 'invalid_input' }),
+    )
+  })
 })
 
 describe('colourRuns', () => {
@@ -69,6 +89,15 @@ describe('colourRuns', () => {
   it('writes the alpha when the run is not opaque', () => {
     expect(colourRuns(row([1, 2, 3, 128]), 'row', 0, 0)).toEqual([
       { start: 0, end: 1, colour: '#01020380' },
+    ])
+  })
+
+  it('gives only the runs of a part of the line', () => {
+    const image = row(RED, RED, BLUE, BLUE, BLUE, RED)
+
+    expect(colourRuns(image, 'row', 0, 0, { from: 1, to: 4 })).toEqual([
+      { start: 1, end: 2, colour: '#ff0000' },
+      { start: 2, end: 4, colour: '#0000ff' },
     ])
   })
 

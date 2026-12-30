@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { recordedIos, recordedIosText } from '../../testing/fixtures'
 import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
-import { measureElementIos, measureLineIos } from './measure'
+import { measureElementIos, measureShotIos } from './measure'
 
 const TARGET: IosTarget = {
   udid: 'AAAAAAAA-0000-4000-8000-000000000001',
@@ -81,22 +81,40 @@ describe('measureElementIos', () => {
   })
 })
 
-describe('measureLineIos', () => {
-  it('gives the colour runs along a row of the upright screenshot, across the screen', async () => {
+describe('measureElementIos, the ink', () => {
+  it('gives where the letters are in the upright screenshot', async () => {
     const { runner } = landscapeRunner()
-    const measured = await measureLineIos(
+    const { element, ink } = await measureElementIos(
       runner,
       TARGET,
       EXPO_GO,
-      { axis: 'row', at: 200 },
-      8,
-      1,
+      TITLE,
+      32,
+    )
+
+    // A box of 558 × 24 pt, and the text in it is far smaller.
+    expect(ink?.box).toEqual(element.frame)
+    expect(ink?.frame?.height).toBeLessThan(24)
+    expect(ink?.frame?.width).toBeGreaterThan(80)
+    expect(ink?.frame?.width).toBeLessThan(140)
+  }, 30_000)
+})
+
+describe('measureShotIos', () => {
+  it('gives the colour runs along a row of the upright screenshot, across the screen', async () => {
+    const { runner } = landscapeRunner()
+    const measured = await measureShotIos(
+      runner,
+      TARGET,
+      EXPO_GO,
+      { line: { axis: 'row', at: 200 } },
+      { tolerance: 8, minLength: 1 },
     )
 
     expect(measured.orientation).toBe('landscape-left')
     expect(measured.line).toMatchObject({ axis: 'row', at: 200, pixel: 600 })
-    const { runs } = measured.line
-    expect(runs[0]?.from).toBe(0)
-    expect(runs.at(-1)?.to).toBeCloseTo(874, 5)
+    const runs = measured.line?.runs
+    expect(runs?.[0]?.from).toBe(0)
+    expect(runs?.at(-1)?.to).toBeCloseTo(874, 5)
   }, 30_000)
 })

@@ -46,6 +46,11 @@ it again. Images and `ui` trees cost the most.
   a result leaves a question open.
 - Run `ui` only when a call can't find an element. For the frame of one
   element, run `measure`.
+- For a `row` or a `column` in `measure`, give `from` and `to`: the whole
+  line of a busy screen has about 100 runs.
+- To see if two things line up, such as an icon and the title beside it,
+  compare their ink, not their frames: `measure` with `ink` for an element,
+  or with `box` for a part of the screen.
 - When a script reads the file and you don't, give `fileOnly` with `out`:
   `ui` then leaves the tree out of its result, and `screenshot` its image.
 - Give the wait to the action itself (`waitText`, `waitLabel` or

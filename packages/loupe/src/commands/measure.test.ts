@@ -136,6 +136,125 @@ describe('measure, along a line', () => {
   })
 })
 
+describe('measure, a part of a line', () => {
+  it('gives the runs between from and to', async () => {
+    const { context } = probeApp()
+
+    const { line } = await measured(
+      { column: 457, from: 100, to: 150 },
+      context,
+    )
+
+    expect(line?.runs).toEqual([
+      {
+        from: 263 / SCALE,
+        to: 394 / SCALE,
+        length: 131 / SCALE,
+        pixels: { from: 263, to: 394 },
+        colour: '#ffffff',
+      },
+    ])
+  })
+
+  it('ends at the end of the screen, and refuses a part past it', async () => {
+    const { context } = probeApp()
+
+    const { line } = await measured({ row: 100, from: 900, to: 5000 }, context)
+    expect(line?.runs.at(-1)?.pixels.to).toBe(2400)
+    expect(
+      await runCommand(registry, 'measure', { row: 100, from: 915 }, context),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: 'invalid_input',
+        message:
+          'The part of the row from 915 to 914.29 dp has no pixel on the screen: the row ends at 914.29 dp in landscape-left.',
+      },
+    })
+  })
+})
+
+describe('measure, the ink', () => {
+  const INK = {
+    box: { x: 1172, y: 472, width: 192, height: 57 },
+    frame: { x: 1175, y: 485, width: 187, height: 41 },
+  }
+  const dp = ({ x, y, width, height }: (typeof INK)['box']) => ({
+    x: x / SCALE,
+    y: y / SCALE,
+    width: width / SCALE,
+    height: height / SCALE,
+  })
+
+  it('gives where the letters of a text are, inside its frame', async () => {
+    const { context } = probeApp()
+
+    const { element, ink } = await measured(
+      { text: 'Probe app', ink: true },
+      context,
+    )
+
+    expect(element?.frame).toEqual(dp(INK.box))
+    expect(ink).toEqual({
+      box: dp(INK.box),
+      frame: dp(INK.frame),
+      background: '#ffffff',
+    })
+  })
+
+  it('takes no screenshot for an element without ink', async () => {
+    const { context, calls } = probeApp()
+
+    expect(await measured({ text: 'Probe app' }, context)).not.toHaveProperty(
+      'ink',
+    )
+    expect(calls.some((call) => call.args.includes('screencap'))).toBe(false)
+  })
+
+  it('gives the ink in a box, and no frame when the box has one colour', async () => {
+    const { context, calls } = probeApp()
+
+    const whole = await measured({ box: '440,170,90,40' }, context)
+    const empty = await measured({ box: '60,40,100,50' }, context)
+
+    expect(whole.ink?.frame).toEqual(dp(INK.frame))
+    expect(whole).not.toHaveProperty('element')
+    expect(empty.ink).toEqual({
+      box: dp({ x: 158, y: 105, width: 262, height: 131 }),
+      background: '#ffffff',
+    })
+    expect(calls.some((call) => call.args.includes('uiautomator'))).toBe(false)
+  })
+
+  it('prints where the ink is', async () => {
+    const { context } = probeApp()
+    const { io, lines } = printed()
+
+    await run(['measure', '--box', '440,170,90,40'], io, registry, context)
+    await run(['measure', '--box', '60,40,100,50'], io, registry, context)
+
+    expect(lines().filter((line) => line.includes('nk: '))).toEqual([
+      'Ink: (447.62, 184.76) 71.24 × 15.62 dp, on #ffffff, in the box (440, 169.9) 89.9 × 40 dp',
+      'No ink: each pixel is close to #ffffff, in the box (60.19, 40) 99.81 × 49.9 dp',
+    ])
+  })
+
+  it('refuses a box with no part on the screen', async () => {
+    const { context } = probeApp()
+
+    expect(
+      await runCommand(registry, 'measure', { box: '920,0,10,10' }, context),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: 'invalid_input',
+        message:
+          'The box 920,0,10,10 has no part on the screen, which is 914.29 × 411.43 dp.',
+      },
+    })
+  })
+})
+
 describe('measure, an element', () => {
   it('puts the "safe area" panel on the safe area of the probe', async () => {
     const { context, calls } = probeApp()
@@ -210,6 +329,8 @@ describe('measure, the input', () => {
     ['two targets', { row: 1, column: 1 }],
     ['a row and an element', { row: 1, text: 'Probe app' }],
     ['a negative row', { row: -1 }],
+    ['a box with three numbers', { box: '1,2,3' }],
+    ['the ink of a row', { row: 1, ink: true }],
     ['a tolerance past 255', { row: 1, tolerance: 256 }],
   ])('refuses %s', async (_name, input) => {
     const { context, calls } = probeApp()
