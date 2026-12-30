@@ -107,6 +107,7 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
       hitSlops: readHitSlops(undefined, {
         window: shownWindow.current,
         pressables: Platform.OS === 'ios',
+        scrolls: Platform.OS === 'android',
       }),
       links: readLinks(),
     }
@@ -155,6 +156,7 @@ function Probe({ route, colorScheme: appScheme }: LoupeProbeProps) {
     turnedCut: views.hitSlops?.turnedCut,
     pressables: views.hitSlops?.pressables,
     pressablesCut: views.hitSlops?.pressablesCut,
+    scrolls: views.hitSlops?.scrolls,
   })
 
   // No `accessible` prop: with it, the view is an accessibility element on

@@ -67,6 +67,23 @@ describe('encodeProbeReport', () => {
     })
   })
 
+  it('carries where each scroll view ends, with only its own fields', () => {
+    const frame = { x: 0, y: 0, width: 400, height: 800 }
+    const scrolls = [{ frame, last: [{ id: 'save', height: 48, below: 32 }] }]
+    const larger = [
+      {
+        frame: { ...frame, z: 1 },
+        last: [{ id: 'save', height: 48, below: 32, value: 'secret' }],
+      },
+    ]
+
+    expect(decode(encodeProbeReport({ ...report, scrolls: larger }))).toEqual({
+      v: PROBE_FORMAT,
+      ...report,
+      scrolls,
+    })
+  })
+
   it("carries each view's frame and the probe's origin, with only their own fields", () => {
     const frame = { x: 16, y: 120, width: 84, height: 32 }
     const slop = { top: 8, right: 8, bottom: 8, left: 8 }

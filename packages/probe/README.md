@@ -100,14 +100,16 @@ holds `loupe:` and a short JSON report:
 | `turnedCut` | `true` when `turned` stopped at 50 views, so a view in a turned view can be missing. Left out otherwise. |
 | `pressables` | On iOS only: each view that takes a press which the accessibility tree doesn't show, with a `testID`, an accessibility label or text inside it: those names, and the view's `frame` in the window. React Native gives iOS no trait for a tab, a radio button, a checkbox, a menu item or a `Pressable` with no role. A button isn't in the list, because the tree shows it. A view that the probe can't measure is left out. The views in the window come first, then the ones nearest to it. 100 at most. Empty when there is none. |
 | `pressablesCut` | `true` when the window has more than 100 such views, so a view that takes a press can be missing. Left out otherwise. |
+| `scrolls` | On Android only: each vertical scroll view in the window whose content is higher than it: its `frame`, and in `last` up to 3 of the lowest views in the content. Each of those has one name (`testID`, accessibility label or text) that no other view in the scroll view has, its height, and the distance from its bottom to the end of the content. The Android tree gives no scroll position, so loupe finds one of these views on the screen to know if the content ends there. A list with `inverted` isn't in it. 10 at most. Left out when there is none, and in the old architecture. |
 
 loupe finds the label in the accessibility tree that it reads already, so
 the probe needs no network and no port. The label holds these fields and
 nothing else from your app. Don't put private data in the route. The
 `hitSlops` field holds the text of each view with a `hitSlop`. The
 `turned` field holds the text of each view in a turned view. On iOS, the
-`pressables` field holds the text of each view in it. On the web, the
-`links` field holds the text of each link.
+`pressables` field holds the text of each view in it. On Android, the
+`scrolls` field can hold the text of the last views of a scroll view. On
+the web, the `links` field holds the text of each link.
 
 A stack navigator keeps each screen of its history mounted. With
 react-native-screens (React Navigation's native stack, Expo Router), the

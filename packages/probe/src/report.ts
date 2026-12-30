@@ -64,6 +64,34 @@ export interface ProbeLink {
   height: number
 }
 
+/**
+ * One of the lowest views in a scroll view, by one name that no other view
+ * in it has.
+ */
+export interface ProbeLastView {
+  /** `testID`. */
+  id?: string
+  /** `accessibilityLabel`, else `aria-label`. */
+  label?: string
+  /** The text of a `Text`. */
+  text?: string
+  height: number
+  /** From the bottom of the view to the end of the content. */
+  below: number
+}
+
+/**
+ * A scroll view along y whose content is higher than it. The Android tree
+ * gives no scroll position. `below` stays the same while the view scrolls,
+ * so loupe finds one of the `last` views on the screen, and knows from it
+ * where the content ends.
+ */
+export interface ProbeScroll {
+  frame: ProbeFrame
+  /** The lowest one first. */
+  last: ProbeLastView[]
+}
+
 /** Sizes are in pt on iOS and in dp on Android. */
 export interface ProbeReport {
   /**
@@ -129,6 +157,11 @@ export interface ProbeReport {
    * press can be missing. Left out otherwise.
    */
   pressablesCut?: boolean
+  /**
+   * On Android: the scroll views that show. Left out when there is none, on
+   * iOS and on the web, and when the probe can't measure the views.
+   */
+  scrolls?: ProbeScroll[]
 }
 
 function onlyView({ id, label, text, frame }: ProbeView): ProbeView {
@@ -163,6 +196,7 @@ export function encodeProbeReport(report: ProbeReport): string {
     turnedCut,
     pressables,
     pressablesCut,
+    scrolls,
   } = report
 
   // The fields are named one by one. A caller can pass a larger object, and
@@ -213,6 +247,21 @@ export function encodeProbeReport(report: ProbeReport): string {
       turnedCut: turnedCut === true ? true : undefined,
       pressables: pressables?.map(onlyView),
       pressablesCut: pressablesCut === true ? true : undefined,
+      scrolls: scrolls?.map(({ frame, last }) => ({
+        frame: {
+          x: frame.x,
+          y: frame.y,
+          width: frame.width,
+          height: frame.height,
+        },
+        last: last.map(({ id, label, text, height, below }) => ({
+          id,
+          label,
+          text,
+          height,
+          below,
+        })),
+      })),
     })
   )
 }

@@ -43,6 +43,34 @@ export const pressableSchema = hitSlopSchema.omit({ slop: true })
 
 export type PressableView = z.infer<typeof pressableSchema>
 
+export const probeScrollSchema = z.object({
+  frame: frameSchema.describe(
+    "The scroll view's frame in the app's window, in dp.",
+  ),
+  last: z
+    .array(
+      z.object({
+        id: z.string().optional().describe('The testID of the view.'),
+        label: z
+          .string()
+          .optional()
+          .describe('The accessibility label of the view.'),
+        text: z.string().optional().describe('The text of the view.'),
+        height: z.number().describe('The height of the view, in dp.'),
+        below: z
+          .number()
+          .describe(
+            'From the bottom of the view to the end of the content, in dp.',
+          ),
+      }),
+    )
+    .describe(
+      'The lowest views in the content, the lowest one first, each by a name that no other view in it has.',
+    ),
+})
+
+export type ProbeScroll = z.infer<typeof probeScrollSchema>
+
 export const pageLinkSchema = z.object({
   label: z.string().optional().describe('The aria-label of the link.'),
   text: z
@@ -142,6 +170,12 @@ export const probeReportSchema = z.object({
     .describe(
       'True when pressables stopped at the limit of the probe, so a view that takes a press can be missing.',
     ),
+  scrolls: z
+    .array(probeScrollSchema)
+    .optional()
+    .describe(
+      'On Android: each vertical scroll view whose content is higher than it, with the lowest views in it. The Android tree gives no scroll position, so loupe takes from them if the view shows the end of its content. Left out when there is none, on iOS and on a web page, and by an older probe.',
+    ),
 })
 
 export type ProbeReport = z.infer<typeof probeReportSchema>
@@ -170,7 +204,7 @@ export interface ProbeReading {
  * (pt) per unit of a frame: 1 in an app, the page's zoom on a web page.
  * With no origin, the frames stay out: loupe can't place them.
  */
-function viewsOnScreen<View extends TurnedView>(
+function viewsOnScreen<View extends { frame?: Rect }>(
   views: readonly View[],
   corner: Rect,
   origin: ProbeReport['origin'],
@@ -219,6 +253,15 @@ export function pressablesOnScreen(
   const report = probe?.report
   if (!probe || !report?.pressables) return undefined
   return viewsOnScreen(report.pressables, probe.frame, report.origin, 1)
+}
+
+/** The probe's scroll views, with each frame on the screen (`viewsOnScreen`). */
+export function scrollsOnScreen(
+  probe: ProbeReading | undefined,
+): ProbeScroll[] {
+  const report = probe?.report
+  if (!probe || !report?.scrolls || !report.origin) return []
+  return viewsOnScreen(report.scrolls, probe.frame, report.origin, 1)
 }
 
 /** A route as the probe gives it: `settings/` and `/settings?tab=1` give `/settings`. */

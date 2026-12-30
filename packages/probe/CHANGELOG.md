@@ -4,6 +4,10 @@ All notable changes to `@rootnative/loupe-probe` are in this file. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- On Android, the report has a `scrolls` field: each vertical scroll view whose content is higher than it, with the lowest views in it and the distance from each to the end of the content. The Android tree gives no scroll position, and loupe takes from this field if a scroll view shows the end of its content. It needs the New Architecture. An older loupe ignores the field.
+
 ### Fixed
 
 - The report left out each view outside the window. The probe reads the views after a change of React, and a scroll is no such change, so a view that a scroll brought to the screen was missing from the report. loupe then failed `touch-target` for a control whose `hitSlop` makes it large enough, such as a switch of 32 dp. On iOS, it also didn't check a tab or a `Pressable` with no role after a scroll. `hitSlops` and `pressables` now hold the views in the window first, then the ones nearest to it, up to the same limits. Update loupe too: an older one can match a view outside the window to an element with the same name.

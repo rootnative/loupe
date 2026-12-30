@@ -261,6 +261,37 @@ describe('readAndroidUi', () => {
     })
   })
 
+  it.each([
+    ['at the end of its content', 0, true],
+    ['with more content below', 40, undefined],
+  ])('marks a scroll view %s, from the probe', async (_name, below, end) => {
+    const report = JSON.stringify({
+      v: 1,
+      window: { width: 914.29, height: 411.43 },
+      scale: 2.625,
+      direction: 'ltr',
+      origin: { x: 0, y: 0 },
+      scrolls: [
+        {
+          frame: { x: 0, y: 0, width: 914.29, height: 411.43 },
+          last: [{ id: 'save', height: 68.57, below }],
+        },
+      ],
+    }).replaceAll('"', '&quot;')
+    const { target } = emulator(
+      36,
+      'none/rotation-1/settings/dumpsys-window-displays.txt',
+      {
+        stdout: `<hierarchy rotation="1"><node class="android.widget.FrameLayout" package="com.example.app" bounds="[0,0][2400,1080]"><node class="android.widget.ScrollView" scrollable="true" bounds="[0,0][2400,1080]"><node class="android.widget.Button" resource-id="save" bounds="[42,900][2358,1080]" /></node><node class="android.view.View" content-desc="loupe:${report}" bounds="[0,0][3,3]" /></node></hierarchy>`,
+      },
+    )
+
+    const { nodes } = await readAndroidUi(await target())
+
+    expect(nodes[0]?.children?.[0]?.scrollable).toBe(true)
+    expect(nodes[0]?.children?.[0]?.scrolledToEnd).toBe(end)
+  })
+
   it('fails on a tree that is cut short', async () => {
     const { target } = emulator(
       36,

@@ -110,15 +110,15 @@ describe('LoupeProbe on a screen whose views move', () => {
   })
 })
 
-describe('LoupeProbe and the views that take a press', () => {
+describe('LoupeProbe and what the tree of a platform does not show', () => {
   it.each([
-    ['ios', true],
-    ['android', false],
-    ['web', false],
-  ])('on %s, asks for them: %s', (os, pressables) => {
+    ['ios', { pressables: true, scrolls: false }],
+    ['android', { pressables: false, scrolls: true }],
+    ['web', { pressables: false, scrolls: false }],
+  ])('on %s, asks for %j', (os, options) => {
     state.os = os
     show('/appbar')
 
-    expect(state.options).toMatchObject({ pressables })
+    expect(state.options).toMatchObject(options)
   })
 })

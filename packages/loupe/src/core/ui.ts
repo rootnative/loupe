@@ -49,7 +49,7 @@ export const uiNodeSchema = z.object({
   focused: state.describe('True when the view has the focus.'),
   scrollable: state.describe('True when the view scrolls.'),
   scrolledToEnd: state.describe(
-    'True for an iOS scroll view whose vertical scroll bar shows the end of its content: it can scroll no further down. The Android tree gives no scroll position.',
+    'True for a scroll view that shows the end of its content: it can scroll no further down. On iOS it comes from the vertical scroll bar. The Android tree gives no scroll position, so there it comes from the probe, and is left out with none.',
   ),
   selected: state.describe('True when the view is selected, as a tab can be.'),
   password: state.describe('True for a password field.'),

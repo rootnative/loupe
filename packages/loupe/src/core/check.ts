@@ -489,9 +489,9 @@ export function labelledOverlays(screen: ScreenTree): UiNode[] {
  * area into a bar or the cutout. Only the part that shows counts (`shown`).
  * Inside a scroll view, the edges along its axis don't count: content
  * scrolls under the bars on purpose. The bottom edge counts again when the
- * scroll view shows the end of its content (`scrolledToEnd`, iOS only):
- * there nothing scrolls the element out from under the bar. An overlay (`isOverlay`) covers the
- * insets on purpose, so only what it holds counts. An iOS tab bar
+ * scroll view shows the end of its content (`scrolledToEnd`): there nothing
+ * scrolls the element out from under the bar. An overlay (`isOverlay`)
+ * covers the insets on purpose, so only what it holds counts. An iOS tab bar
  * (`isTabBar`) fills the bottom inset on purpose too, so only its items
  * count. An element in a turned view gives a warning (`splitTurned`).
  */

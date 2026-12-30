@@ -23,6 +23,7 @@ import { PressesScreen } from './presses'
 import { ProbeChannelsScreen } from './probe-channels'
 import { RtlScreen } from './rtl'
 import { ScrollScreen, scrollVariantOf } from './scroll'
+import { ScrollEndScreen, scrollEndVariantOf } from './scroll-end'
 import { SheetsScreen } from './sheets'
 import { SkeletonScreen } from './skeleton'
 import { SlopScreen } from './slop'
@@ -93,9 +94,11 @@ export default function App() {
   const states = useAppStates()
   const pattern = patternOf(route)
   const scroll = scrollVariantOf(route)
+  const scrollEnd = scrollEndVariantOf(route)
   let screen = <Screen />
   if (pattern) screen = <PatternScreen {...pattern} />
   if (scroll) screen = <ScrollScreen variant={scroll} />
+  if (scrollEnd) screen = <ScrollEndScreen variant={scrollEnd} />
   if (route === '/appstate') {
     screen = <AppStateScreen states={states} links={links} />
   }

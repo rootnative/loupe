@@ -83,6 +83,7 @@ import {
 } from './lib/expo-go.mjs'
 import { judgeCutLines } from './lib/cut-lines.mjs'
 import { judgeCutText } from './lib/cut-text.mjs'
+import { judgeScrollEnd } from './lib/scroll-end.mjs'
 import { judgeFields } from './lib/fields.mjs'
 import { RUNNER_DIR } from './lib/ios-runner.mjs'
 import { connectMcp, firstJson } from './lib/mcp.mjs'
@@ -381,6 +382,7 @@ async function checkProbeApp() {
     checkFields()
     checkCutText()
     checkCutLines()
+    checkScrollEnd()
     checkGateSweep()
     checkGateRtl(saveLtrScreens())
     checkSweepDirection()
@@ -798,6 +800,20 @@ function checkCutLines() {
     'check on /cut-lines: the texts that the screen cuts at the top or the bottom of a line and a figure that it breaks are findings with --rules truncated',
     passed,
     `${opened.ok ? '' : `open: ${JSON.stringify(opened.error)}; `}${detail}`,
+  )
+}
+
+/** `inset` at the end of a page that scrolls (`judgeScrollEnd`). */
+function checkScrollEnd() {
+  const { passed, detail } = judgeScrollEnd(
+    inExpoGo,
+    (route) => `exp://127.0.0.1:${PORT}/--/${route}`,
+  )
+  if (!passed) keepScreen('scroll-end.png')
+  checkGate(
+    'check on /scroll-end: a button that rests under the bottom bar at the end of the page is a finding there, not before',
+    passed,
+    detail,
   )
 }
 

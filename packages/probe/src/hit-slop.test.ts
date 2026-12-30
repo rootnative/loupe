@@ -721,6 +721,104 @@ describe('readHitSlops', () => {
     })
   })
 
+  describe('where the content of a scroll view ends', () => {
+    type Box = [x: number, y: number, width: number, height: number]
+    const PAGE: Box = [0, 0, 400, 800]
+    const manager = {
+      measureInWindow: (node: unknown, callback: (...frame: Box) => void) =>
+        callback(...(node as { box: Box }).box),
+    }
+    const host = (
+      type: string,
+      box: Box,
+      props: Record<string, unknown> = {},
+      children: TestFiber[] = [],
+    ) => ({ ...native(type, props, children), stateNode: { node: { box } } })
+    const row = (value: string, y: number, props = {}) =>
+      host('RCTText', [16, y, 368, 20], props, [fiber(6, value)])
+    /** A scroll view with content of 2000 dp, scrolled down by 100. */
+    const page = (children: TestFiber[], props = {}, height = 2000) =>
+      host('RCTScrollView', PAGE, props, [
+        component([host('RCTView', [0, -100, 400, height], {}, children)]),
+      ])
+    const read = (root: TestFiber) =>
+      readHitSlops(hookOf(root), {
+        manager,
+        window: { width: 400, height: 800 },
+        scrolls: true,
+      })?.scrolls
+
+    it('gives the lowest views, and how far the content goes below each', () => {
+      const root = page([
+        row('Title', 0),
+        row('Second', 1700),
+        row('Terms', 1780, { testID: 'terms' }),
+        host('RCTView', [16, 1820, 368, 48], { accessibilityLabel: 'Save' }),
+      ])
+
+      expect(read(root)).toEqual([
+        {
+          frame: { x: 0, y: 0, width: 400, height: 800 },
+          last: [
+            { label: 'Save', height: 48, below: 32 },
+            { id: 'terms', height: 20, below: 100 },
+            { text: 'Second', height: 20, below: 180 },
+          ],
+        },
+      ])
+    })
+
+    it('leaves out a name that two views have: loupe could take the wrong row', () => {
+      const button = (y: number, testID: string) =>
+        host('RCTView', [300, y, 48, 48], {
+          accessibilityLabel: 'Delete',
+          testID,
+        })
+      const root = page([
+        row('Delete', 1600),
+        button(1700, 'delete'),
+        button(1800, 'delete'),
+        row('Row 9', 1500),
+      ])
+
+      expect(read(root)?.[0]?.last).toEqual([
+        { text: 'Delete', height: 20, below: 280 },
+        { text: 'Row 9', height: 20, below: 380 },
+      ])
+    })
+
+    it('leaves out the views in a scroll view inside it, which moves them too', () => {
+      const root = page([
+        row('Title', 0),
+        host('AndroidHorizontalScrollView', [0, 1700, 400, 100], {}, [
+          row('Card', 1740),
+        ]),
+        host('RCTScrollView', [0, 400, 400, 100], {}, [
+          host('RCTView', [0, 400, 400, 300], {}, [row('Inner', 450)]),
+        ]),
+      ])
+
+      expect(
+        read(root)?.map(({ last }) => last.map(({ text: name }) => name)),
+      ).toEqual([['Title'], ['Inner']])
+    })
+
+    it('gives none for a list upside down, and for content that fits', () => {
+      const rows = [row('Title', 0)]
+
+      expect(
+        read(page(rows, { style: [{ transform: [{ scale: -1 }] }] })),
+      ).toBeUndefined()
+      expect(read(page(rows, {}, 800))).toBeUndefined()
+    })
+
+    it('reads them only when the options ask for it', () => {
+      expect(
+        readHitSlops(hookOf(page([row('Title', 0)])), { manager }),
+      ).not.toHaveProperty('scrolls')
+    })
+  })
+
   it('gives none with no DevTools hook, and none when the walk fails', () => {
     expect(readHitSlops(undefined)).toBeUndefined()
     expect(readHitSlops({})).toBeUndefined()

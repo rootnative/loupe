@@ -43,6 +43,7 @@ import {
 } from './lib/expo-go.mjs'
 import { judgeCutLines } from './lib/cut-lines.mjs'
 import { judgeCutText } from './lib/cut-text.mjs'
+import { judgeScrollEnd } from './lib/scroll-end.mjs'
 import { judgeFields } from './lib/fields.mjs'
 import { connectMcp, firstJson } from './lib/mcp.mjs'
 import { webSmoke } from './lib/web-smoke.mjs'
@@ -389,6 +390,7 @@ async function checkProbeApp(metro) {
   checkFields()
   checkCutText()
   checkCutLines()
+  checkScrollEnd()
   checkTextSize()
   checkSteps()
   await checkMcp()
@@ -705,6 +707,19 @@ function checkCutLines() {
     `check on /cut-lines: the texts that the screen cuts at the top or the bottom of a line and a figure that it breaks are findings with --rules truncated (${detail})`,
   )
   if (!passed) keepScreen('cut-lines.png')
+}
+
+/** `inset` at the end of a page that scrolls (`judgeScrollEnd`). */
+function checkScrollEnd() {
+  const { passed, detail } = judgeScrollEnd(
+    (...args) => loupe(...args, '--app', EXPO_GO),
+    (route) => `exp://127.0.0.1:${PORT}/--/${route}`,
+  )
+  check(
+    passed,
+    `check on /scroll-end: a button that rests under the bottom bar at the end of the page is a finding there, not before (${detail})`,
+  )
+  if (!passed) keepScreen('scroll-end.png')
 }
 
 /** `check` on the probe app's `/cut-text`, with and without the rule (`judgeCutText`). */

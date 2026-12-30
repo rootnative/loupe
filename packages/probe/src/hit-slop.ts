@@ -3,6 +3,8 @@ import {
   type ProbeFrame,
   type ProbeHitSlop,
   type ProbeInsets,
+  type ProbeLastView,
+  type ProbeScroll,
   type ProbeView,
 } from './report'
 
@@ -155,6 +157,15 @@ export const MAX_TURNED = 50
 /** The most views that take a press that the report holds. */
 export const MAX_PRESSABLES = 100
 
+/** The most scroll views that the report holds. */
+export const MAX_SCROLLS = 10
+
+/** The most views at the end of a scroll view that the report holds. */
+const MAX_LAST = 3
+
+/** The most views at the end of a scroll view that the probe measures. */
+const MAX_LAST_MEASURED = 20
+
 /**
  * The roles that iOS shows as a button. React Native gives no trait to a tab,
  * a radio button, a checkbox or a menu item, so XCUITest gives them the type
@@ -189,6 +200,12 @@ const GESTURE_BUTTON = 'RNGestureHandlerButton'
 const STACK = 'RNSScreenStack'
 const CONTAINER = 'RNSScreenContainer'
 const SCREENS = new Set(['RNSScreen', 'RNSModalScreen'])
+/** A scroll view along y, on Android and on iOS. */
+const SCROLL_VIEW = 'RCTScrollView'
+const SCROLL_VIEWS = new Set([SCROLL_VIEW, 'AndroidHorizontalScrollView'])
+/** The native name of a `Text`. */
+const TEXT = 'RCTText'
+
 /** Presentations that let the screen below show. */
 const SEE_THROUGH = new Set(['transparentModal', 'containedTransparentModal'])
 
@@ -450,6 +467,78 @@ function isTurned(view: Fiber): boolean {
   )
 }
 
+type LastName = Pick<ProbeLastView, 'id' | 'label' | 'text'>
+
+/** Each name by which the Android tree shows a view itself. */
+function shownNames(view: Fiber): LastName[] {
+  const props = propsOf(view)
+  const id = stringOf(props.testID)
+  const label =
+    stringOf(props.accessibilityLabel) ?? stringOf(props['aria-label'])
+  const text = hostName(view) === TEXT ? textIn(view) : undefined
+  return [
+    ...(id ? [{ id }] : []),
+    ...(label ? [{ label }] : []),
+    ...(text ? [{ text }] : []),
+  ]
+}
+
+/**
+ * A scroll view along y whose content is higher than it, with the lowest
+ * views in the content. Each has a name that no other view in the content
+ * has: the rows of a list share names, and loupe must not take one row for
+ * another. The views in a scroll view inside it don't count, because that
+ * one moves them too. Undefined for a scroll view with a `transform`: a list
+ * that is upside down (`inverted`) ends at its top.
+ */
+function scrollOf(
+  view: Fiber,
+  manager: FabricUIManager | undefined,
+): ProbeScroll | undefined {
+  if (transformOf(propsOf(view).style) !== undefined) return undefined
+  const [, ...inside] = [
+    ...walk(view, (fiber) =>
+      fiber !== view && SCROLL_VIEWS.has(hostName(fiber) ?? '')
+        ? []
+        : shownChildren(fiber),
+    ),
+  ].filter(({ tag }) => tag === HOST_COMPONENT)
+  const content = inside.shift()
+  const frame = frameOf(view, manager)
+  const whole = content && frameOf(content, manager)
+  if (!frame || !whole || whole.height <= frame.height) return undefined
+
+  const named = inside
+    .map((fiber) => ({ fiber, names: shownNames(fiber) }))
+    .filter(({ names }) => names.length > 0)
+  const counts = new Map<string, number>()
+  for (const name of named.flatMap(({ names }) => names)) {
+    const key = JSON.stringify(name)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const last = named
+    .flatMap(({ fiber, names }) => {
+      const name = names.find((each) => counts.get(JSON.stringify(each)) === 1)
+      return name ? [{ fiber, name }] : []
+    })
+    .slice(-MAX_LAST_MEASURED)
+    .flatMap(({ fiber, name }) => {
+      const own = frameOf(fiber, manager)
+      return own
+        ? [
+            {
+              ...name,
+              height: own.height,
+              below: round2(whole.y + whole.height - own.y - own.height),
+            },
+          ]
+        : []
+    })
+    .sort((a, b) => a.below - b.below)
+    .slice(0, MAX_LAST)
+  return last.length > 0 ? { frame, last } : undefined
+}
+
 /** One host view with a name, other than the probe, and its frame when the probe can measure it. */
 function viewOf(
   fiber: Fiber,
@@ -503,6 +592,11 @@ export interface HitSlopReading {
   pressables?: ProbeView[]
   /** True when the window has more than `MAX_PRESSABLES` views to give. */
   pressablesCut?: true
+  /**
+   * The scroll views along y in the window, `MAX_SCROLLS` at most. Left out
+   * when there is none, or when the options don't ask for it.
+   */
+  scrolls?: ProbeScroll[]
 }
 
 export interface HitSlopOptions {
@@ -515,6 +609,8 @@ export interface HitSlopOptions {
   manager?: FabricUIManager
   /** Read `pressables` too: the Android tree shows each press by itself. */
   pressables?: boolean
+  /** Read `scrolls` too: the iOS tree shows a scroll position by itself. */
+  scrolls?: boolean
 }
 
 /**
@@ -532,7 +628,8 @@ export interface HitSlopOptions {
  * hitSlop. The same walk gives each view with a name in a turned view (`isTurned`), with a
  * hitSlop or not: the UI tree gives such a view the box around it. With
  * `pressables`, it also gives each view that takes a press which the iOS
- * tree doesn't show (`takesHiddenPress`).
+ * tree doesn't show (`takesHiddenPress`). With `scrolls`, it also gives
+ * where the content of each scroll view ends (`scrollOf`).
  */
 export function readHitSlops(
   hook: DevToolsHook | undefined = (
@@ -543,6 +640,7 @@ export function readHitSlops(
     manager = (globalThis as { nativeFabricUIManager?: FabricUIManager })
       .nativeFabricUIManager,
     pressables: withPressables = false,
+    scrolls: withScrolls = false,
   }: HitSlopOptions = {},
 ): HitSlopReading | undefined {
   try {
@@ -551,6 +649,7 @@ export function readHitSlops(
     const turned = new Map<string, ProbeView>()
     const inTurned = new Set<Fiber>()
     const pressed: ProbeView[] = []
+    const scrolls: ProbeScroll[] = []
     const reaches = new Map<Fiber, ProbeInsets>()
     let turnedCut = false
     let seeThrough: true | undefined
@@ -587,6 +686,14 @@ export function readHitSlops(
           }
           if (!inTurned.has(fiber) && isTurned(fiber)) readTurned(fiber)
           if (withPressables) readPressable(fiber)
+          if (
+            withScrolls &&
+            scrolls.length < MAX_SCROLLS &&
+            hostName(fiber) === SCROLL_VIEW
+          ) {
+            const scroll = scrollOf(fiber, manager)
+            if (scroll && shown(scroll.frame)) scrolls.push(scroll)
+          }
           const field = fieldReach(fiber, manager)
           // The walk comes to the outer pressable first: the larger one.
           if (field && !reaches.has(field.input)) {
@@ -608,6 +715,7 @@ export function readHitSlops(
       ...(turnedCut ? { turnedCut: true as const } : {}),
       ...(withPressables ? { pressables: pressables.views } : {}),
       ...(pressables.windowCut ? { pressablesCut: true as const } : {}),
+      ...(scrolls.length > 0 ? { scrolls } : {}),
     }
   } catch {
     return undefined

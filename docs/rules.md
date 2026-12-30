@@ -20,8 +20,13 @@ An element with text, a label, or a touch fails when it sits under a system
 bar or the cutout, or outside the safe area.
 
 - Inside a scroll view, the edges along its axis don't count, because
-  content scrolls under the bars. On iOS the bottom edge counts again when
-  the view shows the end of its content.
+  content scrolls under the bars. The bottom edge counts again when the view
+  shows the end of its content: no scroll brings an element out from under
+  the bar there. So run `check` again after `scroll-to` the last element.
+- The Android tree gives no scroll position. There, loupe knows the end from
+  the probe of this version, in the New Architecture. One of the last
+  elements needs a `testID`, a label or a text that no other element in the
+  scroll view has. Without that, the bottom edge doesn't count.
 - On iOS the rule runs only with the
   [probe](../packages/probe/README.md): with none, it doesn't run, and the
   check fails.

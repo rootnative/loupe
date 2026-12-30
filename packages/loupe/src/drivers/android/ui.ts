@@ -6,7 +6,9 @@ import {
   type ProbeNode,
   type ProbeReading,
   readProbe,
+  scrollsOnScreen,
 } from '../../core/probe'
+import { withScrollEnds } from '../../core/scroll-end'
 import { type UiNode } from '../../core/ui'
 import { type Rect, rectFromPixels } from '../../core/units'
 import { isTransient } from '../../core/wait'
@@ -386,11 +388,12 @@ function treeOf(
   const state = toDisplayState(display)
   const probes: ProbeNode[] = []
   const nodes = toNodes(dump.nodes, state.scale, probes)
+  const probe = readProbe(probes)
   return {
     display: state,
     app: dump.nodes[0]?.attributes.package || undefined,
-    nodes,
-    probe: readProbe(probes),
+    nodes: withScrollEnds(nodes, scrollsOnScreen(probe), state.size),
+    probe,
     ...(display.keyboard
       ? { keyboard: rectFromPixels(display.keyboard, state.scale) }
       : {}),
