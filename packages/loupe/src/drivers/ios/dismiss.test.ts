@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { recordedIosText } from '../../testing/fixtures'
+import { passcodeSheet } from '../../testing/ios-cover'
+import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
 import { dismissIos } from './dismiss'
 import { type RunnerClient, type RunnerRequest } from './runner-client'
@@ -115,6 +117,29 @@ describe('dismissIos', () => {
       },
     ])
   })
+
+  it.each([
+    ['', '\n'],
+    // The keyboard has its cancel key only while the field is empty.
+    ['•••', '\b\b\b\n'],
+  ])(
+    'closes the passcode sheet that holds "%s" with its cancel key',
+    async (value, text) => {
+      const { runner, requests } = fakeRunner({
+        display: DISPLAY,
+        focus: { focus: true, value },
+        tree: { tree: APP_SCREEN() },
+        [`tree ${SPRINGBOARD}`]: [{ tree: passcodeSheet() }, { tree: {} }],
+      })
+
+      expect(await dismissIos(runner, TARGET, EXPO_GO, FAST)).toMatchObject({
+        closed: [{ layer: 'passcode-sheet', way: 'cancel-key' }],
+      })
+      expect(
+        requests.filter(({ cmd }) => cmd === 'type' || cmd === 'tap'),
+      ).toEqual([{ cmd: 'type', app: SPRINGBOARD, text }])
+    },
+  )
 
   it("closes the app's recorded alert with Cancel", async () => {
     const { runner, taps } = layeredRunner(

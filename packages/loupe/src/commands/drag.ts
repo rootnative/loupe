@@ -14,6 +14,7 @@ import { dragAndroid } from '../drivers/android/gesture'
 import { waitAfterAction } from '../drivers/android/wait'
 import { requireIosApp } from '../drivers/ios/display'
 import { withRunner } from '../drivers/ios/runner'
+import { requireNoCover } from '../drivers/ios/system-cover'
 import { dragIos } from '../drivers/ios/touch'
 import { waitAfterActionIos } from '../drivers/ios/wait'
 import { selectDevice } from '../drivers/select'
@@ -124,6 +125,7 @@ export const dragCommand = defineCommand({
     }
     const inFront = requireIosApp(target, app)
     return withRunner(context, target, async (runner) => {
+      await requireNoCover(runner, target, inFront, 'a drag moves nothing')
       const drag = await dragIos(runner, target, inFront, from, to, timing)
       const waited = await waitAfterActionIos(
         runner,

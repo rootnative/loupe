@@ -66,7 +66,7 @@ describe('openUrlIos', () => {
         { state: 'notRunning' },
         { state: 'runningForeground' },
       ],
-      tree: { tree: NO_ALERT },
+      [`tree ${SPRINGBOARD}`]: { tree: NO_ALERT },
     })
 
     expect(await openUrlIos(context, runner, TARGET, EXPO_GO, URL)).toEqual({
@@ -97,7 +97,7 @@ describe('openUrlIos', () => {
         { home: false },
       ],
       state: { state: 'runningForeground' },
-      tree: { tree: NO_ALERT },
+      [`tree ${SPRINGBOARD}`]: { tree: NO_ALERT },
     })
 
     expect(await openUrlIos(context, runner, TARGET, EXPO_GO, URL)).toEqual({
@@ -117,7 +117,7 @@ describe('openUrlIos', () => {
         { state: 'notRunning' },
         { state: 'runningForeground' },
       ],
-      tree: { tree: alertTree() },
+      [`tree ${SPRINGBOARD}`]: { tree: alertTree() },
     })
 
     expect(await openUrlIos(context, runner, TARGET, EXPO_GO, URL)).toEqual({
@@ -138,7 +138,7 @@ describe('openUrlIos', () => {
     // XCUITest gives the app runningForeground also while the alert shows.
     const { runner, requests } = fakeRunner({
       state: { state: 'runningForeground' },
-      tree: [{ tree: NO_ALERT }, { tree: alertTree() }],
+      [`tree ${SPRINGBOARD}`]: [{ tree: NO_ALERT }, { tree: alertTree() }],
     })
 
     expect(
@@ -153,7 +153,7 @@ describe('openUrlIos', () => {
     const { context } = fakeContext(byCommand({ [OPENURL]: {} }))
     const { runner, requests } = fakeRunner({
       state: { state: 'runningForeground' },
-      tree: { tree: NO_ALERT },
+      [`tree ${SPRINGBOARD}`]: { tree: NO_ALERT },
     })
     const treeReads = () => requests.filter(({ cmd }) => cmd === 'tree').length
 
@@ -179,7 +179,7 @@ describe('openUrlIos', () => {
     )
     const { runner, requests } = fakeRunner({
       state: { state: 'notRunning' },
-      tree: { tree: alertTree() },
+      [`tree ${SPRINGBOARD}`]: { tree: alertTree() },
     })
 
     await expect(

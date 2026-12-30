@@ -13,7 +13,7 @@ import {
 } from '../core/ui'
 import { describeWebPage, webPageOf, webSchema } from '../core/web'
 import { readAndroidPageUi } from '../drivers/android/ui'
-import { uiIos } from '../drivers/ios/ui'
+import { uiWithCoverIos } from '../drivers/ios/covered-ui'
 import { selectDevice } from '../drivers/select'
 
 export const uiCommand = defineCommand({
@@ -51,7 +51,7 @@ export const uiCommand = defineCommand({
       .array(uiNodeSchema)
       .optional()
       .describe(
-        'The tree of the window in front. A system sheet, for example the share sheet, takes the place of the app below it. On iOS, the windows of the app: an alert and the share sheet are in them. Left out with fileOnly.',
+        'The tree of the window in front. A system sheet, for example the share sheet, takes the place of the app below it. On iOS, the windows of the app: an alert of the app and the share sheet are in them, and an alert of iOS itself, such as the question for a permission, is in warnings. Left out with fileOnly.',
       ),
     nodeCount: z
       .number()
@@ -96,8 +96,11 @@ export const uiCommand = defineCommand({
     const ui =
       selected.platform === 'android'
         ? await readAndroidPageUi(selected.target, app)
-        : await uiIos(context, selected.target, app)
-    const warnings = [...(ui.probe?.warnings ?? [])]
+        : await uiWithCoverIos(context, selected.target, app)
+    const warnings = [
+      ...('warnings' in ui ? (ui.warnings ?? []) : []),
+      ...(ui.probe?.warnings ?? []),
+    ]
     const web = webPageOf(ui, warnings)
     const data = {
       ...ui.display,

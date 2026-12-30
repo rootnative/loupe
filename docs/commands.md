@@ -183,7 +183,7 @@ Its result:
 
 Close the top layer over the app: the keyboard, a dialog, the app's own menu or sheet, a system sheet or the notification shade. With --all, each layer.
 
-On Android, it taps Wait in an "isn't responding" dialog. When the dialog of the same process shows again within 10 minutes, it taps Close app, but only on an emulator, and never for the app under test. Give `app`: without it, only System UI gets that tap. The CLI knows an earlier tap only in the same call, so use `--all` there. On an iOS simulator, it closes an alert of iOS or of the app, the share sheet, Safari's search intro, and the app's own menu or sheet, with a tap on its scrim where no item is. It doesn't close the keyboard there: iOS can't hide it with a key.
+On Android, it taps Wait in an "isn't responding" dialog. When the dialog of the same process shows again within 10 minutes, it taps Close app, but only on an emulator, and never for the app under test. Give `app`: without it, only System UI gets that tap. The CLI knows an earlier tap only in the same call, so use `--all` there. On an iOS simulator, it closes an alert of iOS or of the app, the passcode sheet of iOS, the share sheet, Safari's search intro, and the app's own menu or sheet, with a tap on its scrim where no item is. It doesn't close the keyboard there: iOS can't hide it with a key.
 
 ```sh
 loupe dismiss [options]
@@ -884,7 +884,7 @@ Its result also has these [shared fields](#shared-result-fields): `unit`, `point
 
 Tap one point of the screen, or the element with a text, label, hint or id.
 
-The hint is the placeholder of an empty field, as on a web page.
+The hint is the placeholder of an empty field, as on a web page. On an iOS simulator, an alert of iOS over the app, such as the question for a permission, takes the tap: name one of its buttons, for example with `--label "Allow While Using App"`.
 
 ```sh
 loupe tap [x] [y] [options]
@@ -966,7 +966,7 @@ Its result also has these [shared fields](#shared-result-fields): `waited`.
 
 Type text into the field that has the focus.
 
-On an iOS simulator, loupe reads the field after it types. It gives `timeout` when no text reached the field, and a warning when only a part of it did.
+On an iOS simulator, loupe reads the field after it types. It gives `timeout` when no text reached the field, and a warning when only a part of it did. The passcode sheet of iOS over the app takes the text.
 
 ```sh
 loupe type <text> [options]
@@ -1011,7 +1011,7 @@ Its result:
 | Field | Description |
 | --- | --- |
 | `app?: string` | The package of the window in the tree, or the bundle id of the app on iOS. |
-| `nodes?: object[]` | The tree of the window in front. A system sheet, for example the share sheet, takes the place of the app below it. On iOS, the windows of the app: an alert and the share sheet are in them. Left out with fileOnly. |
+| `nodes?: object[]` | The tree of the window in front. A system sheet, for example the share sheet, takes the place of the app below it. On iOS, the windows of the app: an alert of the app and the share sheet are in them, and an alert of iOS itself, such as the question for a permission, is in warnings. Left out with fileOnly. |
 | `nodeCount?: number` | How many nodes the tree in the file has. Given only with fileOnly. |
 | `probe?: object` | The report of the app's \<LoupeProbe />, when the screen shows one. The probe's own node isn't in nodes. Left out with fileOnly. |
 | `probeFrame?: object` | The frame of the probe's own node, in dp (pt on iOS). The probe sits at the top-left of the view that holds it: on a web page, at the page's top-left. Left out when the screen shows no probe. |

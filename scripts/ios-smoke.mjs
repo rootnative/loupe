@@ -1510,15 +1510,66 @@ const { udid, runtime } = iosSimulator({
 
 let record
 /**
+ * A yes to the question of iOS for the location, on the page of
+ * `checkPermissionAlert`. The alert isn't in Safari's tree, so `ui` must name
+ * it in a warning. A swipe through Safari would refuse the permission, so it
+ * must fail. Then Safari asks for the site in an alert of its own. A position
+ * that doesn't come (code 2 or 3) also proves the permission; code 1 is a
+ * refusal.
+ */
+async function checkPermissionYes(url) {
+  const inSafari = (...args) =>
+    loupe(...args, '--device', udid, '--app', SAFARI)
+  const position = ['simctl', 'location', udid, 'set', '37.33,-122.03']
+  spawnSync('xcrun', position, { timeout: 60_000 })
+  inSafari('open-url', url)
+  let warning
+  for (let attempt = 0; attempt < 10 && !warning; attempt += 1) {
+    const { data } = inSafari('ui')
+    warning = data?.warnings?.find((line) => /alert of iOS/.test(line))
+    if (!warning) await sleep(2000)
+  }
+  const swiped = inSafari('swipe', '200', '600', '200', '400')
+  const allowed = inSafari('tap', '--label', 'Allow While Using App')
+  const tries = []
+  let answer
+  for (let attempt = 0; attempt < 10 && !answer; attempt += 1) {
+    const { data } = inSafari('ui')
+    const nodes = flat(data?.nodes ?? [])
+    answer = nodes.find((node) =>
+      /^(allowed|refused \d)$/.test(node.text ?? ''),
+    )
+    if (answer) break
+    if (nodes.some(({ type }) => type === 'alert')) {
+      const site = inSafari('tap', '--label', 'Allow')
+      tries.push(site.ok ? 'tapped Allow' : site.error.code)
+    } else tries.push('no alert')
+    await sleep(1000)
+  }
+  const passed =
+    warning !== undefined &&
+    swiped.error?.code === 'app_not_in_front' &&
+    allowed.ok &&
+    answer !== undefined &&
+    answer.text !== 'refused 1'
+  if (!passed) keepScreen('permission-alert-yes.png')
+  checkGate(
+    'tap answers yes to the permission alert of iOS, and a swipe under it moves nothing',
+    passed,
+    `ui: ${warning ?? 'no warning'}; swipe ${swiped.ok ? 'ran' : swiped.error.code}; tap ${allowed.ok ? 'ran' : JSON.stringify(allowed.error)}; ${tries.join(', ')}; the page says ${answer?.text ?? 'nothing'}`,
+  )
+}
+
+/**
  * `dismiss` of an iOS permission alert: a page on this Mac asks for
  * the location as it loads, so iOS asks whether Safari may use it. That
  * alert can come on Springboard or in Safari; `dismiss` must close it with
- * a button that refuses, then find nothing open. A gate: no run has shown
- * this alert yet, so each read stays in the output to learn from.
+ * a button that refuses, then find nothing open. A gate: each read stays in
+ * the output to learn from. Before it, `checkPermissionYes` on the same page.
  */
 async function checkPermissionAlert() {
   const page =
-    '<!doctype html><meta name="viewport" content="width=device-width"><title>location</title><p id="state">asking</p><script>navigator.geolocation.getCurrentPosition(() => { document.getElementById("state").textContent = "allowed" }, () => { document.getElementById("state").textContent = "refused" })</script>'
+    '<!doctype html><meta name="viewport" content="width=device-width"><title>location</title><p id="state">asking</p><script>navigator.geolocation.getCurrentPosition(() => { document.getElementById("state").textContent = "allowed" }, (error) => { document.getElementById("state").textContent = "refused " + error.code })</script>'
   const server = createServer((request, response) => {
     response.writeHead(200, { 'content-type': 'text/html' })
     response.end(page)
@@ -1527,7 +1578,10 @@ async function checkPermissionAlert() {
   const { port } = server.address()
   try {
     // So that iOS asks again, as on a new simulator.
-    spawnSync('xcrun', ['simctl', 'privacy', udid, 'reset', 'location', SAFARI])
+    const askAgain = ['simctl', 'privacy', udid, 'reset', 'location', SAFARI]
+    spawnSync('xcrun', askAgain)
+    await checkPermissionYes(`http://localhost:${port}/yes`)
+    spawnSync('xcrun', askAgain)
     const opened = loupe(
       'open-url',
       `http://localhost:${port}/`,
@@ -1536,9 +1590,7 @@ async function checkPermissionAlert() {
       '--app',
       SAFARI,
     )
-    // `ui` reads Springboard only while the home screen shows, so the
-    // smoke asks `dismiss`, which reads Springboard's alerts itself. In run
-    // 47521755049 the first `dismiss` gave `timeout` (the alert still
+    // In run 47521755049 the first `dismiss` gave `timeout` (the alert still
     // showed 5 s after the tap on Don't Allow), and the second closed it.
     const tries = []
     let closed

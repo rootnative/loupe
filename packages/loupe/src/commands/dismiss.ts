@@ -22,7 +22,7 @@ import { selectDevice } from '../drivers/select'
 const layerSchema = z
   .enum(LAYERS)
   .describe(
-    `keyboard. stylus-sheet: the "Try out your stylus" sheet of Gboard's stylus mode, which a stylus touch starts (on an emulator, loupe's double-tap, drag and pinch are one). app-dialog: a dialog or a modal of the app; on iOS also Safari's search intro. app-overlay: a menu, a sheet or a dialog that the app draws in its own window, found by its scrim or outside-press region: a node over the whole screen with a label and a touch. share-sheet: the system share sheet. permission-dialog: Android doesn't count Back as a denial, and the app's request can stay with no answer. notification-shade: also with the quick settings open. not-responding: an "isn't responding" dialog, of any app. system-alert (iOS): an alert of iOS over the app, for example the "Open in …?" of a link or a permission; loupe closes it with Cancel, Close, Not Now or Don’t Allow, so a permission alert gets a no.`,
+    `keyboard. stylus-sheet: the "Try out your stylus" sheet of Gboard's stylus mode, which a stylus touch starts (on an emulator, loupe's double-tap, drag and pinch are one). app-dialog: a dialog or a modal of the app; on iOS also Safari's search intro. app-overlay: a menu, a sheet or a dialog that the app draws in its own window, found by its scrim or outside-press region: a node over the whole screen with a label and a touch. share-sheet: the system share sheet. permission-dialog: Android doesn't count Back as a denial, and the app's request can stay with no answer. notification-shade: also with the quick settings open. not-responding: an "isn't responding" dialog, of any app. system-alert (iOS): an alert of iOS over the app, for example the "Open in …?" of a link or a permission; loupe closes it with Cancel, Close, Not Now or Don’t Allow, so a permission alert gets a no. passcode-sheet (iOS): the sheet that asks for the passcode for an app; the app gets a cancel.`,
   )
 
 const closedSchema = z.object({
@@ -36,7 +36,7 @@ const closedSchema = z.object({
   way: z
     .enum(DISMISS_WAYS)
     .describe(
-      `back: the Back key. escape: the Escape key, for the keyboard in Gboard's stylus mode, where Back also reaches the app. tap-cancel: a tap on Cancel in the stylus sheet. collapse: the status bar collapse, which closes the shade and the quick settings in one step. tap-wait: a tap on Wait in an "isn't responding" dialog, so the app gets more time. tap-close: a tap on Close app there, on an emulator, when the dialog shows again after a tap on Wait. tap-button (iOS): a tap on the button that closes an alert or the share sheet, named in label. tap-outside (iOS): a tap above the share sheet.`,
+      `back: the Back key. escape: the Escape key, for the keyboard in Gboard's stylus mode, where Back also reaches the app. tap-cancel: a tap on Cancel in the stylus sheet. collapse: the status bar collapse, which closes the shade and the quick settings in one step. tap-wait: a tap on Wait in an "isn't responding" dialog, so the app gets more time. tap-close: a tap on Close app there, on an emulator, when the dialog shows again after a tap on Wait. tap-button (iOS): a tap on the button that closes an alert or the share sheet, named in label. tap-outside (iOS): a tap above the share sheet. cancel-key (iOS): the cancel key of the passcode sheet's keyboard, after loupe empties the field.`,
     ),
   ms: z
     .number()
@@ -68,7 +68,7 @@ export const dismissCommand = defineCommand({
   summary:
     "Close the top layer over the app: the keyboard, a dialog, the app's own menu or sheet, a system sheet or the notification shade. With --all, each layer",
   details:
-    "On Android, it taps Wait in an \"isn't responding\" dialog. When the dialog of the same process shows again within 10 minutes, it taps Close app, but only on an emulator, and never for the app under test. Give `app`: without it, only System UI gets that tap. The CLI knows an earlier tap only in the same call, so use `--all` there. On an iOS simulator, it closes an alert of iOS or of the app, the share sheet, Safari's search intro, and the app's own menu or sheet, with a tap on its scrim where no item is. It doesn't close the keyboard there: iOS can't hide it with a key.",
+    "On Android, it taps Wait in an \"isn't responding\" dialog. When the dialog of the same process shows again within 10 minutes, it taps Close app, but only on an emulator, and never for the app under test. Give `app`: without it, only System UI gets that tap. The CLI knows an earlier tap only in the same call, so use `--all` there. On an iOS simulator, it closes an alert of iOS or of the app, the passcode sheet of iOS, the share sheet, Safari's search intro, and the app's own menu or sheet, with a tap on its scrim where no item is. It doesn't close the keyboard there: iOS can't hide it with a key.",
   input: z.object({
     all: z
       .boolean()

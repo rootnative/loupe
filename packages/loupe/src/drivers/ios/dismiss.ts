@@ -23,8 +23,10 @@ import {
 } from '../../core/units'
 import { type IosTarget } from '../select'
 import { SPRINGBOARD } from './display'
+import { focusValue } from './keys'
 import { EVENT_TIMEOUT_MS, type RunnerClient } from './runner-client'
-import { iosTreeOf, readIosUi } from './ui'
+import { buttonsOf, readSystemCover } from './system-cover'
+import { readIosUi } from './ui'
 
 /**
  * The labels of a button that closes an alert and answers nothing that
@@ -45,8 +47,11 @@ interface Found {
   layer: Layer
   /** Tells one layer from the next of the same kind: two alerts in a row. */
   key: string
-  /** The tap that closes it; none when loupe can't choose one. */
-  close?: { app: string; point: Point; way: DismissWay; label?: string }
+  /**
+   * The tap that closes it, or the cancel key of its keyboard when there's no
+   * `point`; none when loupe can't choose one.
+   */
+  close?: { app: string; way: DismissWay; point?: Point; label?: string }
   /** Why loupe stops at this layer. */
   warning?: string
 }
@@ -73,9 +78,7 @@ function closerOf(buttons: readonly UiNode[]): UiNode | undefined {
 
 function alertLayer(layer: Layer, alert: UiNode, app: string): Found {
   const key = `${layer}:${alert.label ?? ''}`
-  const buttons = flat([alert]).filter(
-    (node) => node.type === 'button' && node.label && hasSize(node),
-  )
+  const buttons = buttonsOf(alert)
   const button = closerOf(buttons)
   if (button) {
     return {
@@ -372,22 +375,38 @@ function searchIntroLayer(
   }
 }
 
+const PASSCODE_LAYER: Found = {
+  layer: 'passcode-sheet',
+  key: 'passcode-sheet',
+  close: { app: SPRINGBOARD, way: 'cancel-key' },
+}
+
 /**
- * The top layer over `app`, from the top: an alert of iOS on Springboard,
- * an alert of the app, the share sheet, Safari's search intro (an
- * `app-dialog`), the keyboard, the app's own overlay. Undefined when none
- * shows. Reading the app's tree checks that the app is in front.
+ * The keys that cancel the passcode sheet. Its keyboard has a cancel key while
+ * the field is empty, and enter presses it. That key isn't in the tree (iOS
+ * 18.6).
+ */
+async function cancelKeys(runner: RunnerClient, app: string): Promise<string> {
+  const field = await focusValue(runner, app)
+  return `${'\b'.repeat([...(field?.value ?? '')].length)}\n`
+}
+
+/**
+ * The top layer over `app`, from the top: an alert or the passcode sheet of
+ * iOS on Springboard, an alert of the app, the share sheet, Safari's search
+ * intro (an `app-dialog`), the keyboard, the app's own overlay. Undefined when
+ * none shows. Reading the app's tree checks that the app is in front.
  */
 async function topLayer(
   runner: RunnerClient,
   target: IosTarget,
   app: string,
 ): Promise<Found | undefined> {
-  const { tree } = await runner.request({ cmd: 'tree', app: SPRINGBOARD })
-  const system = flat(iosTreeOf(tree, target).nodes).find(
-    (node) => node.type === 'alert' && hasSize(node),
-  )
-  if (system) return alertLayer('system-alert', system, SPRINGBOARD)
+  const cover = await readSystemCover(runner, target)
+  if (cover?.kind === 'alert') {
+    return alertLayer('system-alert', cover.node, SPRINGBOARD)
+  }
+  if (cover) return PASSCODE_LAYER
 
   const ui = await readIosUi(runner, target, app)
   const nodes = flat(ui.nodes)
@@ -439,7 +458,13 @@ export async function dismissIos(
     const { close } = found
     const start = Date.now()
     await runner.request(
-      { cmd: 'tap', app: close.app, ...close.point },
+      close.point
+        ? { cmd: 'tap', app: close.app, ...close.point }
+        : {
+            cmd: 'type',
+            app: close.app,
+            text: await cancelKeys(runner, close.app),
+          },
       { timeout: EVENT_TIMEOUT_MS },
     )
     for (;;) {

@@ -17,6 +17,7 @@ import { type IosTarget } from '../select'
 import { requireIosApp } from './display'
 import { withRunner } from './runner'
 import { type RunnerClient } from './runner-client'
+import { requireNoCover } from './system-cover'
 import { dragIos, swipeIos } from './touch'
 import { readIosUi } from './ui'
 
@@ -150,7 +151,8 @@ export function scrollToIos(
   options: ScrollOptions,
 ): Promise<ScrollTo> {
   const inFront = requireIosApp(target, app)
-  return withRunner(context, target, (runner) =>
-    scrollToIosWith(runner, target, inFront, selector, options),
-  )
+  return withRunner(context, target, async (runner) => {
+    await requireNoCover(runner, target, inFront, 'a scroll moves nothing')
+    return scrollToIosWith(runner, target, inFront, selector, options)
+  })
 }

@@ -74,6 +74,30 @@ iOS gives loupe no safe area, so loupe reads it from the
   language. To check such a part in RTL, set an RTL language on the
   simulator. Then the two English names above stop working.
 
+## Alerts and the passcode sheet of iOS
+
+iOS shows some questions itself, over the app: a permission alert, such as
+the one for the location, and the passcode sheet of an app that asks for Face
+ID or the passcode. They aren't in the tree of the app. loupe finds them:
+
+- `ui` names the alert and its buttons in `warnings`.
+- `tap`, `double-tap` and `hold` touch only the alert or the sheet while it
+  shows. To give a permission, tap the button by its label, for example
+  `loupe tap --label "Allow While Using App"`. A touch beside it, or a name
+  that isn't in it, gives `app_not_in_front` with the buttons.
+- `swipe`, `drag` and `scroll-to` give `app_not_in_front`, and so do `type`
+  and `key` with an alert that has no field.
+- On the passcode sheet, `type` and `key enter` go to its field. A simulator
+  with no passcode takes any text.
+- `dismiss` closes both. A permission then gets a no, and the app that asked
+  for the passcode gets a cancel.
+- In landscape, loupe can't place a touch on them. Run
+  `loupe rotate portrait` first.
+
+A website can ask a second time: after the alert of iOS, Safari shows its own
+for the site. That one is in the tree of Safari, so `tap` finds it as any
+button.
+
 ## Known limits
 
 - `pinch` and `drag --shot` give `unsupported`. `drag` with no `--shot`
@@ -86,9 +110,9 @@ iOS gives loupe no safe area, so loupe reads it from the
 - iOS can cover a password field with its own strong password after the
   first character. The field then takes no more text, and `type` gives the
   same warning.
-- `dismiss` closes an alert of iOS or of the app, the share sheet, Safari's
-  search intro, and the app's own menu or sheet. It doesn't close the
-  keyboard: iOS can't hide it with a key.
+- `dismiss` closes an alert of iOS or of the app, the passcode sheet, the
+  share sheet, Safari's search intro, and the app's own menu or sheet. It
+  doesn't close the keyboard: iOS can't hide it with a key.
 - In the icon view of the file picker, only the icon of a file takes a tap,
   not its name. So a `tap` by name goes to the icon there. A `tap` by point
   goes where you send it.

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { LoupeError } from '../../core/errors'
+import { locationAlert, passcodeSheet } from '../../testing/ios-cover'
 import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
 import { pressIos, requireIosKey, typeIos } from './keys'
-import { type RunnerClient } from './runner-client'
+import { type RunnerClient, type RunnerRequest } from './runner-client'
 
 const TARGET: IosTarget = {
   udid: 'AAAAAAAA-0000-4000-8000-000000000001',
@@ -11,6 +12,7 @@ const TARGET: IosTarget = {
   os: 'iOS 18.6',
 }
 const SAFARI = 'com.apple.mobilesafari'
+const SPRINGBOARD = 'com.apple.springboard'
 
 const DISPLAY = {
   orientation: 'portrait',
@@ -28,7 +30,8 @@ describe('typeIos', () => {
     })
     expect(requests).toEqual([
       { cmd: 'display', app: SAFARI },
-      { cmd: 'display', app: 'com.apple.springboard' },
+      { cmd: 'display', app: SPRINGBOARD },
+      { cmd: 'tree', app: SPRINGBOARD },
       { cmd: 'focus', app: SAFARI },
       { cmd: 'type', app: SAFARI, text: 'h' },
       { cmd: 'type', app: SAFARI, text: 'éllo 👋' },
@@ -66,6 +69,7 @@ describe('typeIos', () => {
     expect(requests.map(({ cmd }) => cmd)).toEqual([
       'display',
       'display',
+      'tree',
       'focus',
       'type',
       'type',
@@ -243,6 +247,75 @@ describe('typeIos', () => {
       typeIos(runner, TARGET, SAFARI, 'hello'),
     ).rejects.toMatchObject({ code: 'app_not_in_front' })
     expect(requests.map(({ cmd }) => cmd)).toEqual(['display'])
+  })
+})
+
+describe('typeIos and pressIos under a cover of iOS', () => {
+  const typed = (requests: readonly RunnerRequest[]) =>
+    requests.filter(({ cmd }) => cmd === 'type')
+
+  it('gives the text and enter to the passcode sheet, through Springboard', async () => {
+    const { runner, requests } = fakeRunner({
+      display: DISPLAY,
+      [`tree ${SPRINGBOARD}`]: { tree: passcodeSheet() },
+      // A field of the app under the sheet says that it has the focus too.
+      [`focus ${SAFARI}`]: { focus: true, value: 'x' },
+      [`focus ${SPRINGBOARD}`]: [
+        { focus: true, value: '' },
+        { focus: true, value: '••••' },
+      ],
+    })
+
+    expect(await typeIos(runner, TARGET, SAFARI, '1234')).toEqual({
+      characters: 4,
+    })
+    await pressIos(runner, TARGET, SAFARI, 'enter')
+
+    expect(typed(requests)).toEqual([
+      { cmd: 'type', app: SPRINGBOARD, text: '1' },
+      { cmd: 'type', app: SPRINGBOARD, text: '234' },
+      { cmd: 'type', app: SPRINGBOARD, text: '\n' },
+    ])
+    expect(requests).not.toContainEqual({ cmd: 'focus', app: SAFARI })
+  })
+
+  it.each([
+    [
+      'type',
+      (runner: RunnerClient) => typeIos(runner, TARGET, SAFARI, 'hello'),
+    ],
+    [
+      'key',
+      (runner: RunnerClient) => pressIos(runner, TARGET, SAFARI, 'enter'),
+    ],
+  ])(
+    '%s sends nothing while an alert with no field covers the app',
+    async (_, send) => {
+      const { runner, requests } = fakeRunner({
+        display: DISPLAY,
+        [`tree ${SPRINGBOARD}`]: { tree: locationAlert() },
+        [`focus ${SAFARI}`]: { focus: true, value: '' },
+        [`focus ${SPRINGBOARD}`]: { focus: false },
+      })
+
+      await expect(send(runner)).rejects.toMatchObject({
+        code: 'app_not_in_front',
+        message: expect.stringContaining(
+          'so a key reaches no field of the app. Answer it with a tap on one of its buttons by the label',
+        ),
+      })
+      expect(typed(requests)).toEqual([])
+    },
+  )
+
+  it('presses home also while an alert covers the app', async () => {
+    const { runner, requests } = fakeRunner({
+      display: DISPLAY,
+      [`tree ${SPRINGBOARD}`]: { tree: locationAlert() },
+    })
+
+    await pressIos(runner, TARGET, SAFARI, 'home')
+    expect(requests.at(-1)).toEqual({ cmd: 'home' })
   })
 })
 

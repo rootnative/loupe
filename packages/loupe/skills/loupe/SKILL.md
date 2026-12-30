@@ -88,7 +88,13 @@ it again. Images and `ui` trees cost the most.
    closes the app's own menu or sheet with a tap on its scrim where no item
    is, and stops at the keyboard. loupe reads these labels in English: on
    a simulator in another language, `dismiss` closes no alert, so tell the
-   user. It finds the scroll bars by their English name, or else by their
+   user. An alert of iOS itself, such as the question for a permission,
+   isn't in the `ui` tree: `ui` names it and its buttons in `warnings`. To
+   say yes, `tap` its button by `label`, for example "Allow While Using
+   App". Until it's gone, a touch elsewhere gives `app_not_in_front`. The
+   passcode sheet of iOS takes `type`, then `key` `enter`: a simulator with
+   no passcode takes any text. In landscape, `rotate` to `portrait` before
+   you tap an alert of iOS. It finds the scroll bars by their English name, or else by their
    shape and place, so a rule doesn't report one in another language.
    On iOS, a `drag` of a text selection handle doesn't put the handle
    where the touch ends. iOS leaves out about the first 24 pt of a

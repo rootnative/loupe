@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { type TouchTarget } from '../../core/element'
 import { recordedIosText } from '../../testing/fixtures'
+import { locationAlert, passcodeSheet } from '../../testing/ios-cover'
 import { fakeRunner } from '../../testing/ios-runner'
 import { type IosTarget } from '../select'
 import {
@@ -19,6 +21,7 @@ const TARGET: IosTarget = {
 }
 const EXPO_GO = 'host.exp.Exponent'
 const SAFARI = 'com.apple.mobilesafari'
+const SPRINGBOARD = 'com.apple.springboard'
 
 const display = (orientation: string, width: number, height: number) => ({
   orientation,
@@ -239,6 +242,109 @@ describe('touchAndWaitIos', () => {
       code: 'timeout',
       message: expect.not.stringMatching(SAME),
     })
+  })
+})
+
+describe('touchAndWaitIos under a cover of iOS', () => {
+  const tapUnder = async (
+    cover: object,
+    touchTarget: TouchTarget,
+    { app = SAFARI, screen = PORTRAIT }: { app?: string; screen?: object } = {},
+  ) => {
+    const { runner, requests } = fakeRunner({
+      display: { ...screen, home: app === SPRINGBOARD },
+      tree: { tree: recordedTree() },
+      [`tree ${SPRINGBOARD}`]: { tree: cover },
+    })
+    const result = await touchAndWaitIos(
+      runner,
+      TARGET,
+      app,
+      touchTarget,
+      {},
+      'tap',
+      (client, inFront, point, through) =>
+        tapIos(client, TARGET, inFront, point, through),
+    ).catch((error: unknown) => error)
+    return { result, taps: requests.filter(({ cmd }) => cmd === 'tap') }
+  }
+  const label = (value: string): TouchTarget => ({
+    selector: { by: 'label', value },
+  })
+
+  it('taps a button of the alert by its label, through Springboard', async () => {
+    const { result, taps } = await tapUnder(
+      locationAlert(),
+      label('Allow While Using App'),
+    )
+
+    expect(result).toMatchObject({
+      points: [{ x: 201, y: 515 }],
+      element: { type: 'button', label: 'Allow While Using App' },
+    })
+    expect(taps).toEqual([{ cmd: 'tap', app: SPRINGBOARD, x: 201, y: 515 }])
+  })
+
+  it('taps a point of the alert through Springboard', async () => {
+    const { taps } = await tapUnder(locationAlert(), {
+      point: { x: 201, y: 470 },
+    })
+
+    expect(taps).toEqual([{ cmd: 'tap', app: SPRINGBOARD, x: 201, y: 470 }])
+  })
+
+  it('taps the field of the passcode sheet through Springboard', async () => {
+    const { taps } = await tapUnder(passcodeSheet(), label('Passcode field'))
+
+    expect(taps).toEqual([{ cmd: 'tap', app: SPRINGBOARD, x: 201, y: 260 }])
+  })
+
+  it.each([
+    [
+      'an element of the app under it',
+      { selector: { by: 'text', value: 'Centred title' } } as TouchTarget,
+      'so loupe looked only there for the text "Centred title", and didn\'t find it. Answer it with a tap on one of its buttons by the label',
+    ],
+    [
+      'a point beside it',
+      { point: { x: 30, y: 700 } },
+      'so a touch at (30, 700) beside it reaches nothing.',
+    ],
+  ])('refuses %s, and names the buttons', async (_, touchTarget, words) => {
+    const { result, taps } = await tapUnder(locationAlert(), touchTarget)
+
+    expect(result).toMatchObject({
+      code: 'app_not_in_front',
+      message: expect.stringContaining(
+        'with the buttons "Allow Once", "Allow While Using App", "Don’t Allow"',
+      ),
+    })
+    expect(result).toMatchObject({ message: expect.stringContaining(words) })
+    expect(taps).toEqual([])
+  })
+
+  it('refuses each touch in landscape, and points to rotate', async () => {
+    const { result, taps } = await tapUnder(
+      locationAlert(),
+      label('Allow Once'),
+      { screen: display('landscapeLeft', 874, 402) },
+    )
+
+    expect(result).toMatchObject({
+      code: 'app_not_in_front',
+      message: expect.stringContaining('run loupe rotate portrait first'),
+    })
+    expect(taps).toEqual([])
+  })
+
+  it('touches the home screen as before, with no look for a cover', async () => {
+    const { taps } = await tapUnder(
+      locationAlert(),
+      { point: { x: 10, y: 10 } },
+      { app: SPRINGBOARD },
+    )
+
+    expect(taps).toEqual([{ cmd: 'tap', app: SPRINGBOARD, x: 10, y: 10 }])
   })
 })
 

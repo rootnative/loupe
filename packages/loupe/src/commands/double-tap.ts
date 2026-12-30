@@ -70,7 +70,8 @@ export const doubleTapCommand = defineCommand({
       touchTarget,
       waitInput,
       'double-tap',
-      (runner, inFront, point) => doubleTapIos(runner, target, inFront, point),
+      (runner, inFront, point, through) =>
+        doubleTapIos(runner, target, inFront, point, through),
     )
   },
   format: (touch) =>

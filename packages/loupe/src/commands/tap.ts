@@ -23,7 +23,8 @@ export const tapCommand = defineCommand({
   name: 'tap',
   summary:
     'Tap one point of the screen, or the element with a text, label, hint or id',
-  details: 'The hint is the placeholder of an empty field, as on a web page.',
+  details:
+    'The hint is the placeholder of an empty field, as on a web page. On an iOS simulator, an alert of iOS over the app, such as the question for a permission, takes the tap: name one of its buttons, for example with `--label "Allow While Using App"`.',
   input: z.object({
     x: coordinateField('x').optional(),
     y: coordinateField('y').optional(),
@@ -70,7 +71,8 @@ export const tapCommand = defineCommand({
       touchTarget,
       waitInput,
       'tap',
-      (runner, inFront, point) => tapIos(runner, target, inFront, point),
+      (runner, inFront, point, through) =>
+        tapIos(runner, target, inFront, point, through),
     )
   },
   format: (touch) =>

@@ -5,7 +5,8 @@
  * permission dialog, the notification shade (also with the quick settings
  * open), and an "isn't responding" dialog. On iOS, `system-alert`: an alert
  * of iOS itself over the app, for example the "Open in …?" of a link or a
- * permission; Safari's search intro is an `app-dialog` of Safari.
+ * permission; `passcode-sheet`: the sheet of iOS that asks for the passcode
+ * for an app; Safari's search intro is an `app-dialog` of Safari.
  */
 export const LAYERS = [
   'keyboard',
@@ -17,6 +18,7 @@ export const LAYERS = [
   'notification-shade',
   'not-responding',
   'system-alert',
+  'passcode-sheet',
 ] as const
 
 export type Layer = (typeof LAYERS)[number]
@@ -33,7 +35,7 @@ export type Layer = (typeof LAYERS)[number]
  * iOS, `tap-button`: a tap on the button that closes an alert or a sheet
  * (its label is in `label`), and `tap-outside`: a tap above a sheet, beside
  * a popover, or on the scrim of the app's own overlay where no other element
- * is.
+ * is. `cancel-key`: the cancel key of the passcode sheet's keyboard.
  */
 export const DISMISS_WAYS = [
   'back',
@@ -44,6 +46,7 @@ export const DISMISS_WAYS = [
   'tap-close',
   'tap-button',
   'tap-outside',
+  'cancel-key',
 ] as const
 
 export type DismissWay = (typeof DISMISS_WAYS)[number]
@@ -96,6 +99,7 @@ export const LAYER_NAMES: Record<Layer, string> = {
   'notification-shade': 'the notification shade',
   'not-responding': `the "isn't responding" dialog`,
   'system-alert': 'the alert of iOS',
+  'passcode-sheet': 'the passcode sheet of iOS',
 }
 
 export const WAY_NAMES: Record<DismissWay, string> = {
@@ -107,6 +111,7 @@ export const WAY_NAMES: Record<DismissWay, string> = {
   'tap-close': 'with a tap on Close app',
   'tap-button': 'with a tap on its button',
   'tap-outside': 'with a tap above it',
+  'cancel-key': 'with the cancel key of its keyboard',
 }
 
 /** For a person, with no capital: `the share sheet`. */

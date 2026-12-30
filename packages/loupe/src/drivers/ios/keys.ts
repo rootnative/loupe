@@ -2,8 +2,9 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { LoupeError } from '../../core/errors'
 import { type KeyName } from '../../core/keys'
 import { type IosTarget } from '../select'
-import { readIosDisplay } from './display'
+import { readIosDisplay, SPRINGBOARD } from './display'
 import { EVENT_TIMEOUT_MS, type RunnerClient } from './runner-client'
+import { coveredError, readSystemCover } from './system-cover'
 
 /** The keys of the iPhone keyboard, as the characters XCUITest types. */
 const TYPED: Partial<Record<KeyName, string>> = {
@@ -97,6 +98,30 @@ export async function focusValue(
   return { value: typeof answer.value === 'string' ? answer.value : null }
 }
 
+/** The app that XCUITest gives the keys to, and its field when loupe read it. */
+interface KeyOwner {
+  owner: string
+  field?: { value: string | null }
+}
+
+/**
+ * Springboard takes the keys while the passcode sheet of iOS, or an alert of
+ * iOS with a field, covers `app`: also when a field of the app under it says
+ * that it has the focus (iOS 18.6). An alert with no field takes none.
+ */
+async function keyOwnerOf(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+): Promise<KeyOwner> {
+  if (app === SPRINGBOARD) return { owner: app }
+  const cover = await readSystemCover(runner, target)
+  if (!cover) return { owner: app }
+  const field = await focusValue(runner, SPRINGBOARD)
+  if (field) return { owner: SPRINGBOARD, field }
+  throw coveredError(cover, app, 'a key reaches no field of the app')
+}
+
 /**
  * The first character of `text` as a person sees it, and the rest. One emoji
  * can be several code points.
@@ -147,13 +172,14 @@ async function untilTyped(
   runner: RunnerClient,
   target: IosTarget,
   app: string,
+  owner: string,
   before: string,
   text: string,
 ): Promise<string | undefined> {
   const characters = [...text].length
   const end = Date.now() + TYPED_READ_MS
   for (;;) {
-    const after = (await focusValue(runner, app))?.value
+    const after = (await focusValue(runner, owner))?.value
     if (after == null) return undefined
     if (after !== before && holds(after, before, text)) return undefined
     if (Date.now() >= end) {
@@ -200,13 +226,21 @@ export async function typeIos(
 ): Promise<{ characters: number; warnings?: string[] }> {
   await readIosDisplay(runner, target, app)
   const characters = [...text].length
-  const before = await focusValue(runner, app)
+  const { owner, field } = await keyOwnerOf(runner, target, app)
+  const before = field ?? (await focusValue(runner, owner))
   const [first, rest] = firstAndRest(text)
-  await typeChars(runner, target, app, first)
-  if (rest) await typeChars(runner, target, app, rest, true)
+  await typeChars(runner, target, owner, first)
+  if (rest) await typeChars(runner, target, owner, rest, true)
   // A field that gives no value can't show whether the text came.
   if (before?.value == null) return { characters }
-  const warning = await untilTyped(runner, target, app, before.value, text)
+  const warning = await untilTyped(
+    runner,
+    target,
+    app,
+    owner,
+    before.value,
+    text,
+  )
   return warning ? { characters, warnings: [warning] } : { characters }
 }
 
@@ -220,7 +254,11 @@ export async function pressIos(
   requireIosKey(target, key)
   await readIosDisplay(runner, target, app)
   const typed = TYPED[key]
-  if (typed === undefined) await runner.request({ cmd: 'home' })
-  else await typeChars(runner, target, app, typed)
+  if (typed === undefined) {
+    await runner.request({ cmd: 'home' })
+    return { key }
+  }
+  const { owner } = await keyOwnerOf(runner, target, app)
+  await typeChars(runner, target, owner, typed)
   return { key }
 }

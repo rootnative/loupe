@@ -14,7 +14,7 @@ export const typeCommand = defineCommand({
   name: 'type',
   summary: 'Type text into the field that has the focus',
   details:
-    'On an iOS simulator, loupe reads the field after it types. It gives `timeout` when no text reached the field, and a warning when only a part of it did.',
+    'On an iOS simulator, loupe reads the field after it types. It gives `timeout` when no text reached the field, and a warning when only a part of it did. The passcode sheet of iOS over the app takes the text.',
   input: z.object({
     text: z
       .string()

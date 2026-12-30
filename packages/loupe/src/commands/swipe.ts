@@ -12,6 +12,7 @@ import { swipeAndroid } from '../drivers/android/touch'
 import { waitAfterAction } from '../drivers/android/wait'
 import { requireIosApp } from '../drivers/ios/display'
 import { withRunner } from '../drivers/ios/runner'
+import { requireNoCover } from '../drivers/ios/system-cover'
 import { swipeIos } from '../drivers/ios/touch'
 import { waitAfterActionIos } from '../drivers/ios/wait'
 import { selectDevice } from '../drivers/select'
@@ -48,6 +49,7 @@ export const swipeCommand = defineCommand({
     const { target } = selected
     const inFront = requireIosApp(target, app)
     return withRunner(context, target, async (runner) => {
+      await requireNoCover(runner, target, inFront, 'a swipe moves nothing')
       const touch = await swipeIos(runner, target, inFront, from, to, duration)
       const waited = await waitAfterActionIos(
         runner,

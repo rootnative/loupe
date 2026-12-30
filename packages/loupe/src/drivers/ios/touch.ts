@@ -1,18 +1,20 @@
 import { type CommandContext } from '../../core/context'
 import {
   type Aim,
+  describeSelector,
   type Element,
   findAboveKeyboard,
   screenAboveKeyboard,
   type TouchTarget,
 } from '../../core/element'
+import { LoupeError } from '../../core/errors'
 import { likelyCovers } from '../../core/pinned'
-import { pixelsOnScreen, type Touch } from '../../core/touch'
-import { type Point } from '../../core/units'
+import { describePoint, pixelsOnScreen, type Touch } from '../../core/touch'
+import { containsRect, type Point } from '../../core/units'
 import { type WaitInput, type Waited } from '../../core/wait'
 import { aimOnPage, selectorNodes } from '../../core/web'
 import { type IosTarget } from '../select'
-import { readIosDisplay, requireIosApp } from './display'
+import { readIosDisplay, requireIosApp, SPRINGBOARD } from './display'
 import { aimAtFileIcon } from './file-grid'
 import { withKeyboardWarningIos } from './keyboard'
 import { withRunner } from './runner'
@@ -21,6 +23,7 @@ import {
   type RunnerClient,
   type RunnerRequest,
 } from './runner-client'
+import { coveredError, readSystemCover, type SystemCover } from './system-cover'
 import { readIosUi } from './ui'
 import { screenBeforeActionIos, waitAfterActionIos } from './wait'
 
@@ -53,11 +56,63 @@ export async function aimIos(
 }
 
 /**
+ * The point to touch while an alert or the passcode sheet of iOS covers the
+ * app: only a point of the cover, or an element in it. A touch beside it
+ * reaches nothing.
+ */
+async function aimOnCover(
+  runner: RunnerClient,
+  target: IosTarget,
+  app: string,
+  cover: SystemCover,
+  { point, selector }: TouchTarget,
+): Promise<Aim> {
+  const { size } = await readIosDisplay(runner, target, app)
+  if (size.width > size.height) {
+    // Springboard keeps its own frame in portrait there (iOS 18.6), so a point
+    // of its tree can lie elsewhere on the screen.
+    throw coveredError(
+      cover,
+      app,
+      'a touch must go to it, and loupe can place that touch only in portrait: run loupe rotate portrait first',
+    )
+  }
+  if (point) {
+    if (containsRect(cover.node.frame, { ...point, width: 0, height: 0 })) {
+      return { point }
+    }
+    throw coveredError(
+      cover,
+      app,
+      `a touch at ${describePoint(point)} beside it reaches nothing`,
+    )
+  }
+  try {
+    return findAboveKeyboard([cover.node], selector, size, size)
+  } catch (error) {
+    if (!(error instanceof LoupeError) || error.code !== 'element_not_found') {
+      throw error
+    }
+    throw coveredError(
+      cover,
+      app,
+      `loupe looked only there for the ${describeSelector(selector)}, and didn't find it`,
+      error,
+    )
+  }
+}
+
+/**
  * One touch at a point in pt, through the runner, after a check that `app`
  * is in front. There's no check after it: a touch can open another app on
  * purpose. XCUITest makes the touch on the simulator, so it never moves the
  * pointer of the Mac or reaches another window; it answers after the app is
  * idle, so the touch has arrived when this returns.
+ *
+ * `through` is the app that XCUITest gives the touch to: Springboard for an
+ * alert of iOS over `app`. Through `app`, XCUITest first closes that alert
+ * itself: a touch on "Allow While Using App" refused the permission (iOS
+ * 18.6).
  */
 async function touchIos(
   runner: RunnerClient,
@@ -65,12 +120,13 @@ async function touchIos(
   app: string,
   at: Point,
   request: RunnerRequest,
+  through: string = app,
   duration?: number,
 ): Promise<Touch> {
   const display = await readIosDisplay(runner, target, app)
   const pixels = [pixelsOnScreen(display, at, 'pt')]
   await runner.request(
-    { ...request, app, x: at.x, y: at.y },
+    { ...request, app: through, x: at.x, y: at.y },
     { timeout: (duration ?? 0) + EVENT_TIMEOUT_MS },
   )
   return {
@@ -87,8 +143,9 @@ export function tapIos(
   target: IosTarget,
   app: string,
   at: Point,
+  through?: string,
 ): Promise<Touch> {
-  return touchIos(runner, target, app, at, { cmd: 'tap' })
+  return touchIos(runner, target, app, at, { cmd: 'tap' }, through)
 }
 
 /** XCUITest's double-tap, with the system's time between the taps. */
@@ -97,8 +154,9 @@ export function doubleTapIos(
   target: IosTarget,
   app: string,
   at: Point,
+  through?: string,
 ): Promise<Touch> {
-  return touchIos(runner, target, app, at, { cmd: 'doubleTap' })
+  return touchIos(runner, target, app, at, { cmd: 'doubleTap' }, through)
 }
 
 export function holdIos(
@@ -107,6 +165,7 @@ export function holdIos(
   app: string,
   at: Point,
   duration: number,
+  through?: string,
 ): Promise<Touch> {
   return touchIos(
     runner,
@@ -114,6 +173,7 @@ export function holdIos(
     app,
     at,
     { cmd: 'hold', ms: duration },
+    through,
     duration,
   )
 }
@@ -215,7 +275,19 @@ export async function dragIos(
   return { ...touch, holdStart: pressMs, holdEnd }
 }
 
-/** The aim, the touch, and the wait after it, in one connection to the runner. */
+/** One touch at `point` in `app`. `through`: see `touchIos`. */
+export type TouchAt<T extends Touch> = (
+  runner: RunnerClient,
+  app: string,
+  point: Point,
+  through?: string,
+) => Promise<T>
+
+/**
+ * The aim, the touch, and the wait after it, in one connection to the runner.
+ * While an alert or the passcode sheet of iOS covers the app, the touch goes
+ * to it.
+ */
 export async function touchAndWaitIos<T extends Touch>(
   runner: RunnerClient,
   target: IosTarget,
@@ -223,16 +295,20 @@ export async function touchAndWaitIos<T extends Touch>(
   touchTarget: TouchTarget,
   waitInput: WaitInput,
   action: string,
-  touch: (runner: RunnerClient, app: string, point: Point) => Promise<T>,
+  touch: TouchAt<T>,
 ): Promise<T & { element?: Element; waited?: Waited }> {
-  const { point, element, tree } = await aimIos(
-    runner,
-    target,
-    app,
-    touchTarget,
-  )
+  const cover =
+    app === SPRINGBOARD ? undefined : await readSystemCover(runner, target)
+  const { point, element, tree } = cover
+    ? await aimOnCover(runner, target, app, cover, touchTarget)
+    : await aimIos(runner, target, app, touchTarget)
   const before = await screenBeforeActionIos(runner, target, app, waitInput)
-  const touched = await touch(runner, app, point)
+  const touched = await touch(
+    runner,
+    app,
+    point,
+    cover ? SPRINGBOARD : undefined,
+  )
   const waited = await waitAfterActionIos(
     runner,
     target,
@@ -262,7 +338,7 @@ export function touchCommandIos<T extends Touch>(
   touchTarget: TouchTarget,
   waitInput: WaitInput,
   action: string,
-  touch: (runner: RunnerClient, app: string, point: Point) => Promise<T>,
+  touch: TouchAt<T>,
 ): Promise<T & { element?: Element; waited?: Waited }> {
   const inFront = requireIosApp(target, app)
   return withRunner(context, target, (runner) =>

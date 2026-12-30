@@ -64,8 +64,8 @@ export const holdCommand = defineCommand({
       touchTarget,
       waitInput,
       'hold',
-      (runner, inFront, point) =>
-        holdIos(runner, target, inFront, point, duration),
+      (runner, inFront, point, through) =>
+        holdIos(runner, target, inFront, point, duration, through),
     )
   },
   format: (touch) =>
