@@ -294,14 +294,16 @@ jobs:
     # in Expo Go, and `web` sweeps its web build in Safari, on both web
     # runtimes. One job ran all the parts in 19 to 42 min.
     #
-    # The jobs run on Intel Macs. GitHub has few free arm64 Macs, and it
-    # cancels a job that gets none in 15 min: 4 of 10 jobs, in 40 runs. Each
-    # job builds its own iOS runner (under a minute), so it doesn't wait for
-    # the iOS runner job.
+    # GitHub has few free arm64 Macs, and it cancels a job that gets none in
+    # 15 min, with no step: rerun that job. `macos-15-intel` started at once
+    # in a trial, but it's too slow: `expo` took 40 min there, and pages of
+    # `web` didn't show in the 10 s that the sweep waits. Each job builds its
+    # own iOS runner (under a minute), so it doesn't wait for the iOS runner
+    # job.
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: macos-15-intel
-    timeout-minutes: 60
+    runs-on: macos-15
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
