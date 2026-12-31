@@ -197,7 +197,8 @@ jobs:
     name: iOS runner
     # The XCTest runner that drives an iOS simulator, built for arm64 and
     # x86_64, as the package ships it: with no test framework of Xcode. The
-    # job runs the built CLI on a simulator with that runner, then uploads
+    # job runs the built CLI on a simulator with that runner (the `system`
+    # part of the smoke run; the iOS smoke jobs run the rest), then uploads
     # it. A release takes this build, so it publishes the bytes that this
     # job ran. Xcode 16.4 is the oldest Xcode on the image, and a build from
     # it also runs with Xcode 26. `macos-15` has it; `macos-latest` doesn't.
@@ -206,11 +207,7 @@ jobs:
     # uploads the runner: a release takes it from the run of its commit.
     needs: changes
     runs-on: macos-15
-    # The smoke run opens the probe app in Expo Go and runs the gate:
-    # each restart of Expo Go on iOS takes up to 40 s (round 11). Its web
-    # part sweeps the probe app's web build in Safari, on both web
-    # runtimes: about 12 min more.
-    timeout-minutes: 75
+    timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
@@ -266,13 +263,13 @@ jobs:
       # simulator: the CLI starts the runner, keeps it, and uses it again.
       - name: Run the smoke test on a simulator
         if: needs.changes.outputs.code == 'true'
-        run: node scripts/ios-smoke.mjs "$RUNNER_TEMP/ios-smoke" --runner "$RUNNER_TEMP/ios-runner" --ios 18.5 --device "iPhone 16 Pro" --udid "$SIMULATOR_UDID"
+        run: node scripts/ios-smoke.mjs "$RUNNER_TEMP/ios-smoke" --part system --runner "$RUNNER_TEMP/ios-runner" --ios 18.5 --device "iPhone 16 Pro" --udid "$SIMULATOR_UDID"
 
       - name: Upload the smoke output
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
-          name: ios-smoke
+          name: ios-smoke-system
           path: ${{ runner.temp }}/ios-smoke/
           retention-days: 7
           if-no-files-found: ignore
@@ -291,16 +288,78 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  ios-smoke:
+    name: iOS smoke (${{ matrix.part }})
+    # The rest of the smoke run on iOS: `expo` runs the gate on the probe app
+    # in Expo Go, and `web` sweeps its web build in Safari, on both web
+    # runtimes. One job ran all the parts in 19 to 42 min.
+    #
+    # The jobs run on Intel Macs. GitHub has few free arm64 Macs, and it
+    # cancels a job that gets none in 15 min: 4 of 10 jobs, in 40 runs. Each
+    # job builds its own iOS runner (under a minute), so it doesn't wait for
+    # the iOS runner job.
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [expo, web]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: "pnpm"
+
+      # A new simulator boots while the job installs and builds, as in the
+      # iOS runner job.
+      - name: Start the simulator
+        run: |
+          udid=$(node scripts/boot-ios-simulator.mjs loupe-ios-smoke --ios 18.5 --device "iPhone 16 Pro")
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Build the runner
+        run: bash scripts/build-ios-runner.sh "$RUNNER_TEMP/ios-runner-build" "$RUNNER_TEMP/ios-runner"
+
+      - name: Run the smoke test on a simulator
+        run: node scripts/ios-smoke.mjs "$RUNNER_TEMP/ios-smoke" --part ${{ matrix.part }} --runner "$RUNNER_TEMP/ios-runner" --ios 18.5 --device "iPhone 16 Pro" --udid "$SIMULATOR_UDID"
+
+      - name: Upload the smoke output
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: ios-smoke-${{ matrix.part }}
+          path: ${{ runner.temp }}/ios-smoke/
+          retention-days: 7
+          if-no-files-found: ignore
+
   android:
-    name: Android smoke (API ${{ matrix.api-level }})
+    name: Android smoke (API ${{ matrix.api-level }}, ${{ matrix.part }})
     # The built CLI on a clean emulator. API 30 is the lowest level that loupe
     # takes, and 36 is the newest. On an emulator, double-tap, drag and pinch
     # go through the emulator console, so no run here reaches their `input`
-    # script: only the fixture tests cover it. At the end, the script opens
-    # the probe app in Expo Go (downloaded from Expo, with Metro on
+    # script: only the fixture tests cover it. At the end, the `native` part
+    # opens the probe app in Expo Go (downloaded from Expo, with Metro on
     # localhost), and checks the safe area of the probe against the system's.
-    # On API 36 it ends with the web part: the probe app's web
-    # build in Chrome, on both web runtimes, about 12 min more.
+    # The `web` part sweeps the probe app's web build in Chrome, on both web
+    # runtimes, on an emulator of its own: after `native`, it took 10 min
+    # more. API 30's Chrome is too old for it.
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -308,7 +367,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [30, 36]
+        include:
+          - api-level: 30
+            part: native
+          - api-level: 36
+            part: native
+          - api-level: 36
+            part: web
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -349,13 +414,13 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           disable-animations: true
-          script: node scripts/android-smoke.mjs "${{ runner.temp }}/android-smoke" ${{ matrix.api-level }}
+          script: node scripts/android-smoke.mjs "${{ runner.temp }}/android-smoke" ${{ matrix.api-level }} ${{ matrix.part }}
 
       - name: Upload the smoke output
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
-          name: android-smoke-api-${{ matrix.api-level }}
+          name: android-smoke-api-${{ matrix.api-level }}-${{ matrix.part }}
           path: ${{ runner.temp }}/android-smoke/
           retention-days: 7
           if-no-files-found: ignore

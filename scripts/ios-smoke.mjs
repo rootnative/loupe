@@ -1,9 +1,13 @@
 // Runs the built loupe CLI on a new iOS simulator, and checks each result.
-// The "iOS runner" job of the CI workflow runs it after the build of the
-// package and of the runner. It reads the JSON on a pipe, as an agent does.
+// The CI workflow runs it after the build of the package and of the runner.
+// It reads the JSON on a pipe, as an agent does. Each run does one part,
+// `system`, `expo` or `web`, so CI runs the three parts at the same time,
+// each on its own simulator: `system` in the "iOS runner" job, the other two
+// in the "iOS smoke" jobs.
 //
 // It puts the runner into packages/loupe/dist/ios-runner, as a release does,
-// so the CLI finds and starts the runner that the package ships. It checks:
+// so the CLI finds and starts the runner that the package ships. `system`
+// checks:
 // `devices` lists the simulator; `screenshot` with no `app` gives
 // `invalid_input`; the first `screenshot` of the home screen starts the
 // runner and keeps its record; the second one uses that runner; the runner
@@ -27,7 +31,7 @@
 // `app`; `expo-open` gives `no_handler` with no Expo Go on the
 // simulator.
 //
-// Then it installs Expo Go for the probe app's SDK and starts Metro for
+// `expo` installs Expo Go for the probe app's SDK and starts Metro for
 // apps/probe-app on localhost. `expo-open` answers the link alert of iOS,
 // closes the developer menu, and shows the probe app on `/` with Expo Go's
 // version; `ui` gives the probe's report; `insets` comes from the probe in
@@ -51,13 +55,17 @@
 // with `out`, a `wait` that runs out, and a cancelled `sweep`. A failed
 // check of these parts doesn't stop the run; the run fails at its end.
 //
+// `web` (scripts/lib/web-smoke.mjs) is the probe app's web build in Safari,
+// on both web runtimes. A failed check there doesn't stop the run either.
+//
 // Run it on macOS with Xcode, after `pnpm install` and the build.
 // DEVELOPER_DIR picks the Xcode. With `--udid`, it uses the simulator that
 // `scripts/boot-ios-simulator.mjs` made, and waits for the end of its boot.
 // It deletes the simulator at its end.
 //
-// Usage: node scripts/ios-smoke.mjs <out-dir> --runner <runner dir>
-//          --ios <version> --device <name> [--udid <udid>]
+// Usage: node scripts/ios-smoke.mjs <out-dir> --part <system|expo|web>
+//          --runner <runner dir> --ios <version> --device <name>
+//          [--udid <udid>]
 
 import { spawnSync } from 'node:child_process'
 import {
@@ -98,6 +106,7 @@ import { webSmoke } from './lib/web-smoke.mjs'
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
+    part: { type: 'string' },
     runner: { type: 'string' },
     ios: { type: 'string' },
     device: { type: 'string' },
@@ -105,9 +114,15 @@ const { positionals, values } = parseArgs({
   },
 })
 const [outArg] = positionals
-if (!outArg || !values.runner || !values.ios || !values.device) {
+if (
+  !outArg ||
+  !['system', 'expo', 'web'].includes(values.part) ||
+  !values.runner ||
+  !values.ios ||
+  !values.device
+) {
   throw new Error(
-    'Usage: node scripts/ios-smoke.mjs <out-dir> --runner <runner dir> --ios <version> --device <name> [--udid <udid>]',
+    'Usage: node scripts/ios-smoke.mjs <out-dir> --part <system|expo|web> --runner <runner dir> --ios <version> --device <name> [--udid <udid>]',
   )
 }
 
@@ -814,7 +829,6 @@ function checkRunner() {
   const started = loupe('runner', 'start', '--device', udid)
   const ready = shown()
   // The steps after this one ask the runner by the port of its record.
-  const recordFile = path.join(state, `runner-${udid}.json`)
   if (existsSync(recordFile)) {
     record = JSON.parse(readFileSync(recordFile, 'utf8'))
   }
@@ -1508,6 +1522,7 @@ const { udid, runtime } = iosSimulator({
   version: values.ios,
   udid: values.udid,
 })
+const recordFile = path.join(state, `runner-${udid}.json`)
 
 let record
 /**
@@ -1640,38 +1655,22 @@ async function checkPermissionAlert() {
   }
 }
 
-try {
-  spawnSync('xcrun', ['simctl', 'boot', udid])
-  const booted = spawnSync('xcrun', ['simctl', 'bootstatus', udid, '-b'], {
-    timeout: 600_000,
-  })
+/**
+ * Starts the runner, so its start takes no time from the limits of the first
+ * checks. The `system` part checks a start with no command for it.
+ */
+function startRunner() {
+  const started = loupe('runner', 'start', '--device', udid)
   check(
-    'the simulator boots',
-    booted.status === 0,
-    `${values.device}, ${runtime}`,
+    'runner start starts the runner',
+    started.ok && started.data.runner === 'ready',
+    JSON.stringify(started.data ?? started.error),
   )
+  record = JSON.parse(readFileSync(recordFile, 'utf8'))
+}
 
-  // On a new simulator, the first focus of Safari's address shows the intro
-  // of Safari Suggestions over the field, and the intro takes the typing.
-  // Closing it cost about 30 s of the run. Safari reads this key as it
-  // starts, and with it set, it doesn't show the intro.
-  const noIntro = spawnSync('xcrun', [
-    'simctl',
-    'spawn',
-    udid,
-    'defaults',
-    'write',
-    SAFARI,
-    SAFARI_INTRO_SHOWN,
-    '-bool',
-    'YES',
-  ])
-  check(
-    "Safari's defaults record its search intro as shown",
-    noIntro.status === 0,
-    SAFARI_INTRO_SHOWN,
-  )
-
+/** The home screen, Safari and Settings, with no probe and no Expo Go. */
+async function checkSystem() {
   const devices = loupe('devices')
   const listed = devices.data?.devices.find((device) => device.udid === udid)
   check(
@@ -1680,7 +1679,6 @@ try {
     JSON.stringify(listed),
   )
 
-  const recordFile = path.join(state, `runner-${udid}.json`)
   const noApp = loupe(
     'screenshot',
     path.join(out, 'no-app.png'),
@@ -2610,18 +2608,56 @@ try {
       expo.error.message.includes('press "i" in "npx expo start"'),
     JSON.stringify(expo.error),
   )
-  await checkProbeApp()
+}
 
-  // The web part: the probe app's web build in Safari, on both
-  // web runtimes, before the runner stops. A failed check there goes on, as
-  // in the gate; the run fails at its end.
-  await webSmoke({
-    out: path.join(out, 'web'),
-    browser: 'safari',
-    loupe,
-    check: (passed, what) => checkGate(what, passed),
-    deviceArgs: ['--device', udid],
+try {
+  spawnSync('xcrun', ['simctl', 'boot', udid])
+  const booted = spawnSync('xcrun', ['simctl', 'bootstatus', udid, '-b'], {
+    timeout: 600_000,
   })
+  check(
+    'the simulator boots',
+    booted.status === 0,
+    `${values.device}, ${runtime}`,
+  )
+
+  // On a new simulator, the first focus of Safari's address shows the intro
+  // of Safari Suggestions over the field, and the intro takes the typing.
+  // Closing it cost about 30 s of the run. Safari reads this key as it
+  // starts, and with it set, it doesn't show the intro.
+  const noIntro = spawnSync('xcrun', [
+    'simctl',
+    'spawn',
+    udid,
+    'defaults',
+    'write',
+    SAFARI,
+    SAFARI_INTRO_SHOWN,
+    '-bool',
+    'YES',
+  ])
+  check(
+    "Safari's defaults record its search intro as shown",
+    noIntro.status === 0,
+    SAFARI_INTRO_SHOWN,
+  )
+
+  if (values.part === 'system') {
+    await checkSystem()
+  } else {
+    startRunner()
+    if (values.part === 'expo') {
+      await checkProbeApp()
+    } else {
+      await webSmoke({
+        out: path.join(out, 'web'),
+        browser: 'safari',
+        loupe,
+        check: (passed, what) => checkGate(what, passed),
+        deviceArgs: ['--device', udid],
+      })
+    }
+  }
 
   const quit = await ask(record.port, {
     id: 1,

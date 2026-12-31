@@ -1,9 +1,10 @@
 // Runs the built loupe CLI on one booted emulator with a clean system image,
 // and checks each result. The "Android smoke" job of the CI workflow runs it
 // after the build, on the lowest and the newest API level. It reads the JSON
-// on a pipe, as an agent does.
+// on a pipe, as an agent does. Each run does one part, `native` or `web`, so
+// CI runs the two parts at the same time, each on its own emulator.
 //
-// At the end it opens the probe app (apps/probe-app) in Expo Go, and checks
+// `native` ends with the probe app (apps/probe-app) in Expo Go. It checks
 // that the safe area of the probe is the system's in portrait and in both
 // landscapes, then the theme, the app switch and the sheets that `dismiss`
 // closes. For that it downloads Expo Go from Expo, and starts Metro on
@@ -11,9 +12,11 @@
 // probe app must fail its rule and each fixed twin must pass, in LTR with
 // `sweep`, then in RTL (`expo-rtl on`, and `expo-rtl off` after it) with
 // `check --mirror-of` against the LTR screens. Before the gate, an MCP client runs
-// the built `loupe mcp` on the probe app, in both protocol versions. On API
-// 36 it ends with the web part (scripts/lib/web-smoke.mjs): the probe app's
-// web build in Chrome, on both web runtimes.
+// the built `loupe mcp` on the probe app, in both protocol versions.
+//
+// `web` (scripts/lib/web-smoke.mjs) is the probe app's web build in Chrome,
+// on both web runtimes. It needs API 36: API 30's Chrome 83 is below the
+// oldest Chrome that loupe supports.
 //
 // A busy emulator can show an "isn't responding" dialog over the app under
 // test. The run closes it as an agent does, with `loupe dismiss`, keeps a
@@ -23,7 +26,7 @@
 // `pnpm install` and the build. Don't run it on a phone: it turns the screen,
 // touches Settings and the home screen, and installs Expo Go.
 //
-// Usage: node scripts/android-smoke.mjs <out-dir> <api-level>
+// Usage: node scripts/android-smoke.mjs <out-dir> <api-level> <native|web>
 // It writes the JSON of each command, the screenshots and the Metro log to
 // <out-dir>.
 
@@ -49,9 +52,11 @@ import { connectMcp, firstJson } from './lib/mcp.mjs'
 import { webSmoke } from './lib/web-smoke.mjs'
 import { settle } from './lib/settle.mjs'
 
-const [out, level] = process.argv.slice(2)
-if (!out || !level) {
-  console.error('Usage: node scripts/android-smoke.mjs <out-dir> <api-level>')
+const [out, level, part] = process.argv.slice(2)
+if (!out || !level || !['native', 'web'].includes(part)) {
+  console.error(
+    'Usage: node scripts/android-smoke.mjs <out-dir> <api-level> <native|web>',
+  )
   process.exit(2)
 }
 const apiLevel = Number(level)
@@ -1571,6 +1576,21 @@ async function checkSheets() {
   if (apiLevel >= 35) await checkStylus()
 }
 
+/** Prints the result of the run, and ends it with its exit code. */
+function finish() {
+  console.log(
+    failures === 0
+      ? `All checks passed on API level ${apiLevel}.`
+      : `${failures} checks failed on API level ${apiLevel}.`,
+  )
+  if (dialogs > 0) {
+    console.log(
+      `${dialogs} "isn't responding" ${dialogs === 1 ? 'dialog' : 'dialogs'} closed: see not-responding-*.png and *.logcat.txt.`,
+    )
+  }
+  process.exit(failures === 0 ? 0 : 1)
+}
+
 adb('wait-for-device')
 await settle((...args) => adb('shell', ...args), apiLevel)
 // Before any touch: to compare with the state at the keyboard step.
@@ -1581,6 +1601,17 @@ keepState('start')
 // that closes the toolbar also reaches the app. `checkStylus` turns it on
 // again at the end, for the stylus step of `dismiss`.
 adb('shell', 'settings', 'put', 'secure', 'stylus_handwriting_enabled', '0')
+
+if (part === 'web') {
+  await webSmoke({
+    out: path.join(out, 'web'),
+    browser: 'chrome',
+    loupe,
+    check,
+  })
+  finish()
+}
+
 adb('shell', 'am', 'start', '-W', '-a', 'android.settings.SETTINGS')
 await sleep(2000)
 
@@ -1785,25 +1816,4 @@ try {
   await stopMetro(metro)
 }
 
-// The web part: the probe app's web build in Chrome. Only on API 36: API
-// 30's Chrome 83 is below the oldest Chrome that loupe supports.
-if (apiLevel >= 36) {
-  await webSmoke({
-    out: path.join(out, 'web'),
-    browser: 'chrome',
-    loupe,
-    check,
-  })
-}
-
-console.log(
-  failures === 0
-    ? `All checks passed on API level ${apiLevel}.`
-    : `${failures} checks failed on API level ${apiLevel}.`,
-)
-if (dialogs > 0) {
-  console.log(
-    `${dialogs} "isn't responding" ${dialogs === 1 ? 'dialog' : 'dialogs'} closed: see not-responding-*.png and *.logcat.txt.`,
-  )
-}
-process.exit(failures === 0 ? 0 : 1)
+finish()
