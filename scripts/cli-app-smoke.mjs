@@ -4,6 +4,8 @@
 // the fixture's build, with Metro from `react-native start`.
 //
 // It checks, in order:
+// - iOS only: runner start, so a slow start takes no time from the limits of
+//   the checks after it.
 // - warm: Metro gives no Expo manifest, so loupe warms index.bundle of the
 //   platform.
 // - reload of the stopped app: it starts from its launcher, on /, with its
@@ -260,6 +262,16 @@ function prepareIos() {
     encoding: 'utf8',
   })
   check(install.status === 0, 'the app installs', install.stderr.trim())
+
+  // On a slow Mac the runner took 7.5 min to start, and the first `reload`
+  // ran out of its 4 min. `runner start` waits 10 min. It runs before Metro,
+  // which takes the CPU for a while.
+  const runner = loupe('runner', 'start')
+  check(
+    runner.ok && runner.data.runner === 'ready',
+    'runner start starts the runner',
+    runner.ok ? `${runner.data.ms} ms` : JSON.stringify(runner.error),
+  )
 }
 
 /** True when the app has no forceRTL flag in its defaults. */
